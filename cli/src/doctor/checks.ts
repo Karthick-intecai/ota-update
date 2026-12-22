@@ -62,15 +62,17 @@ export async function runChecks(
 ): Promise<CheckResult[]> {
   const results: CheckResult[] = [];
 
-  const nodeMajor = majorOf(opts.nodeVersion);
+  // pnpm 11 (our package manager) requires Node >= 22.13.
+  const [nodeMajor = 0, nodeMinor = 0] = opts.nodeVersion.replace(/^v/, '').split('.').map(Number);
+  const nodeOk = nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 13);
   results.push(
-    nodeMajor >= 20
-      ? { name: 'Node >= 20', status: 'ok', detail: opts.nodeVersion }
+    nodeOk
+      ? { name: 'Node >= 22.13', status: 'ok', detail: opts.nodeVersion }
       : {
-          name: 'Node >= 20',
+          name: 'Node >= 22.13',
           status: 'fail',
           detail: opts.nodeVersion,
-          hint: 'Install Node 20+ (see .nvmrc)',
+          hint: 'Install Node 22.13+ (24 recommended, see .nvmrc)',
         },
   );
 

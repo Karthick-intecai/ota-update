@@ -19,7 +19,7 @@ Everything runs on your machine; no cloud accounts are needed yet.
 
 ### 1. Prerequisites
 
-Node 20+ (24 recommended, see `.nvmrc`), pnpm, Docker Desktop, plus Android Studio (JDK 17, Android SDK) and Xcode + CocoaPods for the native parts. Check your machine with:
+Node 22.13+ (24 recommended, see `.nvmrc`), pnpm, Docker Desktop, plus Android Studio (JDK 17, Android SDK) and Xcode + CocoaPods for the native parts. Check your machine with:
 
 ```bash
 pnpm install

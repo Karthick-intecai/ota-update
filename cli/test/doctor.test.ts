@@ -68,9 +68,19 @@ describe('ota doctor checks', () => {
     expect(find(r, 'CocoaPods')).toMatchObject({ status: 'missing' });
   });
 
-  test('Node below 20 → fail', async () => {
-    const r = await runChecks(fakeExec(allOk), env, { ...opts, nodeVersion: 'v18.20.0' });
-    expect(find(r, 'Node >= 20')?.status).toBe('fail');
+  test('Node below 22.13 → fail (pnpm 11 requires >= 22.13)', async () => {
+    const r = await runChecks(fakeExec(allOk), env, { ...opts, nodeVersion: 'v22.12.0' });
+    expect(find(r, 'Node >= 22.13')?.status).toBe('fail');
+  });
+
+  test('Node 20 → fail', async () => {
+    const r = await runChecks(fakeExec(allOk), env, { ...opts, nodeVersion: 'v20.19.0' });
+    expect(find(r, 'Node >= 22.13')?.status).toBe('fail');
+  });
+
+  test('Node exactly 22.13.0 → ok', async () => {
+    const r = await runChecks(fakeExec(allOk), env, { ...opts, nodeVersion: 'v22.13.0' });
+    expect(find(r, 'Node >= 22.13')?.status).toBe('ok');
   });
 
   test('Java below 17 → fail', async () => {
