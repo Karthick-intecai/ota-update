@@ -1,0 +1,29 @@
+{
+  "name": "ota-platform",
+  "private": true,
+  "description": "Universal mobile OTA update + observability platform",
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@11.13.0",
+  "scripts": {
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "dev": "turbo run dev",
+    "format": "prettier --write .",
+    "infra:up": "docker compose -f infra/docker-compose.yml --env-file infra/.env.example up -d --wait",
+    "infra:down": "docker compose -f infra/docker-compose.yml --env-file infra/.env.example down",
+    "infra:check": "bash infra/check.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
+    "typescript": "^7.1.2",
+    "typescript-eslint": "^8.76.0"
+  }
+}
