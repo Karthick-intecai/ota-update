@@ -30,6 +30,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Compose static checks (pinned images, localhost-only ports)
+        run: bash infra/test-compose.sh
       - name: Start local infrastructure
         run: docker compose -f infra/docker-compose.yml up -d --wait
       - name: Check infrastructure health

@@ -17,7 +17,8 @@
     "infra:down": "docker compose -f infra/docker-compose.yml down",
     "infra:check": "bash infra/check.sh",
     "sdk:android:test": "cd sdk/android && ./gradlew test ktlintCheck",
-    "sdk:ios:test": "cd sdk/ios && swift test && xcodebuild test -scheme OTASDK -destination \"id=$(../../scripts/ios-sim-id.sh)\" -quiet"
+    "sdk:ios:test": "cd sdk/ios && swift test && xcodebuild test -scheme OTASDK -destination \"id=$(../../scripts/ios-sim-id.sh)\" -quiet",
+    "infra:test": "bash infra/test-compose.sh"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
