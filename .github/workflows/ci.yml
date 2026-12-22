@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  typescript:
+    name: TypeScript (lint, typecheck, test, build) + local infra
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: iOS simulator picker tests
+        run: bash scripts/test-ios-sim-id.sh
+      - name: Compose static checks (pinned images, localhost-only ports)
+        run: bash infra/test-compose.sh
+      - name: Start local infrastructure
+        run: docker compose -f infra/docker-compose.yml up -d --wait
+      - name: Check infrastructure health
+        run: bash infra/check.sh
+
+  android:
+    name: Android (SDK tests, ktlint, RN demo build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile
+      - name: Android SDK tests + ktlint
+        working-directory: sdk/android
+        run: ./gradlew test ktlintCheck
+      - name: Build bare RN demo app (debug APK)
+        working-directory: examples/rn-app/android
+        run: ./gradlew assembleDebug
+
+  ios:
+    name: iOS (SDK tests, RN demo build)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Swift SDK tests
+        working-directory: sdk/ios
+        run: swift test
+      - name: Install pods
+        working-directory: examples/rn-app/ios
+        run: pod install
+      - name: Build bare RN demo app (simulator)
+        working-directory: examples/rn-app/ios
+        run: |
+          xcodebuild -workspace OtaRnExample.xcworkspace -scheme OtaRnExample \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' build -quiet

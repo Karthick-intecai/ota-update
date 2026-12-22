@@ -1,0 +1,76 @@
+# Local OTA platform infrastructure. Local-only credentials — never reuse elsewhere.
+# Ports bind 127.0.0.1 only (local credentials must not reach the LAN).
+# Ports can be overridden in infra/.env (see .env.example); compose reads it automatically.
+name: ota
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ota
+      POSTGRES_PASSWORD: ota
+      POSTGRES_DB: ota
+    ports: ["127.0.0.1:${OTA_PG_PORT:-5432}:5432"]
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ota -d ota"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:8
+    command: ["valkey-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:${OTA_VALKEY_PORT:-6379}:6379"]
+    volumes: [valkey-data:/data]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  s3:
+    # SeaweedFS (Apache-2.0) as the local S3-compatible store. MinIO images are no longer
+    # published on Docker Hub/Quay. Any S3-compatible store works: code talks plain S3 API.
+    image: chrislusf/seaweedfs:4.59
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-volume.max=0"]
+    ports: ["127.0.0.1:${OTA_S3_PORT:-8333}:8333"]
+    volumes:
+      - s3-data:/data
+      - ./s3-config.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8333/healthz >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  s3-init:
+    image: chrislusf/seaweedfs:4.59
+    depends_on:
+      s3: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "-c", "echo 's3.bucket.create -name ota-artifacts' | weed shell -master=s3:9333 && echo 's3.bucket.list' | weed shell -master=s3:9333"]
+    restart: "no"
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.12
+    environment:
+      CLICKHOUSE_USER: ota
+      CLICKHOUSE_PASSWORD: ota
+      CLICKHOUSE_DB: ota
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ports: ["127.0.0.1:${OTA_CH_HTTP_PORT:-8123}:8123"]
+    volumes: [ch-data:/var/lib/clickhouse]
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      # distroless image: no shell, so call the client binary directly
+      test: ["CMD", "clickhouse-client", "--user", "ota", "--password", "ota", "-q", "SELECT 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pg-data:
+  valkey-data:
+  s3-data:
+  ch-data:

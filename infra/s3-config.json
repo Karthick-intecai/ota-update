@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "ota-local",
+      "credentials": [{ "accessKey": "otaadmin", "secretKey": "otaadmin123" }],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}

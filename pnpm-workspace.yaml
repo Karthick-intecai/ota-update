@@ -1,0 +1,9 @@
+packages:
+  - server
+  - cli
+  - dashboard
+  - sdk/react-native
+  - examples/expo-app
+  - examples/rn-app
+allowBuilds:
+  '@swc/core': true

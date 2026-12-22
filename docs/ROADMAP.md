@@ -1,0 +1,136 @@
+# Platform Roadmap
+
+- **Written:** 2026-12-22
+- **Source:** [research report](research/ota-platform/REPORT.md). This roadmap turns the report into a build order for **one developer working with Claude Code**.
+- **Status:** living document. Each phase gets its own detailed design and plan when we start it, not before.
+
+## How we work (two-person team)
+
+| Who | Does |
+|---|---|
+| **You** | Decide scope; run apps on real phones (Android and iOS); hold Apple/Google developer accounts, cloud accounts and signing keys; legal review, emails to vendors, design partners; review and merge every change |
+| **Claude** | Writes code and tests (backend, CLI, Kotlin, Swift, TypeScript, dashboard), designs, plans, research checks, reviews |
+
+Rules that come from being two people:
+1. **Local first, no cloud accounts needed yet.** Phases 0–2 run on your Mac with Docker Compose: PostgreSQL, Valkey, MinIO (S3-compatible) and open-source ClickHouse. Hosting is chosen before the beta (options: a VPS, Neon/Supabase, Cloudflare R2 or Backblaze B2 + Bunny, or AWS). Storage and CDN sit behind interfaces, so switching is a config change. No Kubernetes, no Kafka, no microservices.
+2. **One phase at a time.** No parallel workstreams. Finish, measure, then decide the next phase.
+3. **A framework counts as supported only when its proof of concept passes** the lifecycle tests: check, verify, install, activate, health check, rollback, plus tamper, replay and freeze.
+4. **Real devices are the bottleneck.** Anything touching phones needs you to run it. Plan around that.
+5. **Security isn't deferred.** Signing, signature checks and tenant isolation are in from the first working version.
+
+## The phases at a glance
+
+| Phase | What ships | Exit criteria | Duration (estimate) |
+|---|---|---|---|
+| **0. Setup** | Accounts, repo layout, CI, test devices, legal kick-off | You can build and run a demo Expo app and a bare RN app on your phones from CI | 1–2 weeks |
+| **1. Proofs of concept** | Expo update server prototype, RN update engine prototype, measurements | All three POCs pass (below) | 6–10 weeks |
+| **2. OTA MVP (private beta)** | Expo + bare RN updates, backend, CLI, basic dashboard | 3–5 design-partner apps updating in production, zero bricked apps | 4–6 months |
+| **3. Observability MVP** | Crash and error SDKs, release health per OTA update, auto-pause, read-only MCP | Auto-pause proven on real partner traffic | 4–6 months |
+| **4. V1** | One expansion at a time: Capacitor, native content, Flutter tiers 0–1, AI/RAG, performance and replay | Each item ships behind its own POC | 6–12 months, ordered by demand |
+| **5. Enterprise** | SSO, data residency, self-hosting, BYO models | First paying enterprise customer asks for it | Only when demanded |
+
+**Calendar if we start in January 2027 and you work on this full-time** (an assumption): POCs done by about March, OTA beta by about **August–October 2027**, observability by about **early-to-mid 2028**. Part-time roughly doubles these. These are ranges, not promises; Phase 1 results will tighten them.
+
+```mermaid
+gantt
+    dateFormat  YYYY-MM
+    axisFormat  %b %Y
+    section Build
+    0 Setup                 :p0, 2027-01, 2w
+    1 Proofs of concept     :p1, after p0, 9w
+    2 OTA MVP (beta)        :p2, after p1, 5M
+    3 Observability MVP     :p3, after p2, 5M
+    4 V1 (one at a time)    :p4, after p3, 9M
+```
+
+---
+
+## Phase 0: Setup (1–2 weeks)
+
+- **Repo layout:** one monorepo (pnpm workspaces), with folders `server/`, `cli/`, `sdk/android/`, `sdk/ios/`, `sdk/react-native/`, `dashboard/`, `poc/` and `docs/`.
+- **CI:** GitHub Actions runs lint and tests on every push, plus Android and iOS builds of the demo apps.
+- **Your checklist:**
+  - Apple Developer Program and Google Play Console accounts
+  - Docker Desktop, Android Studio, Xcode (no cloud accounts needed until the beta)
+  - at least one Android phone below Android 13 and one above; one iPhone
+- **Kick off now (these take weeks to come back):**
+  - lawyer review of Apple guideline 2.5.2 and DPDP/GDPR
+  - email Cloudflare about R2 terms for large update files
+  - email Shorebird about a Flutter partnership
+  - start a list of possible design partners
+
+## Phase 1: Proofs of concept (6–10 weeks)
+
+Throwaway code in `poc/`. The goal is answers, not product. Order is chosen so the riskiest, MVP-blocking questions go first.
+
+| # | POC | Question it answers | Pass criteria |
+|---|---|---|---|
+| 1 | **Expo update server** | Can our TypeScript server update a stock Expo app with no client fork? | Stock `expo-updates` updates, applies bsdiff patches, verifies RSA signatures and rolls back, across 2–3 Expo SDK versions |
+| 2 | **RN update engine** (Kotlin + Swift) | Can our own engine update a bare RN app safely? | Download → Ed25519 check → install → activate → crash on launch → automatic rollback, on both platforms. Survives killing the app mid-download. Zero bricks across a fault-injection run (target: 500 runs) |
+| 3 | **Measurements** | Are patches worth it? Which signing algorithm? | Hermes patch size compared with full bundles across about 10 real release pairs; Ed25519 library size on Android below 13 vs native P-256. Decide both |
+| 4 | Thin backend + CLI spike | Does one release model feed both the Expo server and the RN engine? | The same release record serves both clients; a second CLI plug-in can be added without touching the CLI core |
+
+Deferred to before their V1 slot (not MVP-blocking): Lynx, native Kotlin/Swift content, Flutter content.
+
+**Decision gate:** if POC 2 can't hit zero bricks, the MVP becomes **Expo only** and the RN engine moves to V1.
+
+## Phase 2: OTA MVP, private beta (4–6 months)
+
+Production code, written test-first. Built in this order, so something usable exists early:
+
+1. **Backend core:** organizations, projects, apps, environments, channels, users and roles (owner/admin/developer/viewer), API tokens, audit log. Postgres row-level security so customers can't see each other's data.
+2. **Release pipeline:** builds and runtime versions, uploads, the release record, the patch worker, signed manifests with a sequence number and expiry, S3 + CloudFront delivery.
+3. **Expo adapter:** the Expo protocol server from POC 1, rebuilt properly on the release pipeline.
+4. **CLI:** `login`, `init`, `release`, `deploy`, `rollout`, `rollback`, `keys`, `doctor`, plus a GitHub Actions setup command. Signing keys stay with the customer (the CLI or CI signs); cloud key storage (KMS) comes later.
+5. **RN engine + SDK:** the Kotlin/Swift engine from POC 2, hardened, with a thin React Native wrapper.
+6. **Dashboard (minimal):** apps, releases, rollout slider, pause/rollback button, update funnel (downloaded → installed → failed), team.
+7. **Beta operations:** pick hosting (VPS / managed Postgres / R2 or AWS), one region, backups, monitoring, status page, docs site, Stripe billing at the end of the beta.
+
+**Not in the MVP:** Capacitor, Lynx, native content, Flutter, observability, AI, SSO, multiple regions, a self-hosted option.
+
+## Phase 3: Observability MVP (4–6 months)
+
+- Crash and error SDKs for Android, iOS and RN/Expo: crashes, JS errors, ANRs and hangs, breadcrumbs, sessions, offline queue.
+- Symbol uploads through the CLI: source maps, R8 mappings, dSYMs.
+- Ingest into ClickHouse; issues with grouping; "resolved in OTA update".
+- **Release health per OTA update** and **auto-pause** of bad rollouts. Rollback stays manual.
+- Alerts by email, Slack and webhook.
+- **Read-only MCP server** plus a pause tool, and a local `ota mcp`.
+- Privacy basics: data scrubbing, consent, deletion, retention, Apple privacy manifest.
+
+## Phase 4: V1, one item at a time (ordered by demand)
+
+Each item gets a short POC first, then its own design and plan.
+
+| Item | Why / when |
+|---|---|
+| **Capacitor adapter** | Appflow users must move by 2027-12-31. As a two-person team we'll likely miss most of that window; take it only if design partners ask |
+| **AI layer** | MCP write tools with dashboard approval, RAG issue summaries, release-regression analysis |
+| **Native Kotlin/Swift content and server-driven UI** | Low effort, reuses the engine |
+| **Flutter tiers 0–1** | Crash monitoring, then content/config/rfw updates; "bring your own Shorebird" after |
+| **Performance monitoring and session replay** | Larger builds; needs ClickHouse load testing |
+| **Lynx adapter** | Only if its POC passes and someone asks for it |
+| **Key rotation without a new app, auto-advancing rollouts, opt-in auto-rollback** | OTA hardening |
+
+## Phase 5: Enterprise (when customers ask)
+
+SSO/SAML, audit export, data residency regions (EU/India), self-hosted install, bring-your-own AI model, SOC 2. Not planned ahead of real demand.
+
+---
+
+## Ongoing (every phase)
+
+- **Weekly:** a short review of what shipped, what's blocked and what's next, with this file updated.
+- **Before each phase:** a design session, a written design and a step-by-step plan.
+- **Security:** a threat-model check whenever signing, auth or delivery changes.
+- **Watch list:** Expo SDK releases (protocol drift), MCP spec changes, Apple/Google policy updates, DPDP commencement dates.
+
+## Biggest risks for a two-person team
+
+| Risk | What we do |
+|---|---|
+| Too much scope for two people | Strict phase order; the MVP is Expo + RN only; cut, don't add |
+| A bug in the update engine leaves apps unable to start | POC 2 fault-injection gate; staged rollouts by default; the bundle shipped in the store build is never deleted |
+| Real-device testing is slow | Emulators for most tests; real devices for each release candidate |
+| Price competition (Bitrise free up to 100K users) | Sell what others don't have: multiple frameworks, crash-aware rollouts, stronger security |
+| Burnout or stalling | Design partners from Phase 2 keep the work tied to real users |
