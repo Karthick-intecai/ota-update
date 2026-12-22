@@ -30,6 +30,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: iOS simulator picker tests
+        run: bash scripts/test-ios-sim-id.sh
       - name: Compose static checks (pinned images, localhost-only ports)
         run: bash infra/test-compose.sh
       - name: Start local infrastructure
@@ -84,4 +86,4 @@ jobs:
         run: |
           xcodebuild -workspace OtaRnExample.xcworkspace -scheme OtaRnExample \
             -configuration Debug -sdk iphonesimulator \
-            -destination "id=$(../../../scripts/ios-sim-id.sh)" build -quiet
+            -destination 'generic/platform=iOS Simulator' build -quiet
