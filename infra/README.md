@@ -1,0 +1,22 @@
+# Local infrastructure
+
+One command starts everything the platform needs locally. No cloud accounts required.
+
+```bash
+pnpm infra:up      # start and wait until healthy
+pnpm infra:check   # exit 0 only if all services are healthy (exit 2 = Docker not running)
+pnpm infra:down    # stop (data kept in named volumes; add -v to wipe)
+```
+
+| Service | Image | Host port (default) | Local credentials |
+|---|---|---|---|
+| PostgreSQL | `postgres:17` | 5432 (`OTA_PG_PORT`) | `ota` / `ota`, db `ota` |
+| Valkey | `valkey/valkey:8` (AOF, `noeviction` for BullMQ) | 6379 (`OTA_VALKEY_PORT`) | none |
+| S3 (SeaweedFS) | `chrislusf/seaweedfs` | 8333 (`OTA_S3_PORT`) | access `otaadmin` / secret `otaadmin123`, bucket `ota-artifacts` |
+| ClickHouse | `clickhouse/clickhouse-server` | 8123 (`OTA_CH_HTTP_PORT`) | `ota` / `ota`, db `ota` |
+
+**Port already in use?** Copy `.env.example` to `.env` (git-ignored) and change the port. Compose reads `infra/.env` automatically.
+
+**Why SeaweedFS and not MinIO?** MinIO no longer publishes images on Docker Hub or Quay. SeaweedFS (Apache-2.0) speaks the S3 API, and our code only uses the plain S3 API, so production can use Cloudflare R2, AWS S3 or any other S3-compatible store with a config change.
+
+These credentials are for local development only. Never reuse them anywhere else.

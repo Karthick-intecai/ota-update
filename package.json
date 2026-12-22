@@ -13,8 +13,8 @@
     "typecheck": "turbo run typecheck",
     "dev": "turbo run dev",
     "format": "prettier --write .",
-    "infra:up": "docker compose -f infra/docker-compose.yml --env-file infra/.env.example up -d --wait",
-    "infra:down": "docker compose -f infra/docker-compose.yml --env-file infra/.env.example down",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d --wait",
+    "infra:down": "docker compose -f infra/docker-compose.yml down",
     "infra:check": "bash infra/check.sh"
   },
   "devDependencies": {
