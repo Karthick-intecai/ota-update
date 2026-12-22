@@ -12,7 +12,7 @@
 | **Claude** | Writes code and tests (backend, CLI, Kotlin, Swift, TypeScript, dashboard), designs, plans, research checks, reviews |
 
 Rules that come from being two people:
-1. **Managed services over self-run infrastructure.** RDS Postgres, ClickHouse Cloud, S3, CloudFront, ECS Fargate. No Kubernetes, no Kafka, no microservices.
+1. **Local first, no cloud accounts needed yet.** Phases 0–2 run on your Mac with Docker Compose: PostgreSQL, Valkey, MinIO (S3-compatible) and open-source ClickHouse. Hosting is chosen before the beta (options: a VPS, Neon/Supabase, Cloudflare R2 or Backblaze B2 + Bunny, or AWS). Storage and CDN sit behind interfaces, so switching is a config change. No Kubernetes, no Kafka, no microservices.
 2. **One phase at a time.** No parallel workstreams. Finish, measure, then decide the next phase.
 3. **A framework counts as supported only when its proof of concept passes** the lifecycle tests: check, verify, install, activate, health check, rollback, plus tamper, replay and freeze.
 4. **Real devices are the bottleneck.** Anything touching phones needs you to run it. Plan around that.
@@ -51,7 +51,7 @@ gantt
 - **CI:** GitHub Actions runs lint and tests on every push, plus Android and iOS builds of the demo apps.
 - **Your checklist:**
   - Apple Developer Program and Google Play Console accounts
-  - AWS account with billing alerts
+  - Docker Desktop, Android Studio, Xcode (no cloud accounts needed until the beta)
   - at least one Android phone below Android 13 and one above; one iPhone
 - **Kick off now (these take weeks to come back):**
   - lawyer review of Apple guideline 2.5.2 and DPDP/GDPR
@@ -84,7 +84,7 @@ Production code, written test-first. Built in this order, so something usable ex
 4. **CLI:** `login`, `init`, `release`, `deploy`, `rollout`, `rollback`, `keys`, `doctor`, plus a GitHub Actions setup command. Signing keys stay with the customer (the CLI or CI signs); cloud key storage (KMS) comes later.
 5. **RN engine + SDK:** the Kotlin/Swift engine from POC 2, hardened, with a thin React Native wrapper.
 6. **Dashboard (minimal):** apps, releases, rollout slider, pause/rollback button, update funnel (downloaded → installed → failed), team.
-7. **Beta operations:** one AWS region, backups, monitoring, status page, docs site, Stripe billing at the end of the beta.
+7. **Beta operations:** pick hosting (VPS / managed Postgres / R2 or AWS), one region, backups, monitoring, status page, docs site, Stripe billing at the end of the beta.
 
 **Not in the MVP:** Capacitor, Lynx, native content, Flutter, observability, AI, SSO, multiple regions, a self-hosted option.
 
