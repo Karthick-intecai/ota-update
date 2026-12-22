@@ -16,3 +16,4 @@ coverage/
 *.log
 .swiftpm/
 .build/
+next-env.d.ts
