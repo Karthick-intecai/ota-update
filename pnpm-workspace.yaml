@@ -3,3 +3,5 @@ packages:
   - cli
   - dashboard
   - sdk/react-native
+allowBuilds:
+  '@swc/core': true
