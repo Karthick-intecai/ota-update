@@ -48,7 +48,8 @@ for run in $(seq 1 "$RUNS"); do
 
   got=""; n=0
   for n in 1 2 3; do
-    app_launch; got="$(rendered_id 20)"; step_log
+    # 45 s per launch: under host load an Intel-Mac emulator can take >20 s just to start the process.
+    app_launch; got="$(rendered_id 45)"; step_log
     [ -n "$got" ] && break
   done
   echo "-- rendered '$got' after $n launch(es)" >>"$LOG"
@@ -60,7 +61,7 @@ for run in $(seq 1 "$RUNS"); do
   [ -n "$got" ] && [ "$got" != embedded ] && [ "$got" != "$P" ] && final=older
   [ -z "$got" ] && final=none
   rolled=no; false_rb=no
-  if grep -q "OTA_LAUNCH id=$P" "$LOG" && [ "$got" != "$P" ]; then
+  if [ -n "$got" ] && grep -q "OTA_LAUNCH id=$P" "$LOG" && [ "$got" != "$P" ]; then
     rolled=yes; [ "$kind" = good ] && false_rb=yes
   fi
   [ "$kind" = crash ] && [ "$got" = "$P" ] && brick=yes   # a crashing bundle can't legitimately render
