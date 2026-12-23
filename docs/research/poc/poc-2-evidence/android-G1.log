@@ -1,0 +1,14 @@
+v2=ab5d08e5-52ee-4997-b26a-0f7eef3ee39b
+12-23 15:20:58.872  7482  7482 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-23 15:20:59.122  7482  7509 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:20:59.163  7482  7511 I OTA     : OTA_RENDERED id=embedded
+12-23 15:20:59.770  7482  7501 I OTA     : OTA_CHECK result=Installed(id=ab5d08e5-52ee-4997-b26a-0f7eef3ee39b)
+12-23 15:21:03.019  7590  7590 I OTA     : OTA_LAUNCH id=ab5d08e5-52ee-4997-b26a-0f7eef3ee39b pending=PendingLaunch(id=ab5d08e5-52ee-4997-b26a-0f7eef3ee39b, startedUnhealthy=1, handlerFailed=false)
+12-23 15:21:03.309  7590  7630 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:21:03.348  7590  7631 I OTA     : OTA_RENDERED id=ab5d08e5-52ee-4997-b26a-0f7eef3ee39b
+12-23 15:21:03.752  7590  7608 I OTA     : OTA_CHECK result=NoUpdate
+12-23 15:21:03.019  7590  7590 I OTA     : OTA_LAUNCH id=ab5d08e5-52ee-4997-b26a-0f7eef3ee39b pending=PendingLaunch(id=ab5d08e5-52ee-4997-b26a-0f7eef3ee39b, startedUnhealthy=1, handlerFailed=false)
+12-23 15:21:03.309  7590  7630 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:21:03.348  7590  7631 I OTA     : OTA_RENDERED id=ab5d08e5-52ee-4997-b26a-0f7eef3ee39b
+12-23 15:21:03.752  7590  7608 I OTA     : OTA_CHECK result=NoUpdate
+12-23 15:21:13.026  7590  7590 I OTA     : OTA_HEALTHY id=ab5d08e5-52ee-4997-b26a-0f7eef3ee39b

@@ -1,0 +1,8 @@
+12-23 15:22:52.529  9557  9557 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-23 15:22:52.670  9557  9579 I OTA     : OTA_CHECK result=Failed(error=java.net.ConnectException: Failed to connect to /192.168.0.113:4200)
+12-23 15:22:52.779  9557  9587 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:22:52.809  9557  9588 I OTA     : OTA_RENDERED id=embedded
+12-23 15:22:52.529  9557  9557 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-23 15:22:52.670  9557  9579 I OTA     : OTA_CHECK result=Failed(error=java.net.ConnectException: Failed to connect to /192.168.0.113:4200)
+12-23 15:22:52.779  9557  9587 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:22:52.809  9557  9588 I OTA     : OTA_RENDERED id=embedded

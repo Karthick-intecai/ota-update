@@ -1,0 +1,7 @@
+v4=3785f9a5-fa23-4b38-9421-8b66b2fa3729
+2026-12-23 15:26:03.505 I  OtaRnExample[49441:af041] [dev.ota.sdk:engine] OTA_LAUNCH id=056f49e6-d278-4cad-826e-44276bfb00c4 pending=nil
+2026-12-23 15:26:03.676 I  OtaRnExample[49441:af05c] [dev.ota.sdk:engine] OTA_RENDERED id=056f49e6-d278-4cad-826e-44276bfb00c4
+2026-12-23 15:26:03.841 I  OtaRnExample[49441:af062] [dev.ota.sdk:engine] OTA_CHECK result=rejected("bad signature")
+2026-12-23 15:26:15.756 I  OtaRnExample[49496:af1e4] [dev.ota.sdk:engine] OTA_LAUNCH id=056f49e6-d278-4cad-826e-44276bfb00c4 pending=nil
+2026-12-23 15:26:15.927 I  OtaRnExample[49496:af202] [dev.ota.sdk:engine] OTA_RENDERED id=056f49e6-d278-4cad-826e-44276bfb00c4
+2026-12-23 15:26:16.145 I  OtaRnExample[49496:af201] [dev.ota.sdk:engine] OTA_CHECK result=rejected("bad signature")

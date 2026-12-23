@@ -1,0 +1,17 @@
+sdk,platform,goal,result,evidence
+rn-0.89.1,android,G1,PASS,poc-2-evidence/android-G1.log
+rn-0.89.1,android,G2,PASS,poc-2-evidence/android-G2.log
+rn-0.89.1,android,G3a,PASS,poc-2-evidence/android-G3a.log
+rn-0.89.1,android,G3b,PASS,poc-2-evidence/android-G3b.log
+rn-0.89.1,android,G4,PASS,poc-2-evidence/android-G4.log
+rn-0.89.1,android,G5,PASS,poc-2-evidence/android-G5.log
+rn-0.89.1,android,G6,PASS,poc-2-evidence/android-G6.log
+rn-0.89.1,android,G7,PASS,poc-2-evidence/android-G7.log
+rn-0.89.1,ios,G1,PASS,poc-2-evidence/ios-G1.log
+rn-0.89.1,ios,G2,PASS,poc-2-evidence/ios-G2.log
+rn-0.89.1,ios,G3a,PASS,poc-2-evidence/ios-G3a.log
+rn-0.89.1,ios,G3b,PASS,poc-2-evidence/ios-G3b.log
+rn-0.89.1,ios,G4,PASS,poc-2-evidence/ios-G4.log
+rn-0.89.1,ios,G5,PASS,poc-2-evidence/ios-G5.log
+rn-0.89.1,ios,G6,PASS,poc-2-evidence/ios-G6.log
+rn-0.89.1,ios,G7,PASS,poc-2-evidence/ios-G7.log

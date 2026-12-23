@@ -1,0 +1,9 @@
+v4b=8643c823-c9cc-4689-a035-353b8a84e81e
+12-23 15:21:58.001  8523  8523 I OTA     : OTA_LAUNCH id=c4a8ea22-abdb-47be-8e72-53301352278d pending=null
+12-23 15:21:58.229  8523  8550 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:21:58.262  8523  8551 I OTA     : OTA_RENDERED id=c4a8ea22-abdb-47be-8e72-53301352278d
+12-23 15:21:58.862  8523  8542 I OTA     : OTA_CHECK result=Rejected(reason=sha256 mismatch for index.android.bundle)
+12-23 15:22:02.117  8625  8625 I OTA     : OTA_LAUNCH id=c4a8ea22-abdb-47be-8e72-53301352278d pending=null
+12-23 15:22:02.356  8625  8656 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:22:02.402  8625  8657 I OTA     : OTA_RENDERED id=c4a8ea22-abdb-47be-8e72-53301352278d
+12-23 15:22:02.896  8625  8645 I OTA     : OTA_CHECK result=Rejected(reason=sha256 mismatch for index.android.bundle)
