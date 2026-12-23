@@ -70,6 +70,8 @@ Throwaway code in `poc/`. The goal is answers, not product. Order is chosen so t
 | 3 | **Measurements** | Are patches worth it? Which signing algorithm? | Hermes patch size compared with full bundles across about 10 real release pairs; Ed25519 library size on Android below 13 vs native P-256. Decide both |
 | 4 | Thin backend + CLI spike | Does one release model feed both the Expo server and the RN engine? | The same release record serves both clients; a second CLI plug-in can be added without touching the CLI core |
 
+**POC 1 outcome (2026-12-23): PASS, 36/36.** Our own server fully serves stock `expo-updates` (SDK 56–58, Android and iOS): updates, bsdiff patches, RSA signature rejection, rollback, crash recovery, server-down. For the MVP: upload each build's embedded bundle so first updates can be patches, and the CDN must vary on `A-IM`/`Expo-Current-Update-Id`. See [`docs/research/poc/poc-1-expo-update-server.md`](research/poc/poc-1-expo-update-server.md).
+
 Deferred to before their V1 slot (not MVP-blocking): Lynx, native Kotlin/Swift content, Flutter content.
 
 **Decision gate:** if POC 2 can't hit zero bricks, the MVP becomes **Expo only** and the RN engine moves to V1.
