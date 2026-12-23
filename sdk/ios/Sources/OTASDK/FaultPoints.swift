@@ -14,6 +14,15 @@ enum FaultPoints {
 
     static var otaDir: URL?
 
+    /// True if `point` is the armed point, and disarms it first: a point fires once. Otherwise a point hit on
+    /// every launch (e.g. DURING_LAUNCH_DECISION) would kill every later launch and fake a brick.
+    static func consumeIfArmed(_ dir: URL, _ point: String) -> Bool {
+        let f = dir.appendingPathComponent("fault-point")
+        guard let armed = try? String(contentsOf: f, encoding: .utf8),
+              armed.trimmingCharacters(in: .whitespacesAndNewlines) == point else { return false }
+        return (try? FileManager.default.removeItem(at: f)) != nil
+    }
+
     #if OTA_FAULT_INJECTION
     static let isCompiledIn = true
 
@@ -23,9 +32,7 @@ enum FaultPoints {
     }
 
     static func hit(_ point: String) {
-        guard let f = otaDir?.appendingPathComponent("fault-point"),
-              let armed = try? String(contentsOf: f, encoding: .utf8),
-              armed.trimmingCharacters(in: .whitespacesAndNewlines) == point else { return }
+        guard let dir = otaDir, consumeIfArmed(dir, point) else { return }
         Logger(subsystem: "dev.ota.sdk", category: "engine").warning("FAULT_POINT hit=\(point, privacy: .public); exiting")
         exit(9)
     }

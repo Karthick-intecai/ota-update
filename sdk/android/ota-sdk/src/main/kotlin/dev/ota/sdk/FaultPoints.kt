@@ -26,10 +26,23 @@ object FaultPoints {
         if (point.isNullOrEmpty()) f.delete() else f.writeText(point)
     }
 
+    /**
+     * True if [point] is the armed point, and disarms it first: a point fires once. Otherwise a point hit on
+     * every launch (e.g. DURING_LAUNCH_DECISION) would kill every later launch and fake a brick.
+     */
+    fun consumeIfArmed(
+        dir: File,
+        point: String,
+    ): Boolean {
+        val f = File(dir, "fault-point")
+        val armed = runCatching { f.readText().trim() }.getOrNull()
+        if (armed != point) return false
+        return f.delete()
+    }
+
     fun hit(point: String) {
         if (!BuildConfig.OTA_FAULT_INJECTION) return
-        val armed = runCatching { File(otaDir ?: return, "fault-point").readText().trim() }.getOrNull()
-        if (armed == point) {
+        if (consumeIfArmed(otaDir ?: return, point)) {
             android.util.Log.w("OTA", "FAULT_POINT hit=$point; killing process")
             android.os.Process.killProcess(android.os.Process.myPid())
         }
