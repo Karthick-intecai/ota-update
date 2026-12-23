@@ -5,3 +5,4 @@ pnpm-lock.yaml
 examples/*/ios
 examples/*/android
 docs/research
+poc/expo-apps
