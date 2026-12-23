@@ -1,0 +1,32 @@
+import type { ExpoConfig } from 'expo/config';
+
+// POC 1 (throwaway). OTA_POC_HOST is the Mac's LAN IP: `ipconfig getifaddr en0`.
+const host = process.env.OTA_POC_HOST;
+if (!host) throw new Error('Set OTA_POC_HOST to the POC server host (e.g. $(ipconfig getifaddr en0))');
+
+const config: ExpoConfig = {
+  name: 'OTA POC SDK 56',
+  slug: 'ota-poc-sdk56',
+  version: '1.0.0',
+  orientation: 'portrait',
+  icon: './assets/icon.png',
+  userInterfaceStyle: 'light',
+  runtimeVersion: 'poc-1',
+  updates: {
+    url: `http://${host}:4100/api/manifest`,
+    enabled: true,
+    checkAutomatically: 'ON_LOAD',
+    fallbackToCacheTimeout: 0,
+    codeSigningCertificate: '../../expo-server/keys/certificate.pem',
+    codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
+  },
+  ios: {
+    bundleIdentifier: 'dev.ota.poc.sdk56',
+    // POC only: the server is plain HTTP on the local network.
+    infoPlist: { NSAppTransportSecurity: { NSAllowsArbitraryLoads: true } },
+  },
+  android: { package: 'dev.ota.poc.sdk56' },
+  plugins: [['expo-build-properties', { android: { usesCleartextTraffic: true } }]],
+};
+
+export default config;

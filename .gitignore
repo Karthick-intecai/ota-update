@@ -18,3 +18,9 @@ coverage/
 .build/
 next-env.d.ts
 *.tsbuildinfo
+
+# POC 1 runtime data and private signing key
+poc/expo-server/updates/
+poc/expo-server/keys/private-key.pem
+poc/expo-apps/*/android/
+poc/expo-apps/*/ios/
