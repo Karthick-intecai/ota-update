@@ -1,0 +1,64 @@
+package dev.ota.sdk
+
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+
+/** One file of an update, as listed in its signed manifest. `sha256` is lowercase hex. */
+data class ManifestFile(
+    val path: String,
+    val sha256: String,
+    val size: Long,
+)
+
+/**
+ * A verified update description. `createdAtMillis` is epoch milliseconds: minSdk 24 has no
+ * java.time without desugaring.
+ */
+data class Manifest(
+    val id: String,
+    val createdAtMillis: Long,
+    val runtimeVersion: String,
+    val platform: String,
+    val launchAsset: ManifestFile,
+    val assets: List<ManifestFile>,
+) {
+    val files: List<ManifestFile> get() = listOf(launchAsset) + assets
+
+    companion object {
+        private val SAFE_PATH = Regex("^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
+
+        /** Parses manifest JSON. Throws on any missing or malformed field. */
+        fun parse(json: String): Manifest {
+            val o = JSONObject(json)
+
+            fun file(f: JSONObject): ManifestFile {
+                val path = f.getString("path")
+                require(SAFE_PATH.matches(path) && path.split('/').none { it == ".." || it == "." }) { "unsafe path $path" }
+                val sha = f.getString("sha256").lowercase(Locale.US)
+                require(sha.length == 64 && sha.all { it in '0'..'9' || it in 'a'..'f' }) { "bad sha256" }
+                val size = f.getLong("size")
+                require(size >= 0) { "bad size" }
+                return ManifestFile(path, sha, size)
+            }
+            val assets = o.getJSONArray("assets")
+            return Manifest(
+                id = o.getString("id").also { require(SAFE_PATH.matches(it) && !it.contains('/')) { "bad id" } },
+                createdAtMillis = parseIso(o.getString("createdAt")),
+                runtimeVersion = o.getString("runtimeVersion"),
+                platform = o.getString("platform"),
+                launchAsset = file(o.getJSONObject("launchAsset")),
+                assets = (0 until assets.length()).map { file(assets.getJSONObject(it)) },
+            )
+        }
+
+        /** ISO-8601 UTC with milliseconds, as JavaScript's toISOString() writes it. */
+        fun parseIso(s: String): Long {
+            val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.US)
+            f.timeZone = TimeZone.getTimeZone("UTC")
+            f.isLenient = false
+            return f.parse(s)?.time ?: throw IllegalArgumentException("bad date $s")
+        }
+    }
+}

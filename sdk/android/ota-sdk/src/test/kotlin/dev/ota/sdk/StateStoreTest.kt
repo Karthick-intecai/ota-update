@@ -1,0 +1,68 @@
+package dev.ota.sdk
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+
+class StateStoreTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun store() = StateStore(tmp.root)
+
+    private val stateFile get() = File(tmp.root, "state.json")
+
+    @Test fun missingFileIsEmpty() = assertEquals(EngineState.EMPTY, store().read())
+
+    @Test fun zeroLengthIsEmpty() {
+        stateFile.writeBytes(ByteArray(0))
+        assertEquals(EngineState.EMPTY, store().read())
+    }
+
+    @Test fun truncatedJsonIsEmpty() {
+        stateFile.writeText("{\"current\":\"abc")
+        assertEquals(EngineState.EMPTY, store().read())
+    }
+
+    @Test fun garbageBytesAreEmpty() {
+        stateFile.writeBytes(byteArrayOf(0, -1, 7, 42, -128))
+        assertEquals(EngineState.EMPTY, store().read())
+    }
+
+    @Test fun roundTrip() {
+        val s =
+            EngineState(
+                current = "u2",
+                lastGood = "u1",
+                pending = PendingLaunch("u2", 1, true),
+                badIds = setOf("u0"),
+                rolledBackAtMillis = 123L,
+                binaryId = "1|1.0",
+            )
+        store().write(s)
+        assertEquals(s, store().read())
+    }
+
+    @Test fun writeLeavesNoTempFile() {
+        store().write(EngineState.EMPTY.copy(current = "u1"))
+        assertEquals(listOf("state.json"), tmp.root.list()!!.toList())
+    }
+
+    @Test fun writeIntoReadOnlyDirThrowsAndKeepsOldFile() {
+        store().write(EngineState.EMPTY.copy(current = "old"))
+        assertTrue(tmp.root.setWritable(false))
+        try {
+            store().write(EngineState.EMPTY.copy(current = "new"))
+            fail("expected IOException")
+        } catch (e: IOException) {
+            // expected
+        } finally {
+            tmp.root.setWritable(true)
+        }
+        assertEquals("old", store().read().current)
+    }
+}

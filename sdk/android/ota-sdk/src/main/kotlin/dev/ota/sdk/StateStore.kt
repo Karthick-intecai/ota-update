@@ -1,0 +1,67 @@
+package dev.ota.sdk
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+
+/** Reads and atomically writes `<otaDir>/state.json`. */
+class StateStore(
+    val otaDir: File,
+) {
+    private val file = File(otaDir, "state.json")
+
+    /** Never throws: a missing, empty, corrupt or unreadable file reads as [EngineState.EMPTY]. */
+    fun read(): EngineState =
+        try {
+            if (!file.exists()) EngineState.EMPTY else decode(JSONObject(file.readText()))
+        } catch (t: Throwable) {
+            EngineState.EMPTY
+        }
+
+    /** Writes a temp file, fsyncs it, then renames it over state.json. Throws [IOException] on failure. */
+    fun write(state: EngineState) {
+        otaDir.mkdirs()
+        val tmp = File(otaDir, "state.json.tmp")
+        try {
+            FileOutputStream(tmp).use { out ->
+                out.write(encode(state).toString().toByteArray(Charsets.UTF_8))
+                out.fd.sync()
+            }
+            if (!tmp.renameTo(file)) throw IOException("rename failed")
+        } catch (e: IOException) {
+            tmp.delete()
+            throw e
+        }
+    }
+
+    private fun encode(s: EngineState): JSONObject =
+        JSONObject().apply {
+            put("current", s.current ?: JSONObject.NULL)
+            put("lastGood", s.lastGood ?: JSONObject.NULL)
+            put(
+                "pending",
+                s.pending?.let {
+                    JSONObject().put("id", it.id).put("startedUnhealthy", it.startedUnhealthy).put("handlerFailed", it.handlerFailed)
+                } ?: JSONObject.NULL,
+            )
+            put("badIds", JSONArray(s.badIds.sorted()))
+            put("rolledBackAt", s.rolledBackAtMillis ?: JSONObject.NULL)
+            put("binaryId", s.binaryId ?: JSONObject.NULL)
+        }
+
+    private fun decode(o: JSONObject): EngineState {
+        fun str(k: String) = if (o.isNull(k)) null else o.getString(k)
+        val p = if (o.isNull("pending")) null else o.getJSONObject("pending")
+        val bad = o.getJSONArray("badIds")
+        return EngineState(
+            current = str("current"),
+            lastGood = str("lastGood"),
+            pending = p?.let { PendingLaunch(it.getString("id"), it.getInt("startedUnhealthy"), it.getBoolean("handlerFailed")) },
+            badIds = (0 until bad.length()).map { bad.getString(it) }.toSet(),
+            rolledBackAtMillis = if (o.isNull("rolledBackAt")) null else o.getLong("rolledBackAt"),
+            binaryId = str("binaryId"),
+        )
+    }
+}
