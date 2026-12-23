@@ -18,5 +18,7 @@ public final class OtaBridge: NSObject {
     DispatchQueue.global(qos: .utility).async { completion(OTAEngine.checkNow()) }
   }
 
+  @objc public static func bundleStarted() { OTAEngine.bundleStarted() }
+
   @objc public static func log(_ message: String) { OTAEngine.logLine(message) }
 }

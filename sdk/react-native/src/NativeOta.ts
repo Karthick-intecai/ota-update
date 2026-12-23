@@ -8,6 +8,7 @@ export interface Spec extends TurboModule {
   getCurrentUpdate(): { id: string | null; isEmbedded: boolean };
   checkForUpdate(): Promise<string>;
   log(message: string): void;
+  bundleStarted(): void;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('OtaModule');

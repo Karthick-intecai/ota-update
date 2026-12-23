@@ -6,6 +6,8 @@ export interface OtaNative {
   getCurrentUpdate(): CurrentUpdate;
   checkForUpdate(): Promise<string>;
   log(message: string): void;
+  /** Starts the engine's 10 s health clock: called once the JS bundle is running. */
+  bundleStarted(): void;
 }
 
 export interface CurrentUpdate {
@@ -26,7 +28,10 @@ export interface Ota {
   getCurrentUpdate(): CurrentUpdate;
   /** Resolves to the engine's CheckResult name, e.g. "NoUpdate" or "Installed". */
   checkForUpdate(): Promise<string>;
-  /** Records a launch failure on a fatal JS error, then calls the previous handler. Safe to call twice. */
+  /**
+   * Records a launch failure on a fatal JS error, then calls the previous handler, and tells the engine the
+   * bundle has started (its health clock starts now). Call first thing in the bundle. Safe to call twice.
+   */
   installCrashHandler(): void;
   /** Logs `OTA_RENDERED id=<id|embedded>`, which the POC harness reads. */
   reportRendered(): void;
@@ -52,6 +57,7 @@ export function createOta(native: OtaNative, errorUtils: ErrorUtilsLike | undefi
         }
         previous(error, isFatal);
       });
+      native.bundleStarted();
     },
     reportRendered() {
       native.log(`OTA_RENDERED id=${native.getCurrentUpdate().id ?? 'embedded'}`);

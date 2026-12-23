@@ -41,6 +41,11 @@
   }];
 }
 
+- (void)bundleStarted
+{
+  [OtaBridge bundleStarted];
+}
+
 - (void)log:(NSString *)message
 {
   [OtaBridge log:message];

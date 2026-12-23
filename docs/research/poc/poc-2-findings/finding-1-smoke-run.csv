@@ -1,0 +1,8 @@
+run,platform,device,fault,detail,launches_to_render,final_bundle,rolled_back,false_rollback,brick
+1,android,android-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+2,android,android-emulator-555,kill_download,kill after 3s,2,new,no,no,no
+3,android,android-emulator-555,crash,crashing update,-,none,yes,no,yes
+4,android,android-emulator-555,bad_sig_hash,tamperSignature,2,new,no,no,no
+5,android,android-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+6,android,android-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+7,android,android-emulator-555,server_down,server stopped after 2s,1,older,no,no,no

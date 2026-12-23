@@ -8,6 +8,7 @@ function fakeNative(over: Partial<OtaNative> = {}): OtaNative {
     getCurrentUpdate: vi.fn(() => ({ id: 'u2', isEmbedded: false })),
     checkForUpdate: vi.fn(async () => 'NoUpdate'),
     log: vi.fn(),
+    bundleStarted: vi.fn(),
     ...over,
   };
 }
@@ -59,6 +60,12 @@ describe('@ota/react-native core', () => {
     ota.installCrashHandler();
     eu.handler(new Error('x'), true);
     expect(native.recordLaunchFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it('installCrashHandler tells the engine the bundle has started (the health clock starts here)', () => {
+    const native = fakeNative();
+    createOta(native, fakeErrorUtils()).installCrashHandler();
+    expect(native.bundleStarted).toHaveBeenCalledTimes(1);
   });
 
   it('getCurrentUpdate passes the native result through', () => {

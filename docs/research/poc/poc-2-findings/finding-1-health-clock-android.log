@@ -1,0 +1,16 @@
+== run 3 fault=crash P=eb8f3e69-29c3-44e8-86a1-b65bf1823b37 (crash)
+12-23 16:14:39.980  8905  8905 I OTA     : OTA_LAUNCH id=e361d106-0d52-41eb-b0ce-f20399c85393 pending=null
+12-23 16:14:40.660  8905  8954 I OTA     : OTA_CHECK result=Failed(error=java.net.ConnectException: Failed to connect to /192.168.0.113:4200)
+-- fault done: crashing update
+12-23 16:15:17.063  9175  9175 I OTA     : OTA_LAUNCH id=e361d106-0d52-41eb-b0ce-f20399c85393 pending=null
+12-23 16:15:21.643  9175  9247 I OTA     : OTA_CHECK result=Installed(id=eb8f3e69-29c3-44e8-86a1-b65bf1823b37)
+12-23 16:15:23.747  9175  9306 I ReactNativeJS: Running "OtaRnExample"
+12-23 16:15:24.584  9175  9307 I OTA     : OTA_RENDERED id=e361d106-0d52-41eb-b0ce-f20399c85393
+12-23 16:16:04.359  9519  9519 I OTA     : OTA_LAUNCH id=eb8f3e69-29c3-44e8-86a1-b65bf1823b37 pending=PendingLaunch(id=eb8f3e69-29c3-44e8-86a1-b65bf1823b37, startedUnhealthy=1, handlerFailed=false)
+12-23 16:16:05.031  9519  9564 I OTA     : OTA_CHECK result=NoUpdate
+12-23 16:16:14.586  9519  9519 I OTA     : OTA_HEALTHY id=eb8f3e69-29c3-44e8-86a1-b65bf1823b37
+12-23 16:16:15.183  9519  9603 E ReactNativeJS: [runtime not ready]: Error: POC 2 crash update (torture-crash)
+12-23 16:17:14.078  9877  9877 I OTA     : OTA_LAUNCH id=eb8f3e69-29c3-44e8-86a1-b65bf1823b37 pending=null
+12-23 16:17:15.025  9877  9971 I OTA     : OTA_CHECK result=NoUpdate
+12-23 16:17:24.144  9877 10017 E ReactNativeJS: [runtime not ready]: Error: POC 2 crash update (torture-crash)
+-- rendered '' after 3 launch(es)

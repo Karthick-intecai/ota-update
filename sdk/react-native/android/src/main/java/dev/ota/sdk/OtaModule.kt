@@ -43,6 +43,8 @@ class OtaModule(
         OtaEngine.log(message)
     }
 
+    override fun bundleStarted() = OtaEngine.bundleStarted()
+
     companion object {
         const val NAME = "OtaModule"
     }

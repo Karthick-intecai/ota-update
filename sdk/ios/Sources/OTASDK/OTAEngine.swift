@@ -9,7 +9,10 @@ public enum OTAEngine {
     private static let lock = NSLock()
     private static let queue = DispatchQueue(label: "dev.ota.engine", qos: .utility)
     private static var launchedId: String?
-    private static var failureRecorded = false
+    private static let health = HealthMonitor(
+        schedule: { delay, task in DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: task) },
+        markHealthy: { OTAEngine.markHealthy() },
+        after: healthyAfter)
     private static var store: StateStore?
 
     static var otaDir: URL {
@@ -60,14 +63,16 @@ public enum OTAEngine {
         }
     }
 
-    /// Starts the background update check, the health timer and the native crash handler. Call once, after launchBundleURL().
+    /// The JS bundle has started running: starts the 10 s health clock. Called by the React Native bridge.
+    public static func bundleStarted() { health.bundleStarted() }
+
+    /// Starts the background update check and the native crash handler. Call once, after launchBundleURL().
     public static func start() {
         installCrashHandler()
         queue.async {
             let result = runCheck(armFault: true)
             log.info("OTA_CHECK result=\(String(describing: result), privacy: .public)")
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + healthyAfter) { if !failureRecorded { markHealthy() } }
     }
 
     /// Runs an update check now, on the caller's thread, and returns the result's name (e.g. "NoUpdate").
@@ -128,7 +133,7 @@ public enum OTAEngine {
 
     /// Called synchronously from crash handlers before the process dies.
     public static func recordLaunchFailure() {
-        failureRecorded = true
+        health.failureRecorded()
         guard let id = launchedId else { return }
         lock.lock(); defer { lock.unlock() }
         guard let s = store else { return }

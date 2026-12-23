@@ -21,7 +21,12 @@ object OtaEngine {
 
     @Volatile private var launchedId: String? = null
 
-    @Volatile private var failureRecorded = false
+    private val health =
+        HealthMonitor(
+            schedule = { ms, task -> Handler(Looper.getMainLooper()).postDelayed({ task() }, ms) },
+            markHealthy = { markHealthy() },
+            afterMs = HEALTHY_AFTER_MS,
+        )
 
     @Volatile private var store: StateStore? = null
 
@@ -70,7 +75,10 @@ object OtaEngine {
             null
         }
 
-    /** Starts the background update check, the health timer and the native crash handler. Call once, after [launchBundlePath]. */
+    /** The JS bundle has started running: starts the 10 s health clock. Called by the React Native bridge. */
+    fun bundleStarted() = health.bundleStarted()
+
+    /** Starts the background update check and the native crash handler. Call once, after [launchBundlePath]. */
     fun start(context: Context) {
         val app = context.applicationContext
         installCrashHandler()
@@ -81,7 +89,6 @@ object OtaEngine {
                 Log.e(TAG, "update check crashed", t)
             }
         }
-        Handler(Looper.getMainLooper()).postDelayed({ if (!failureRecorded) markHealthy() }, HEALTHY_AFTER_MS)
     }
 
     /** Runs an update check now, on the caller's thread, and returns the result's name (e.g. "NoUpdate"). */
@@ -137,7 +144,7 @@ object OtaEngine {
 
     /** Called synchronously from crash handlers before the process dies. */
     fun recordLaunchFailure() {
-        failureRecorded = true
+        health.failureRecorded()
         val id = launchedId ?: return
         runCatching {
             synchronized(lock) {
