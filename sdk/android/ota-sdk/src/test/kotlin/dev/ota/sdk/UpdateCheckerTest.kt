@@ -127,4 +127,16 @@ class UpdateCheckerTest {
         checker().checkAndInstall("u1")
         assertEquals(listOf("u1", "u2"), File(tmp.root, "updates").list()!!.sorted())
     }
+
+    // Torture finding 3: cleanup deleted the folder of the update the process was running (pending, not yet
+    // lastGood); React Native then crashed opening its bundle.
+    @Test fun cleanupNeverDeletesTheRunningUpdate() {
+        installed("u0", "2026-11-01T00:00:00.000Z")
+        installed("u1", "2026-12-01T00:00:00.000Z")
+        store.write(EngineState.EMPTY.copy(current = "u1", lastGood = "u0", pending = PendingLaunch("u1", 1, false)))
+        server.enqueue(TestSigner.envelope("update", payload()))
+        server.enqueue(bytesResponse(bundle))
+        checker().checkAndInstall("u1")
+        assertEquals(listOf("u0", "u1", "u2"), File(tmp.root, "updates").list()!!.sorted())
+    }
 }

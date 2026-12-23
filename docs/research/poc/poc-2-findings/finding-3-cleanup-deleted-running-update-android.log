@@ -1,0 +1,39 @@
+== run 4 fault=exact_step P=acd75ead-a517-4d25-a4c8-56a221cd07b6 (good)
+12-23 16:58:26.727  6111  6111 I OTA     : OTA_LAUNCH id=f074add1-e9a1-45a8-9d20-800590823585 pending=PendingLaunch(id=f074add1-e9a1-45a8-9d20-800590823585, startedUnhealthy=1, handlerFailed=false)
+12-23 16:58:28.012  6111  6150 I ReactNativeJS: Running "OtaRnExample"
+12-23 16:58:28.317  6111  6153 I OTA     : OTA_RENDERED id=f074add1-e9a1-45a8-9d20-800590823585
+12-23 16:58:29.305  6111  6130 W OTA     : FAULT_POINT hit=AFTER_DOWNLOAD; killing process
+-- fault done: AFTER_DOWNLOAD
+12-23 16:58:37.210  6328  6328 I OTA     : OTA_LAUNCH id=f074add1-e9a1-45a8-9d20-800590823585 pending=PendingLaunch(id=f074add1-e9a1-45a8-9d20-800590823585, startedUnhealthy=2, handlerFailed=false)
+12-23 16:58:37.846  6328  6354 I OTA     : OTA_CHECK result=Installed(id=acd75ead-a517-4d25-a4c8-56a221cd07b6)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: FATAL EXCEPTION: main
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: Process: dev.ota.example.rn, PID: 6328
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: java.lang.RuntimeException: JSBigFileString::fromPath - Could not open file: /data/user/0/dev.ota.example.rn/files/ota/updates/f074add1-e9a1-45a8-9d20-800590823585/index.android.bundle
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.ReactInstance.loadJSBundleFromFile(Native Method)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.ReactInstance.access$loadJSBundleFromFile(ReactInstance.kt:85)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.ReactInstance$loadJSBundle$1.loadScriptFromFile(ReactInstance.kt:319)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.bridge.JSBundleLoader$Companion$createFileLoader$1.loadScript(JSBundleLoader.kt:54)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.ReactInstance.loadJSBundle(ReactInstance.kt:311)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.ReactHostImpl.getOrCreateReactInstanceTask$lambda$0$0(ReactHostImpl.kt:1058)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.ReactHostImpl.$r8$lambda$qGoPW1oJEhRbGDOuCdVGajWAs9w(ReactHostImpl.kt:0)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.ReactHostImpl$$ExternalSyntheticLambda15.then(D8$$SyntheticClass:0)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Task$Companion.completeImmediately$lambda$0(Task.kt:362)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Task$Companion$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Executors$ImmediateExecutor.execute(Executors.kt:41)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Task$Companion.completeImmediately(Task.kt:360)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Task$Companion.access$completeImmediately(Task.kt:256)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Task.continueWith(Task.kt:135)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Task.continueWith$default(Task.kt:120)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Task.onSuccess$lambda$0(Task.kt:178)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Task$$ExternalSyntheticLambda2.then(D8$$SyntheticClass:0)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Task$Companion.completeAfterTask$lambda$0(Task.kt:396)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at com.facebook.react.runtime.internal.bolts.Task$Companion$$ExternalSyntheticLambda4.run(D8$$SyntheticClass:0)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+12-23 16:58:39.810  6328  6328 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1571)
+12-23 16:58:39.820  6328  6328 W OTA     : OTA_LAUNCH_FAILED id=f074add1-e9a1-45a8-9d20-800590823585
+12-23 16:59:26.383  6941  6941 I OTA     : OTA_LAUNCH id=acd75ead-a517-4d25-a4c8-56a221cd07b6 pending=PendingLaunch(id=acd75ead-a517-4d25-a4c8-56a221cd07b6, startedUnhealthy=1, handlerFailed=false)
+12-23 16:59:27.264  6941  6962 I OTA     : OTA_CHECK result=NoUpdate
+12-23 16:59:27.379  6941  6975 I ReactNativeJS: Running "OtaRnExample"
+12-23 16:59:27.667  6941  6976 I OTA     : OTA_RENDERED id=acd75ead-a517-4d25-a4c8-56a221cd07b6
+-- rendered 'acd75ead-a517-4d25-a4c8-56a221cd07b6' after 2 launch(es)

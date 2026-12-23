@@ -64,7 +64,7 @@ class UpdateChecker(
             }
         return when (verified) {
             is Verified.RollBackToEmbedded -> applyRollback(verified.createdAtMillis)
-            is Verified.Update -> install(verified.manifest, payload)
+            is Verified.Update -> install(verified.manifest, payload, runningId)
         }
     }
 
@@ -79,6 +79,7 @@ class UpdateChecker(
     private fun install(
         m: Manifest,
         payload: ByteArray,
+        runningId: String?,
     ): CheckResult {
         val s = store.read()
         val currentCreated = s.current?.let { readInstalledManifest(it)?.createdAtMillis }
@@ -100,7 +101,8 @@ class UpdateChecker(
             val now = store.read()
             store.write(now.copy(current = m.id))
             FaultPoints.hit(FaultPoints.AFTER_STATE_WRITE)
-            cleanup(setOfNotNull(m.id, now.lastGood))
+            // Never delete the folder this process is running from (it may still be pending, not lastGood).
+            cleanup(setOfNotNull(m.id, now.lastGood, runningId))
         }
         return CheckResult.Installed(m.id)
     }

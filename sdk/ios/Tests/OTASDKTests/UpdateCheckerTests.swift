@@ -116,6 +116,19 @@ final class UpdateCheckerTests: XCTestCase {
                        ["u1", "u2"])
     }
 
+    // Torture finding 3: cleanup deleted the folder of the update the process was running (pending, not yet
+    // lastGood); React Native then crashed opening its bundle.
+    func testCleanupNeverDeletesTheRunningUpdate() throws {
+        try installed("u0", "2026-11-01T00:00:00.000Z")
+        try installed("u1", "2026-12-01T00:00:00.000Z")
+        try set { $0.current = "u1"; $0.lastGood = "u0"; $0.pending = PendingLaunch(id: "u1", startedUnhealthy: 1, handlerFailed: false) }
+        StubProtocol.enqueue(TestSigner.envelope("update", payload()))
+        StubProtocol.enqueue(.init(body: bundle))
+        _ = checker().checkAndInstall(runningId: "u1")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.appendingPathComponent("updates").path).sorted(),
+                       ["u0", "u1", "u2"])
+    }
+
     func testFaultInjectionIsNotCompiledIntoNormalBuilds() {
         XCTAssertFalse(FaultPoints.isCompiledIn)
     }

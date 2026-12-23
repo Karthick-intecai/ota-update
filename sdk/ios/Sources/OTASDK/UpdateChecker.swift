@@ -54,7 +54,7 @@ final class UpdateChecker {
         } catch { return .rejected(String(describing: error)) }
         switch verified {
         case .rollBackToEmbedded(let createdAt): return try applyRollback(createdAt)
-        case .update(let m): return try install(m, payload)
+        case .update(let m): return try install(m, payload, runningId: runningId)
         }
     }
 
@@ -67,7 +67,7 @@ final class UpdateChecker {
         return .rolledBack
     }
 
-    private func install(_ m: Manifest, _ payload: Data) throws -> CheckResult {
+    private func install(_ m: Manifest, _ payload: Data, runningId: String?) throws -> CheckResult {
         let s = store.read()
         let currentCreated = s.current.flatMap { readInstalledManifest($0)?.createdAtMillis }
         if s.badIds.contains(m.id) || m.id == s.current
@@ -90,7 +90,8 @@ final class UpdateChecker {
         now.current = m.id
         try store.write(now)
         FaultPoints.hit(FaultPoints.afterStateWrite)
-        cleanup(keep: Set([m.id] + (now.lastGood.map { [$0] } ?? [])))
+        // Never delete the folder this process is running from (it may still be pending, not lastGood).
+        cleanup(keep: Set([m.id] + [now.lastGood, runningId].compactMap { $0 }))
         return .installed(m.id)
     }
 
