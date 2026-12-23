@@ -1,0 +1,114 @@
+import Foundation
+import os
+
+/// The engine's entry points for the host app and the React Native bridge.
+public enum OTAEngine {
+    public static let healthyAfter: TimeInterval = 10
+    static let log = Logger(subsystem: "dev.ota.sdk", category: "engine")
+
+    private static let lock = NSLock()
+    private static let queue = DispatchQueue(label: "dev.ota.engine", qos: .utility)
+    private static var launchedId: String?
+    private static var failureRecorded = false
+    private static var store: StateStore?
+
+    static var otaDir: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("ota", isDirectory: true)
+    }
+
+    /// The bundle to launch, or nil for the built-in bundle. Never throws: any error means built-in.
+    public static func launchBundleURL() -> URL? {
+        do {
+            var dir = otaDir
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            var rv = URLResourceValues()
+            rv.isExcludedFromBackup = true
+            try? dir.setResourceValues(rv)
+            FaultPoints.otaDir = dir
+            let s = StateStore(otaDir: dir)
+            store = s
+            lock.lock(); defer { lock.unlock() }
+            let d = LaunchDecider.decide(state: s.read(), binaryId: binaryId(),
+                                         updatesDir: dir.appendingPathComponent("updates")) { readManifest(dir, $0) }
+            FaultPoints.hit(FaultPoints.duringLaunchDecision)
+            if d.wipeUpdates {
+                try? FileManager.default.removeItem(at: dir.appendingPathComponent("updates"))
+                try? FileManager.default.removeItem(at: dir.appendingPathComponent("downloads"))
+            }
+            try s.write(d.newState)
+            launchedId = d.updateId
+            log.info("OTA_LAUNCH id=\(d.updateId ?? "embedded", privacy: .public) pending=\(String(describing: d.newState.pending), privacy: .public)")
+            return d.bundleURL
+        } catch {
+            log.error("launch decision failed; using built-in bundle: \(String(describing: error), privacy: .public)")
+            launchedId = nil
+            return nil
+        }
+    }
+
+    /// Starts the background update check and the health timer. Call once, after launchBundleURL().
+    public static func start() {
+        queue.async {
+            guard let config = OTAConfig.fromBundle() else { return log.error("OTA config missing from Info.plist") }
+            let fetcher = URLSessionFetcher()
+            if FaultPoints.isCompiledIn,
+               let r = try? fetcher.get(config.serverURL.appendingPathComponent("api/poc/fault"), headers: [:]),
+               let o = (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any] {
+                FaultPoints.arm(o["point"] as? String)
+            }
+            let s = store ?? StateStore(otaDir: otaDir)
+            let checker = UpdateChecker(config: config, store: s, downloader: UpdateDownloader(fetcher: fetcher, otaDir: otaDir),
+                                        fetcher: fetcher, lock: lock)
+            let result = checker.checkAndInstall(runningId: launchedId)
+            log.info("OTA_CHECK result=\(String(describing: result), privacy: .public)")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + healthyAfter) { if !failureRecorded { markHealthy() } }
+    }
+
+    /// The running update reached a healthy state: it becomes last-known-good.
+    public static func markHealthy() {
+        guard let id = launchedId else { return }
+        FaultPoints.hit(FaultPoints.beforeHealthy)
+        lock.lock(); defer { lock.unlock() }
+        guard let s = store else { return }
+        var state = s.read()
+        guard state.current == id, state.lastGood != id || state.pending != nil else { return }
+        state.lastGood = id
+        state.pending = nil
+        do {
+            try s.write(state)
+            log.info("OTA_HEALTHY id=\(id, privacy: .public)")
+        } catch { log.error("markHealthy failed: \(String(describing: error), privacy: .public)") }
+    }
+
+    /// Called synchronously from crash handlers before the process dies.
+    public static func recordLaunchFailure() {
+        failureRecorded = true
+        guard let id = launchedId else { return }
+        lock.lock(); defer { lock.unlock() }
+        guard let s = store else { return }
+        var state = s.read()
+        guard var p = state.pending, p.id == id, !p.handlerFailed else { return }
+        p.handlerFailed = true
+        state.pending = p
+        try? s.write(state)
+        log.warning("OTA_LAUNCH_FAILED id=\(id, privacy: .public)")
+    }
+
+    /// The update this process launched (nil = built-in).
+    public static func currentUpdate() -> (id: String?, isEmbedded: Bool) { (launchedId, launchedId == nil) }
+
+    /// Writes a line the POC harness reads (unified log, subsystem dev.ota.sdk).
+    public static func logLine(_ message: String) { log.info("\(message, privacy: .public)") }
+
+    private static func readManifest(_ dir: URL, _ id: String) -> Manifest? {
+        guard let d = try? Data(contentsOf: dir.appendingPathComponent("updates/\(id)/manifest.json")) else { return nil }
+        return try? Manifest.parse(d)
+    }
+
+    private static func binaryId() -> String {
+        let i = Bundle.main.infoDictionary ?? [:]
+        return "\(i["CFBundleVersion"] as? String ?? "?")|\(i["CFBundleShortVersionString"] as? String ?? "?")"
+    }
+}
