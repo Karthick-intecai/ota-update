@@ -1,0 +1,9 @@
+== run 150 fault=exact_step P=d3f50b25-9f6f-4f3c-880c-88761a5742e7 (good)
+2026-12-23 21:51:41.159 I  OtaRnExample[52057:133f09] [dev.ota.sdk:engine] OTA_LAUNCH id=ad0716a2-c997-4545-afcb-0a9f7429c3d7 pending=nil
+2026-12-23 21:51:41.307 I  OtaRnExample[52057:133f28] [dev.ota.sdk:engine] OTA_RENDERED id=ad0716a2-c997-4545-afcb-0a9f7429c3d7
+2026-12-23 21:51:41.393 E  OtaRnExample[52057:133f27] [dev.ota.sdk:engine] FAULT_POINT hit=AFTER_RENAME_BEFORE_STATE; exiting
+-- fault done: AFTER_RENAME_BEFORE_STATE
+2026-12-23 21:51:45.485 I  OtaRnExample[52209:13403c] [dev.ota.sdk:engine] OTA_LAUNCH id=ad0716a2-c997-4545-afcb-0a9f7429c3d7 pending=nil
+2026-12-23 21:51:45.605 I  OtaRnExample[52209:134052] [dev.ota.sdk:engine] OTA_RENDERED id=ad0716a2-c997-4545-afcb-0a9f7429c3d7
+2026-12-23 21:51:45.679 I  OtaRnExample[52209:134051] [dev.ota.sdk:engine] OTA_CHECK result=installed("d3f50b25-9f6f-4f3c-880c-88761a5742e7")
+-- rendered 'ad0716a2-c997-4545-afcb-0a9f7429c3d7' after 1 launch(es)

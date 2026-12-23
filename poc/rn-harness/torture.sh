@@ -9,7 +9,9 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 CSV="$ROOT/docs/research/poc/poc-2-torture.csv"
 LOGS="$ROOT/docs/research/poc/poc-2-torture-logs"; mkdir -p "$LOGS"
 [ -f "$CSV" ] || echo "run,platform,device,fault,detail,launches_to_render,final_bundle,rolled_back,false_rollback,brick" >"$CSV"
-TAG="$PLATFORM-$(echo "$DEVICE" | tr -c 'A-Za-z0-9\n' '-' | cut -c1-12)"
+# Tag names the OS too (Android API level / iOS version), so two emulators on the same serial don't collide.
+if [ "$PLATFORM" = android ]; then OSV="api$(adb -s "$DEVICE" shell getprop ro.build.version.sdk | tr -d '\r')"; else OSV="ios$(xcrun simctl list devices | grep "$DEVICE" >/dev/null && xcrun simctl getenv "$DEVICE" SIMULATOR_RUNTIME_VERSION 2>/dev/null)"; fi
+TAG="$PLATFORM-$OSV-$(echo "$DEVICE" | tr -c 'A-Za-z0-9\n' '-' | cut -c1-12)"
 
 updates_wipe; server_start
 log_note "building source bundles (good, crashing)"

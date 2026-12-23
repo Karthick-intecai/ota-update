@@ -1,0 +1,501 @@
+run,platform,device,fault,detail,launches_to_render,final_bundle,rolled_back,false_rollback,brick
+1,android,android-api37-emulator-555,crash,crashing update,1,embedded,no,no,no
+2,android,android-api37-emulator-555,bad_sig_hash,tamperFileHash,1,embedded,no,no,no
+3,android,android-api37-emulator-555,quick_kill,kill 4s after cold start,1,embedded,yes,yes,no
+4,android,android-api37-emulator-555,exact_step,DURING_LAUNCH_DECISION,2,new,no,no,no
+5,android,android-api37-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+6,android,android-api37-emulator-555,kill_download,kill after 4s,1,older,no,no,no
+7,android,android-api37-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+8,android,android-api37-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+9,android,android-api37-emulator-555,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+10,android,android-api37-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+11,android,android-api37-emulator-555,kill_download,kill after 6s,1,older,no,no,no
+12,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+13,android,android-api37-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+14,android,android-api37-emulator-555,quick_kill,kill 5s after cold start,1,new,no,no,no
+15,android,android-api37-emulator-555,quick_kill,kill 4s after cold start,1,new,no,no,no
+16,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+17,android,android-api37-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+18,android,android-api37-emulator-555,kill_download,kill after 3s,1,older,no,no,no
+19,android,android-api37-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+20,android,android-api37-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+21,android,android-api37-emulator-555,server_down,server stopped after 1s,1,older,no,no,no
+22,android,android-api37-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+23,android,android-api37-emulator-555,kill_download,kill after 1s,1,older,no,no,no
+24,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+25,android,android-api37-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+26,android,android-api37-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+27,android,android-api37-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+28,android,android-api37-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+29,android,android-api37-emulator-555,exact_step,DURING_LAUNCH_DECISION,2,new,no,no,no
+30,android,android-api37-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+31,android,android-api37-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+32,android,android-api37-emulator-555,server_down,server stopped after 1s,1,new,no,no,no
+33,android,android-api37-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+34,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+35,android,android-api37-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+36,android,android-api37-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+37,android,android-api37-emulator-555,kill_download,kill after 6s,1,older,no,no,no
+38,android,android-api37-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+39,android,android-api37-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+40,android,android-api37-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+41,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+42,android,android-api37-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+43,android,android-api37-emulator-555,quick_kill,kill 5s after cold start,1,new,no,no,no
+44,android,android-api37-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+45,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+46,android,android-api37-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+47,android,android-api37-emulator-555,kill_download,kill after 4s,1,older,no,no,no
+48,android,android-api37-emulator-555,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+49,android,android-api37-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+50,android,android-api37-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+51,android,android-api37-emulator-555,exact_step,BEFORE_HEALTHY,1,new,no,no,no
+52,android,android-api37-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+53,android,android-api37-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+54,android,android-api37-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+55,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+56,android,android-api37-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+57,android,android-api37-emulator-555,quick_kill,kill 5s after cold start,1,new,no,no,no
+58,android,android-api37-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+59,android,android-api37-emulator-555,kill_download,kill after 6s,1,older,no,no,no
+60,android,android-api37-emulator-555,server_down,server stopped after 1s,1,older,no,no,no
+61,android,android-api37-emulator-555,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+62,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+63,android,android-api37-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+64,android,android-api37-emulator-555,kill_download,kill after 4s,1,older,no,no,no
+65,android,android-api37-emulator-555,quick_kill,kill 3s after cold start,1,new,no,no,no
+66,android,android-api37-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+67,android,android-api37-emulator-555,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+68,android,android-api37-emulator-555,server_down,server stopped after 2s,1,older,no,no,no
+69,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+70,android,android-api37-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+71,android,android-api37-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+72,android,android-api37-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+73,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+74,android,android-api37-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+75,android,android-api37-emulator-555,quick_kill,kill 5s after cold start,1,new,no,no,no
+76,android,android-api37-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+77,android,android-api37-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+78,android,android-api37-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+79,android,android-api37-emulator-555,kill_download,kill after 6s,1,older,no,no,no
+80,android,android-api37-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+81,android,android-api37-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+82,android,android-api37-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+83,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+84,android,android-api37-emulator-555,server_down,server stopped after 1s,1,older,no,no,no
+85,android,android-api37-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+86,android,android-api37-emulator-555,crash,crashing update,3,older,yes,no,no
+87,android,android-api37-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+88,android,android-api37-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+89,android,android-api37-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+90,android,android-api37-emulator-555,quick_kill,kill 4s after cold start,1,new,no,no,no
+91,android,android-api37-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+92,android,android-api37-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+93,android,android-api37-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+94,android,android-api37-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+95,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+96,android,android-api37-emulator-555,quick_kill,kill 3s after cold start,1,new,no,no,no
+97,android,android-api37-emulator-555,exact_step,DURING_LAUNCH_DECISION,2,new,no,no,no
+98,android,android-api37-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+99,android,android-api37-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+100,android,android-api37-emulator-555,kill_download,kill after 5s,1,older,no,no,no
+101,android,android-api37-emulator-555,crash,crashing update,2,embedded,yes,no,no
+102,android,android-api37-emulator-555,server_down,server stopped after 0s,1,embedded,no,no,no
+103,android,android-api37-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+104,android,android-api37-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+105,android,android-api37-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+106,android,android-api37-emulator-555,kill_download,kill after 5s,1,older,no,no,no
+107,android,android-api37-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+108,android,android-api37-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+109,android,android-api37-emulator-555,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+110,android,android-api37-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+111,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+112,android,android-api37-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+113,android,android-api37-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+114,android,android-api37-emulator-555,server_down,server stopped after 1s,1,older,no,no,no
+115,android,android-api37-emulator-555,quick_kill,kill 5s after cold start,1,new,no,no,no
+116,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+117,android,android-api37-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+118,android,android-api37-emulator-555,kill_download,kill after 1s,1,older,no,no,no
+119,android,android-api37-emulator-555,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+120,android,android-api37-emulator-555,exact_step,BEFORE_HEALTHY,1,new,no,no,no
+121,android,android-api37-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+122,android,android-api37-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+123,android,android-api37-emulator-555,server_down,server stopped after 1s,1,older,no,no,no
+124,android,android-api37-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+125,android,android-api37-emulator-555,crash,crashing update,2,older,yes,no,no
+1,android,android-api30-emulator-555,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+2,android,android-api30-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+3,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+4,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+5,android,android-api30-emulator-555,crash,crashing update,2,older,yes,no,no
+6,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+7,android,android-api30-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+8,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+9,android,android-api30-emulator-555,exact_step,DURING_LAUNCH_DECISION,1,new,no,no,no
+10,android,android-api30-emulator-555,kill_download,kill after 5s,1,older,no,no,no
+11,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+12,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+13,android,android-api30-emulator-555,quick_kill,kill 4s after cold start,1,new,no,no,no
+14,android,android-api30-emulator-555,server_down,server stopped after 2s,1,older,no,no,no
+15,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+16,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+17,android,android-api30-emulator-555,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+18,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+19,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+20,android,android-api30-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+21,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+22,android,android-api30-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+23,android,android-api30-emulator-555,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+24,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+25,android,android-api30-emulator-555,quick_kill,kill 3s after cold start,1,new,no,no,no
+26,android,android-api30-emulator-555,crash,crashing update,2,embedded,yes,no,no
+27,android,android-api30-emulator-555,corrupt,tamperFileHash,1,embedded,no,no,no
+28,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+29,android,android-api30-emulator-555,server_down,server stopped after 1s,1,older,no,no,no
+30,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+31,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+32,android,android-api30-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+33,android,android-api30-emulator-555,crash,crashing update,2,embedded,yes,no,no
+34,android,android-api30-emulator-555,quick_kill,kill 5s after cold start,1,new,no,no,no
+35,android,android-api30-emulator-555,kill_download,kill after 1s,1,older,no,no,no
+36,android,android-api30-emulator-555,exact_step,BEFORE_HEALTHY,1,new,no,no,no
+37,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+38,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,older,yes,yes,no
+39,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+40,android,android-api30-emulator-555,crash,crashing update,1,older,no,no,no
+41,android,android-api30-emulator-555,kill_download,kill after 5s,1,older,no,no,no
+42,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+43,android,android-api30-emulator-555,kill_download,kill after 4s,1,older,no,no,no
+44,android,android-api30-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+45,android,android-api30-emulator-555,crash,crashing update,2,older,yes,no,no
+46,android,android-api30-emulator-555,quick_kill,kill 5s after cold start,1,new,no,no,no
+47,android,android-api30-emulator-555,server_down,server stopped after 1s,1,new,no,no,no
+48,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+49,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+50,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+51,android,android-api30-emulator-555,server_down,server stopped after 0s,1,embedded,no,no,no
+52,android,android-api30-emulator-555,crash,crashing update,1,older,no,no,no
+53,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,embedded,no,no,no
+54,android,android-api30-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+55,android,android-api30-emulator-555,kill_download,kill after 3s,1,older,no,no,no
+56,android,android-api30-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+57,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+58,android,android-api30-emulator-555,kill_download,kill after 1s,1,older,no,no,no
+59,android,android-api30-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+60,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+61,android,android-api30-emulator-555,quick_kill,kill 3s after cold start,1,new,no,no,no
+62,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+63,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+64,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+65,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+66,android,android-api30-emulator-555,kill_download,kill after 3s,1,older,no,no,no
+67,android,android-api30-emulator-555,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+68,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+69,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+70,android,android-api30-emulator-555,server_down,server stopped after 1s,1,older,no,no,no
+71,android,android-api30-emulator-555,kill_download,kill after 4s,1,older,no,no,no
+72,android,android-api30-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+73,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+74,android,android-api30-emulator-555,server_down,server stopped after 1s,1,new,no,no,no
+75,android,android-api30-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+76,android,android-api30-emulator-555,crash,crashing update,2,embedded,yes,no,no
+77,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,embedded,no,no,no
+78,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+79,android,android-api30-emulator-555,crash,crashing update,2,embedded,yes,no,no
+80,android,android-api30-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+81,android,android-api30-emulator-555,kill_download,kill after 3s,1,older,no,no,no
+82,android,android-api30-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+83,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+84,android,android-api30-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+85,android,android-api30-emulator-555,server_down,server stopped after 1s,1,new,no,no,no
+86,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+87,android,android-api30-emulator-555,kill_download,kill after 6s,1,older,no,no,no
+88,android,android-api30-emulator-555,crash,crashing update,1,older,no,no,no
+89,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+90,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+91,android,android-api30-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+92,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+93,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+94,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+95,android,android-api30-emulator-555,crash,crashing update,2,older,yes,no,no
+96,android,android-api30-emulator-555,exact_step,DURING_LAUNCH_DECISION,1,new,no,no,no
+97,android,android-api30-emulator-555,quick_kill,kill 4s after cold start,1,new,no,no,no
+98,android,android-api30-emulator-555,kill_download,kill after 6s,1,older,no,no,no
+99,android,android-api30-emulator-555,server_down,server stopped after 1s,1,new,no,no,no
+100,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+101,android,android-api30-emulator-555,kill_download,kill after 6s,1,embedded,no,no,no
+102,android,android-api30-emulator-555,exact_step,DURING_LAUNCH_DECISION,1,new,no,no,no
+103,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+104,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+105,android,android-api30-emulator-555,quick_kill,kill 4s after cold start,1,new,no,no,no
+106,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+107,android,android-api30-emulator-555,crash,crashing update,1,older,no,no,no
+108,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+109,android,android-api30-emulator-555,kill_download,kill after 4s,1,older,no,no,no
+110,android,android-api30-emulator-555,exact_step,DURING_LAUNCH_DECISION,1,new,no,no,no
+111,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+112,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+113,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+114,android,android-api30-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+115,android,android-api30-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+116,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+117,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,older,yes,yes,no
+118,android,android-api30-emulator-555,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+119,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+120,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+121,android,android-api30-emulator-555,quick_kill,kill 3s after cold start,1,new,no,no,no
+122,android,android-api30-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+123,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+124,android,android-api30-emulator-555,exact_step,AFTER_STATE_WRITE,1,older,yes,yes,no
+125,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+1,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 3s after cold start,1,new,no,no,no
+2,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 3s,1,older,no,no,no
+3,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+4,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+5,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_HASH_CHECK,1,older,no,no,no
+6,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+7,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+8,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 2s after cold start,1,new,no,no,no
+9,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+10,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+11,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 6s,1,older,no,no,no
+12,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+13,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+14,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+15,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 5s after cold start,1,new,no,no,no
+16,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+17,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+18,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+19,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+20,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 3s,1,older,no,no,no
+21,ios,ios-ios26.5-2F6993CE-C92,exact_step,BEFORE_HEALTHY,1,new,no,no,no
+22,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+23,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+24,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+25,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+26,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 0s,1,embedded,no,no,no
+27,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+28,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 4s after cold start,1,new,no,no,no
+29,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+30,ios,ios-ios26.5-2F6993CE-C92,exact_step,BEFORE_RENAME,1,older,no,no,no
+31,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+32,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 6s after cold start,1,new,no,no,no
+33,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 6s,1,older,no,no,no
+34,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+35,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+36,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+37,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 5s,1,older,no,no,no
+38,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+39,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+40,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+41,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+42,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 2s after cold start,1,new,no,no,no
+43,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 2s after cold start,1,new,no,no,no
+44,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 0s,1,older,no,no,no
+45,ios,ios-ios26.5-2F6993CE-C92,exact_step,BEFORE_RENAME,1,older,no,no,no
+46,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+47,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+48,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 6s,1,older,no,no,no
+49,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+50,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_HASH_CHECK,1,older,no,no,no
+51,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,embedded,yes,no,no
+52,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 6s after cold start,1,new,no,no,no
+53,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+54,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+55,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+56,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 2s,1,older,no,no,no
+57,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+58,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+59,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 2s after cold start,1,new,no,no,no
+60,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+61,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+62,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+63,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 6s,1,older,no,no,no
+64,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+65,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+66,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+67,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 4s after cold start,1,new,no,no,no
+68,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+69,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+70,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+71,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+72,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+73,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 4s,1,older,no,no,no
+74,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 5s after cold start,1,new,no,no,no
+75,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+76,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+77,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+78,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+79,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+80,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 2s after cold start,1,new,no,no,no
+81,ios,ios-ios26.5-2F6993CE-C92,exact_step,BEFORE_HEALTHY,1,new,no,no,no
+82,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 0s,1,older,no,no,no
+83,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+84,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+85,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+86,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+87,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+88,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+89,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 5s,1,older,no,no,no
+90,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+91,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 3s after cold start,1,new,no,no,no
+92,ios,ios-ios26.5-2F6993CE-C92,exact_step,DURING_LAUNCH_DECISION,2,new,no,no,no
+93,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+94,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+95,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 2s after cold start,1,new,no,no,no
+96,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+97,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+98,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+99,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+100,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 2s after cold start,1,new,no,no,no
+101,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 5s,1,embedded,no,no,no
+102,ios,ios-ios26.5-2F6993CE-C92,exact_step,BEFORE_RENAME,1,older,no,no,no
+103,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+104,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+105,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+106,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 0s,1,older,no,no,no
+107,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 6s after cold start,1,new,no,no,no
+108,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+109,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 6s,1,older,no,no,no
+110,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+111,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+112,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+113,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 4s,1,older,no,no,no
+114,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+115,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+116,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+117,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+118,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+119,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 2s after cold start,1,new,no,no,no
+120,ios,ios-ios26.5-2F6993CE-C92,exact_step,BEFORE_RENAME,1,older,no,no,no
+121,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+122,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 0s,1,older,no,no,no
+123,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 5s after cold start,1,new,no,no,no
+124,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+125,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 6s,1,older,no,no,no
+126,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,embedded,no,no,no
+127,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+128,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+129,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 4s after cold start,1,new,no,no,no
+130,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+131,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+132,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+133,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+134,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+135,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+136,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 4s after cold start,1,new,no,no,no
+137,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 6s,1,older,no,no,no
+138,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+139,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+140,ios,ios-ios26.5-2F6993CE-C92,exact_step,BEFORE_RENAME,1,older,no,no,no
+141,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+142,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 4s after cold start,1,new,no,no,no
+143,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+144,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+145,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+146,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+147,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+148,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+149,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+150,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+151,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 3s,1,embedded,no,no,no
+152,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 3s after cold start,1,new,no,no,no
+153,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+154,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+155,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+156,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+157,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+158,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+159,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+160,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 4s after cold start,1,new,no,no,no
+161,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+162,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 2s after cold start,1,new,no,no,no
+163,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+164,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+165,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 0s,1,older,no,no,no
+166,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+167,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+168,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+169,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+170,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+171,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+172,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+173,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+174,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 4s after cold start,1,new,no,no,no
+175,ios,ios-ios26.5-2F6993CE-C92,exact_step,BEFORE_HEALTHY,1,new,no,no,no
+176,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 0s,1,embedded,no,no,no
+177,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,embedded,yes,no,no
+178,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,embedded,no,no,no
+179,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+180,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 2s,1,older,no,no,no
+181,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+182,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 6s after cold start,1,new,no,no,no
+183,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 5s,1,older,no,no,no
+184,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+185,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 0s,1,older,no,no,no
+186,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+187,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+188,ios,ios-ios26.5-2F6993CE-C92,exact_step,DURING_LAUNCH_DECISION,2,new,no,no,no
+189,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 4s after cold start,1,new,no,no,no
+190,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+191,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 5s after cold start,1,new,no,no,no
+192,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+193,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+194,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_HASH_CHECK,1,older,no,no,no
+195,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 5s,1,older,no,no,no
+196,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+197,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 6s after cold start,1,new,no,no,no
+198,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 2s,1,new,no,no,no
+199,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+200,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 3s,1,older,no,no,no
+201,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,embedded,no,no,no
+202,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+203,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+204,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+205,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+206,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+207,ios,ios-ios26.5-2F6993CE-C92,exact_step,DURING_LAUNCH_DECISION,2,new,no,no,no
+208,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+209,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+210,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 5s after cold start,1,new,no,no,no
+211,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+212,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+213,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+214,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 3s,1,older,no,no,no
+215,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_HASH_CHECK,1,older,no,no,no
+216,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 0s,1,older,no,no,no
+217,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 5s after cold start,1,new,no,no,no
+218,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+219,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 5s,1,older,no,no,no
+220,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+221,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+222,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+223,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+224,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 3s after cold start,1,new,no,no,no
+225,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+226,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+227,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 5s,1,older,no,no,no
+228,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 2s after cold start,1,new,no,no,no
+229,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+230,ios,ios-ios26.5-2F6993CE-C92,corrupt,truncateDownloads,1,older,no,no,no
+231,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+232,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+233,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 6s after cold start,1,new,no,no,no
+234,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+235,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+236,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+237,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+238,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 3s,1,older,no,no,no
+239,ios,ios-ios26.5-2F6993CE-C92,crash,crashing update,2,older,yes,no,no
+240,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+241,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 1s,1,older,no,no,no
+242,ios,ios-ios26.5-2F6993CE-C92,quick_kill,kill 3s after cold start,1,new,no,no,no
+243,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperSignature,1,older,no,no,no
+244,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+245,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+246,ios,ios-ios26.5-2F6993CE-C92,bad_sig_hash,tamperFileHash,1,older,no,no,no
+247,ios,ios-ios26.5-2F6993CE-C92,corrupt,tamperFileHash,1,older,no,no,no
+248,ios,ios-ios26.5-2F6993CE-C92,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+249,ios,ios-ios26.5-2F6993CE-C92,server_down,server stopped after 1s,1,new,no,no,no
+250,ios,ios-ios26.5-2F6993CE-C92,kill_download,kill after 6s,1,older,no,no,no

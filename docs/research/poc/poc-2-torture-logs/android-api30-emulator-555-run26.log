@@ -1,0 +1,17 @@
+== run 26 fault=crash P=3423d59c-7d42-4f99-b0fa-2f71589fa544 (crash)
+12-23 19:59:22.759  8878  8878 I OTA     : OTA_HEALTHY id=13a7f33f-acfe-4b21-989a-ca5b295919cd
+12-23 19:59:25.326  9056  9056 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-23 19:59:25.554  9056  9089 I ReactNativeJS: Running "OtaRnExample"
+12-23 19:59:25.655  9056  9090 I OTA     : OTA_RENDERED id=embedded
+12-23 19:59:32.136  9056  9081 I OTA     : OTA_CHECK result=Installed(id=3423d59c-7d42-4f99-b0fa-2f71589fa544)
+-- fault done: crashing update
+12-23 19:59:32.136  9056  9081 I OTA     : OTA_CHECK result=Installed(id=3423d59c-7d42-4f99-b0fa-2f71589fa544)
+12-23 19:59:35.441  9138  9138 I OTA     : OTA_LAUNCH id=3423d59c-7d42-4f99-b0fa-2f71589fa544 pending=PendingLaunch(id=3423d59c-7d42-4f99-b0fa-2f71589fa544, startedUnhealthy=1, handlerFailed=false)
+12-23 19:59:35.669  9138  9171 W OTA     : OTA_LAUNCH_FAILED id=3423d59c-7d42-4f99-b0fa-2f71589fa544
+12-23 19:59:35.671  9138  9171 E ReactNativeJS: [runtime not ready]: Error: POC 2 crash update (torture-crash)
+12-23 19:59:36.400  9138  9163 I OTA     : OTA_CHECK result=NoUpdate
+12-23 20:00:21.474  9276  9276 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-23 20:00:21.849  9276  9310 I ReactNativeJS: Running "OtaRnExample"
+12-23 20:00:21.942  9276  9311 I OTA     : OTA_RENDERED id=embedded
+12-23 20:00:22.278  9276  9302 I OTA     : OTA_CHECK result=NoUpdate
+-- rendered 'embedded' after 2 launch(es)

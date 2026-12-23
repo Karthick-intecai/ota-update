@@ -1,0 +1,12 @@
+== run 125 fault=bad_sig_hash P=0e948244-50f2-43af-b5ae-5efa91bd7bb1 (good)
+12-23 20:34:15.683 26085 26085 I OTA     : OTA_HEALTHY id=de9474c4-5836-4733-9f11-691f1f7af3ec
+12-23 20:34:18.225 26172 26172 I OTA     : OTA_LAUNCH id=de9474c4-5836-4733-9f11-691f1f7af3ec pending=null
+12-23 20:34:18.511 26172 26206 I ReactNativeJS: Running "OtaRnExample"
+12-23 20:34:18.601 26172 26207 I OTA     : OTA_RENDERED id=de9474c4-5836-4733-9f11-691f1f7af3ec
+12-23 20:34:20.533 26172 26197 I OTA     : OTA_CHECK result=Rejected(reason=sha256 mismatch for index.android.bundle)
+-- fault done: tamperFileHash
+12-23 20:34:24.151 26245 26245 I OTA     : OTA_LAUNCH id=de9474c4-5836-4733-9f11-691f1f7af3ec pending=null
+12-23 20:34:24.383 26245 26278 I ReactNativeJS: Running "OtaRnExample"
+12-23 20:34:24.483 26245 26279 I OTA     : OTA_RENDERED id=de9474c4-5836-4733-9f11-691f1f7af3ec
+12-23 20:34:25.253 26245 26270 I OTA     : OTA_CHECK result=Installed(id=0e948244-50f2-43af-b5ae-5efa91bd7bb1)
+-- rendered 'de9474c4-5836-4733-9f11-691f1f7af3ec' after 1 launch(es)

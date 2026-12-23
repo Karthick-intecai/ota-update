@@ -1,0 +1,15 @@
+== run 124 fault=exact_step P=de9474c4-5836-4733-9f11-691f1f7af3ec (good)
+12-23 20:33:57.735 25944 25977 I ReactNativeJS: Running "OtaRnExample"
+12-23 20:33:57.826 25944 25978 I OTA     : OTA_RENDERED id=99acd5f5-8c90-4247-afce-b924422f9792
+12-23 20:33:58.328 25944 25969 I OTA     : OTA_CHECK result=Installed(id=fedbc7a2-f48e-456a-9cbb-f1df6b99718f)
+12-23 20:34:01.651 26015 26015 I OTA     : OTA_LAUNCH id=fedbc7a2-f48e-456a-9cbb-f1df6b99718f pending=PendingLaunch(id=fedbc7a2-f48e-456a-9cbb-f1df6b99718f, startedUnhealthy=1, handlerFailed=false)
+12-23 20:34:01.874 26015 26049 I ReactNativeJS: Running "OtaRnExample"
+12-23 20:34:01.971 26015 26050 I OTA     : OTA_RENDERED id=fedbc7a2-f48e-456a-9cbb-f1df6b99718f
+12-23 20:34:02.437 26015 26040 W OTA     : FAULT_POINT hit=AFTER_STATE_WRITE; killing process
+-- fault done: AFTER_STATE_WRITE
+12-23 20:34:01.651 26015 26015 I OTA     : OTA_LAUNCH id=fedbc7a2-f48e-456a-9cbb-f1df6b99718f pending=PendingLaunch(id=fedbc7a2-f48e-456a-9cbb-f1df6b99718f, startedUnhealthy=1, handlerFailed=false)
+12-23 20:34:01.874 26015 26049 I ReactNativeJS: Running "OtaRnExample"
+12-23 20:34:01.971 26015 26050 I OTA     : OTA_RENDERED id=fedbc7a2-f48e-456a-9cbb-f1df6b99718f
+12-23 20:34:02.437 26015 26040 W OTA     : FAULT_POINT hit=AFTER_STATE_WRITE; killing process
+12-23 20:34:05.417 26085 26085 I OTA     : OTA_LAUNCH id=de9474c4-5836-4733-9f11-691f1f7af3ec pending=PendingLaunch(id=de9474c4-5836-4733-9f11-691f1f7af3ec, startedUnhealthy=1, handlerFailed=false)
+-- rendered 'fedbc7a2-f48e-456a-9cbb-f1df6b99718f' after 1 launch(es)

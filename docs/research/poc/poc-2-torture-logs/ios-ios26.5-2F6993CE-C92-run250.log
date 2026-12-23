@@ -1,0 +1,8 @@
+== run 250 fault=kill_download P=9fa4d1f7-c343-44b4-a85a-13b015a85425 (good)
+2026-12-23 22:38:55.713 I  OtaRnExample[69484:14a734] [dev.ota.sdk:engine] OTA_LAUNCH id=82c5656c-e4a9-417e-aa81-bfd17c188146 pending=nil
+2026-12-23 22:38:55.825 I  OtaRnExample[69484:14a747] [dev.ota.sdk:engine] OTA_RENDERED id=82c5656c-e4a9-417e-aa81-bfd17c188146
+-- fault done: kill after 6s
+2026-12-23 22:39:04.684 I  OtaRnExample[69513:14a83a] [dev.ota.sdk:engine] OTA_LAUNCH id=82c5656c-e4a9-417e-aa81-bfd17c188146 pending=nil
+2026-12-23 22:39:04.811 I  OtaRnExample[69513:14a851] [dev.ota.sdk:engine] OTA_RENDERED id=82c5656c-e4a9-417e-aa81-bfd17c188146
+2026-12-23 22:39:04.834 I  OtaRnExample[69513:14a850] [dev.ota.sdk:engine] OTA_CHECK result=installed("9fa4d1f7-c343-44b4-a85a-13b015a85425")
+-- rendered '82c5656c-e4a9-417e-aa81-bfd17c188146' after 1 launch(es)

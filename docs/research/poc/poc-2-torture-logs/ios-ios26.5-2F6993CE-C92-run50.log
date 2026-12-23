@@ -1,0 +1,9 @@
+== run 50 fault=exact_step P=6befb325-90e6-4520-9573-49471553a8f9 (good)
+2026-12-23 21:00:14.526 I  OtaRnExample[34134:11b63a] [dev.ota.sdk:engine] OTA_LAUNCH id=9cebc41c-b1bb-439f-83f5-6cb36ce2880d pending=Optional(OTASDK.PendingLaunch(id: "9cebc41c-b1bb-439f-83f5-6cb36ce2880d", startedUnhealthy: 1, handlerFailed: false))
+2026-12-23 21:00:14.679 I  OtaRnExample[34134:11b667] [dev.ota.sdk:engine] OTA_RENDERED id=9cebc41c-b1bb-439f-83f5-6cb36ce2880d
+2026-12-23 21:00:14.742 E  OtaRnExample[34134:11b66c] [dev.ota.sdk:engine] FAULT_POINT hit=AFTER_HASH_CHECK; exiting
+-- fault done: AFTER_HASH_CHECK
+2026-12-23 21:00:21.301 I  OtaRnExample[34173:11b73a] [dev.ota.sdk:engine] OTA_LAUNCH id=9cebc41c-b1bb-439f-83f5-6cb36ce2880d pending=Optional(OTASDK.PendingLaunch(id: "9cebc41c-b1bb-439f-83f5-6cb36ce2880d", startedUnhealthy: 2, handlerFailed: false))
+2026-12-23 21:00:21.433 I  OtaRnExample[34173:11b771] [dev.ota.sdk:engine] OTA_RENDERED id=9cebc41c-b1bb-439f-83f5-6cb36ce2880d
+2026-12-23 21:00:21.487 I  OtaRnExample[34173:11b76c] [dev.ota.sdk:engine] OTA_CHECK result=installed("6befb325-90e6-4520-9573-49471553a8f9")
+-- rendered '9cebc41c-b1bb-439f-83f5-6cb36ce2880d' after 1 launch(es)

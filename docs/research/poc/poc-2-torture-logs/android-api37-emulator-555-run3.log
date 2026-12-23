@@ -1,0 +1,15 @@
+== run 3 fault=quick_kill P=51bbaa2d-2abe-44fa-a6b6-556eeb43827f (good)
+12-23 17:10:34.149  4676  4676 I OTA     : OTA_LAUNCH id=51bbaa2d-2abe-44fa-a6b6-556eeb43827f pending=PendingLaunch(id=51bbaa2d-2abe-44fa-a6b6-556eeb43827f, startedUnhealthy=1, handlerFailed=false)
+12-23 17:10:34.489  4676  4712 I OTA     : OTA_CHECK result=NoUpdate
+12-23 17:10:36.042  4676  4738 I ReactNativeJS: Running "OtaRnExample"
+12-23 17:10:36.567  4676  4741 I OTA     : OTA_RENDERED id=51bbaa2d-2abe-44fa-a6b6-556eeb43827f
+12-23 17:10:42.941  4857  4857 I OTA     : OTA_LAUNCH id=51bbaa2d-2abe-44fa-a6b6-556eeb43827f pending=PendingLaunch(id=51bbaa2d-2abe-44fa-a6b6-556eeb43827f, startedUnhealthy=2, handlerFailed=false)
+12-23 17:10:44.067  4857  4891 I OTA     : OTA_CHECK result=NoUpdate
+12-23 17:10:44.945  4857  4938 I ReactNativeJS: Running "OtaRnExample"
+12-23 17:10:45.511  4857  4946 I OTA     : OTA_RENDERED id=51bbaa2d-2abe-44fa-a6b6-556eeb43827f
+-- fault done: kill 4s after cold start
+12-23 17:10:52.303  5073  5073 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-23 17:10:53.460  5073  5107 I OTA     : OTA_CHECK result=NoUpdate
+12-23 17:10:53.987  5073  5138 I ReactNativeJS: Running "OtaRnExample"
+12-23 17:10:54.140  5073  5148 I OTA     : OTA_RENDERED id=embedded
+-- rendered 'embedded' after 1 launch(es)

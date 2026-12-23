@@ -1,0 +1,14 @@
+== run 117 fault=quick_kill P=d718ecd6-927e-4d80-8530-75bfc0b2bc96 (good)
+12-23 20:32:01.384 24780 24805 I OTA     : OTA_CHECK result=Installed(id=0c617f6a-5932-4788-b9de-497b2bd258dc)
+12-23 20:32:04.377 24851 24851 I OTA     : OTA_LAUNCH id=0c617f6a-5932-4788-b9de-497b2bd258dc pending=PendingLaunch(id=0c617f6a-5932-4788-b9de-497b2bd258dc, startedUnhealthy=1, handlerFailed=false)
+12-23 20:32:04.377 24851 24851 I OTA     : OTA_LAUNCH id=0c617f6a-5932-4788-b9de-497b2bd258dc pending=PendingLaunch(id=0c617f6a-5932-4788-b9de-497b2bd258dc, startedUnhealthy=1, handlerFailed=false)
+12-23 20:32:05.999 24903 24903 I OTA     : OTA_LAUNCH id=0c617f6a-5932-4788-b9de-497b2bd258dc pending=PendingLaunch(id=0c617f6a-5932-4788-b9de-497b2bd258dc, startedUnhealthy=2, handlerFailed=false)
+12-23 20:32:06.257 24903 24934 I ReactNativeJS: Running "OtaRnExample"
+12-23 20:32:06.343 24903 24935 I OTA     : OTA_RENDERED id=0c617f6a-5932-4788-b9de-497b2bd258dc
+12-23 20:32:07.134 24903 24926 I OTA     : OTA_CHECK result=Installed(id=d718ecd6-927e-4d80-8530-75bfc0b2bc96)
+-- fault done: kill 2s after cold start
+12-23 20:32:06.257 24903 24934 I ReactNativeJS: Running "OtaRnExample"
+12-23 20:32:06.343 24903 24935 I OTA     : OTA_RENDERED id=0c617f6a-5932-4788-b9de-497b2bd258dc
+12-23 20:32:07.134 24903 24926 I OTA     : OTA_CHECK result=Installed(id=d718ecd6-927e-4d80-8530-75bfc0b2bc96)
+12-23 20:32:09.610 24968 24968 I OTA     : OTA_LAUNCH id=d718ecd6-927e-4d80-8530-75bfc0b2bc96 pending=PendingLaunch(id=d718ecd6-927e-4d80-8530-75bfc0b2bc96, startedUnhealthy=1, handlerFailed=false)
+-- rendered '0c617f6a-5932-4788-b9de-497b2bd258dc' after 1 launch(es)

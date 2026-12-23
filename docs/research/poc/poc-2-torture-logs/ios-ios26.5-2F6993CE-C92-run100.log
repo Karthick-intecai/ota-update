@@ -1,0 +1,12 @@
+== run 100 fault=quick_kill P=c7f98422-5437-4458-8855-8382e06f7ba7 (good)
+2026-12-23 21:25:58.112 I  OtaRnExample[42650:127c38] [dev.ota.sdk:engine] OTA_LAUNCH id=9cb858a9-2712-494b-bf00-70dcda3447aa pending=Optional(OTASDK.PendingLaunch(id: "9cb858a9-2712-494b-bf00-70dcda3447aa", startedUnhealthy: 1, handlerFailed: false))
+2026-12-23 21:25:58.244 I  OtaRnExample[42650:127c55] [dev.ota.sdk:engine] OTA_RENDERED id=9cb858a9-2712-494b-bf00-70dcda3447aa
+2026-12-23 21:25:58.271 I  OtaRnExample[42650:127c4e] [dev.ota.sdk:engine] OTA_CHECK result=installed("c7f98422-5437-4458-8855-8382e06f7ba7")
+2026-12-23 21:26:02.742 I  OtaRnExample[42685:127d19] [dev.ota.sdk:engine] OTA_LAUNCH id=c7f98422-5437-4458-8855-8382e06f7ba7 pending=Optional(OTASDK.PendingLaunch(id: "c7f98422-5437-4458-8855-8382e06f7ba7", startedUnhealthy: 1, handlerFailed: false))
+2026-12-23 21:26:02.808 I  OtaRnExample[42685:127d21] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-23 21:26:02.879 I  OtaRnExample[42685:127d27] [dev.ota.sdk:engine] OTA_RENDERED id=c7f98422-5437-4458-8855-8382e06f7ba7
+-- fault done: kill 2s after cold start
+2026-12-23 21:26:08.143 I  OtaRnExample[42708:127ddc] [dev.ota.sdk:engine] OTA_LAUNCH id=c7f98422-5437-4458-8855-8382e06f7ba7 pending=Optional(OTASDK.PendingLaunch(id: "c7f98422-5437-4458-8855-8382e06f7ba7", startedUnhealthy: 2, handlerFailed: false))
+2026-12-23 21:26:08.205 I  OtaRnExample[42708:127df2] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-23 21:26:08.279 I  OtaRnExample[42708:127df2] [dev.ota.sdk:engine] OTA_RENDERED id=c7f98422-5437-4458-8855-8382e06f7ba7
+-- rendered 'c7f98422-5437-4458-8855-8382e06f7ba7' after 1 launch(es)
