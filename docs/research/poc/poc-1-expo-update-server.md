@@ -4,7 +4,7 @@ Run: 2026-12-23 · Branch `poc-1-expo-update-server` · Design: `docs/superpower
 
 ## 1. Verdict
 
-**Yes.** A stock, unmodified `expo-updates` client was served entirely by our own small TypeScript server (`poc/expo-server`, about 300 lines). All four pass criteria held on Android and iOS, across Expo SDK 58, 57 and 56: **36 of 36 experiments passed.** Code signing and anti-bricking stayed on throughout, and nothing in the client was forked or patched.
+**Yes.** A stock, unmodified `expo-updates` client was served entirely by our own small TypeScript server (`poc/expo-server`, about 480 lines of source). All four pass criteria held on Android and iOS, across Expo SDK 58, 57 and 56: **36 of 36 experiments passed.** Code signing and anti-bricking stayed on throughout, and nothing in the client was forked or patched.
 
 | Criterion (from the roadmap) | Result | Evidence |
 |---|---|---|
@@ -42,7 +42,7 @@ Each update changed one word of the app (`LABEL = 'v2'` became `'v3'`). The patc
 
 **Patch size depends on the content of the change, not on chance.**
 - **Same code twice:** exporting identical code twice gives about 250-byte patches, so the export is nearly deterministic.
-- **Small edits can still be expensive:** a one-word edit can cost 300 bytes or 20–112 KB, depending on how Hermes lays out its string table. For example, on SDK 58 v2 → v3 cost 302 B but v3 → v4 cost 66–91 KB (ledger measurement, reproduced twice).
+- **Small edits can still be expensive:** a one-word edit can cost 300 bytes or 20–112 KB, depending on how Hermes lays out its string table. For example, in a separate re-export on SDK 58, v2 → v3 cost 302 B but v3 → v4 cost 66–91 KB. The experiments' own update-to-update patches are all listed in [`poc-1-server-downloads.csv`](poc-1-server-downloads.csv).
 - **Worst case seen:** 7.7% of the full bundle.
 - **The known fix:** this matches why Zepto Delta compiles each update with Hermes `-base-bytecode` (research report §5). We can't change how Expo compiles, so for Expo, patch sizes will vary in this way.
 
@@ -52,20 +52,20 @@ The bsdiff patch extension isn't in the published protocol spec (https://docs.ex
 
 | Behaviour | Android source (`android/src/main/java/expo/modules/updates/loader/FileDownloader.kt`) | iOS source (`ios/EXUpdates/AppLoader/FileDownloader.swift`) |
 |---|---|---|
-| Request header `A-IM: bsdiff`, launch asset only | 58: L57, L907 · 57: L55, L881 · 56: L55, L843 | 58: L87 · 57/56: L73 |
+| Request header `A-IM: bsdiff`, launch asset only | 58: L57, L907 · 57: L55, L881 · 56: L55, L843 | 58: L87 · 57/56: L73 (constant definition; where it's sent not cited) |
 | Response accepted if status `226` **or** header `im: bsdiff` | 58: L263, L281 · 57/56: L261, L279 | 58: L525, L544 · 57/56: L509, L528 |
 | Response must carry `expo-base-update-id` equal to the running update | 58: L59 · 57/56: L57 | 58: L89 · 57/56: L75 |
 | On by default (`enableBsdiffPatchSupport`) | `UpdatesConfiguration.kt` (`?: true`) | `UpdatesConfig.swift` 58: L316 · 57/56: L293 (`?? true`) |
 
 **Also relied on, and observed rather than documented:**
-- **Patch requests from the built-in bundle:** the client sends `A-IM: bsdiff` with `Expo-Current-Update-Id` set to the *embedded* update's id, even on the first update after install. Our server doesn't know that id, so it answers with the full bundle. Across all 6 SDK and platform runs, the server log shows **12 of 12** downloads that started from the built-in bundle were full (E1, plus E6 after the E4 rollback), and **12 of 12** update-to-update downloads were patches. Every full download had asked for a patch.
+- **Patch requests from the built-in bundle:** the client sends `A-IM: bsdiff` with `Expo-Current-Update-Id` set to the *embedded* update's id, even on the first update after install. Our server doesn't know that id, so it answers with the full bundle. Across all 6 SDK and platform runs, the server log (extracted to [`poc-1-server-downloads.csv`](poc-1-server-downloads.csv)) shows **12 of 12** downloads that started from the built-in bundle were full (E1, plus E6 after the E4 rollback), and **12 of 12** update-to-update downloads were patches. Every full download had asked for a patch.
 - **Crash recovery differs by platform** (E5):
   - **Android** recovered *inside the same launch* ("ErrorRecovery: exception encountered … falling back to older update"). The user never saw the app close.
   - **iOS** logged "ErrorRecovery fatal exception", then "markFailedLaunchForUpdate". The app closed once and came back on the last good update.
 
 ## 5. What surprised us
 
-1. **Patch sizes vary a lot between edits** (§3). Plan for "usually tiny, sometimes 5–8%".
+1. **Patch sizes vary a lot between edits** (§3). Plan for about half of patches being tiny (hundreds of bytes) and half being 3–8% of the bundle: of the 12 measured, 4 were under 400 B and 8 were 46–124 KB.
 2. **iOS crash recovery costs the user one app close; Android's doesn't** (§4).
 3. **iOS logs less by default:** it doesn't log a success line for signature verification. E1 on iOS is evidenced by the screen and the server log instead.
 4. **SDK 56 was fine despite Expo's warning:** expo-doctor flags a known Hermes regression in SDK 56 (one failed check), but every SDK 56 experiment passed.
