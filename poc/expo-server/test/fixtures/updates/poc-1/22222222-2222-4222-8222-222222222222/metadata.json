@@ -1,0 +1,11 @@
+{
+  "version": 0,
+  "bundler": "metro",
+  "fileMetadata": {
+    "android": {
+      "bundle": "_expo/static/js/android/entry.hbc",
+      "assets": [{ "path": "assets/a1", "ext": "png" }]
+    },
+    "ios": { "bundle": "_expo/static/js/ios/entry.hbc", "assets": [] }
+  }
+}

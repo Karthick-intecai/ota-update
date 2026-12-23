@@ -9,7 +9,7 @@ export default tseslint.config(
       '**/.next/**',
       '**/node_modules/**',
       'examples/**',
-      'poc/**',
+      'poc/expo-apps/**',
       'sdk/android/**',
       'sdk/ios/**',
     ],

@@ -1,0 +1,23 @@
+{
+  "name": "@ota/poc-expo-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "POC 1 (throwaway): Expo Updates protocol v1 server",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "vitest run",
+    "lint": "eslint src test",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "fastify": "^5.12.10"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "vitest": "^5.1.2"
+  }
+}
