@@ -1,0 +1,78 @@
+{
+  "note": "TEST-ONLY key (public seed); never trust it in an app",
+  "publicKeyB64": "vHy8tWNjdfodgkNNRmck2SN39TuYBpXdSdJtDOEiBaU=",
+  "cases": [
+    {
+      "name": "valid-android",
+      "payloadB64": "eyJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoicG9jLTIiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJsYXVuY2hBc3NldCI6eyJwYXRoIjoiaW5kZXguYW5kcm9pZC5idW5kbGUiLCJzaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwic2l6ZSI6MTB9LCJhc3NldHMiOltdfQ==",
+      "signatureB64": "v9v7yyc+sxZXNxILgvCStCTJDXDFK3X6DzsdB80L54L/4cul2bOZHHwSQRqnrasq8GgLaWiIRXsrCibtX3y2DQ==",
+      "platform": "android",
+      "runtimeVersion": "poc-2",
+      "expect": "update"
+    },
+    {
+      "name": "valid-ios",
+      "payloadB64": "eyJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoicG9jLTIiLCJwbGF0Zm9ybSI6ImlvcyIsImxhdW5jaEFzc2V0Ijp7InBhdGgiOiJtYWluLmpzYnVuZGxlIiwic2hhMjU2IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsInNpemUiOjEwfSwiYXNzZXRzIjpbXX0=",
+      "signatureB64": "ZNx+YbmFiOR/zrvs72ARH6k9fiP7OOPVA0D2inj83FfJMtQ7V2p7MDxJoNWvuAUdgWvTLVrGnm8VmRRugFhrCw==",
+      "platform": "ios",
+      "runtimeVersion": "poc-2",
+      "expect": "update"
+    },
+    {
+      "name": "directive",
+      "payloadB64": "eyJ0eXBlIjoicm9sbEJhY2tUb0VtYmVkZGVkIiwiY3JlYXRlZEF0IjoiMjAyNi0xMi0wNFQwMDowMDowMC4wMDBaIn0=",
+      "signatureB64": "FV1eGQWLU7SbXH5l24RL2e7Lz+OOgMYMQQEfS2p3eGNgG5QEej77H0HAhL5bo6L+DDVeeWvUiUzXXFNvZ+RNDQ==",
+      "platform": "android",
+      "runtimeVersion": "poc-2",
+      "expect": "directive"
+    },
+    {
+      "name": "bad-signature",
+      "payloadB64": "eyJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoicG9jLTIiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJsYXVuY2hBc3NldCI6eyJwYXRoIjoiaW5kZXguYW5kcm9pZC5idW5kbGUiLCJzaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwic2l6ZSI6MTB9LCJhc3NldHMiOltdfQ==",
+      "signatureB64": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+      "platform": "android",
+      "runtimeVersion": "poc-2",
+      "expect": "reject"
+    },
+    {
+      "name": "payload-modified-after-signing",
+      "payloadB64": "eyJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoicG9jLTIiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJsYXVuY2hBc3NldCI6eyJwYXRoIjoiaW5kZXguYW5kcm9pZC5idW5kbGUiLCJzaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwic2l6ZSI6MTB9LCJhc3NldHMiOlpdfQ==",
+      "signatureB64": "v9v7yyc+sxZXNxILgvCStCTJDXDFK3X6DzsdB80L54L/4cul2bOZHHwSQRqnrasq8GgLaWiIRXsrCibtX3y2DQ==",
+      "platform": "android",
+      "runtimeVersion": "poc-2",
+      "expect": "reject"
+    },
+    {
+      "name": "wrong-key",
+      "payloadB64": "eyJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoicG9jLTIiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJsYXVuY2hBc3NldCI6eyJwYXRoIjoiaW5kZXguYW5kcm9pZC5idW5kbGUiLCJzaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwic2l6ZSI6MTB9LCJhc3NldHMiOltdfQ==",
+      "signatureB64": "79awoKcBXWiJ7H+fcg7huIIvfCmyVBSX3x3HzwWID0pXtee3oQB+RULC2yKaw2HX3+BsZfFcfLZPL4kxTkKNCg==",
+      "platform": "android",
+      "runtimeVersion": "poc-2",
+      "expect": "reject"
+    },
+    {
+      "name": "wrong-platform",
+      "payloadB64": "eyJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoicG9jLTIiLCJwbGF0Zm9ybSI6ImlvcyIsImxhdW5jaEFzc2V0Ijp7InBhdGgiOiJtYWluLmpzYnVuZGxlIiwic2hhMjU2IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsInNpemUiOjEwfSwiYXNzZXRzIjpbXX0=",
+      "signatureB64": "ZNx+YbmFiOR/zrvs72ARH6k9fiP7OOPVA0D2inj83FfJMtQ7V2p7MDxJoNWvuAUdgWvTLVrGnm8VmRRugFhrCw==",
+      "platform": "android",
+      "runtimeVersion": "poc-2",
+      "expect": "reject"
+    },
+    {
+      "name": "wrong-runtime",
+      "payloadB64": "eyJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoib3RoZXIiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJsYXVuY2hBc3NldCI6eyJwYXRoIjoiaW5kZXguYW5kcm9pZC5idW5kbGUiLCJzaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwic2l6ZSI6MTB9LCJhc3NldHMiOltdfQ==",
+      "signatureB64": "pWyHJ0tzbrmSKrHl15/+cAdiw75iAttWz/Y8/8VIKeNKRf89Wi5ANziMCJyFOHk6S8TbT7qq4FK1DIGB49gHDQ==",
+      "platform": "android",
+      "runtimeVersion": "poc-2",
+      "expect": "reject"
+    },
+    {
+      "name": "not-json",
+      "payloadB64": "bm90IGpzb24=",
+      "signatureB64": "DPUwRKuM/XX1t7tDqCEMdVFG40i2pz1Zz3HGTOc9lcpXVhxBZ3iZlV+DTLRpSgwGL8NZBll6U/VwJh/zfH02CQ==",
+      "platform": "android",
+      "runtimeVersion": "poc-2",
+      "expect": "reject"
+    }
+  ]
+}
