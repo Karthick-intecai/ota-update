@@ -4,7 +4,8 @@ import path from 'node:path';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { buildManifest, contentTypeFor } from './manifest.ts';
 import { encodeMultipart, type MultipartPart } from './multipart.ts';
-import { loadLatestUpdate, loadUpdate } from './store.ts';
+import { signBody, signatureHeader } from './signing.ts';
+import { loadLatestUpdate, loadUpdate, readState } from './store.ts';
 import { PLATFORMS, type Platform } from './types.ts';
 
 export interface AppOptions {
@@ -44,25 +45,41 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     const runtimeVersion = header(req.headers['expo-runtime-version']);
     if (!runtimeVersion) return reply.code(400).send({ error: 'expo-runtime-version is required' });
 
+    const state = await readState(opts.updatesDir);
+    const wantsSignature = req.headers['expo-expect-signature'] !== undefined;
+    if (wantsSignature && !opts.privateKeyPem) {
+      return reply
+        .code(500)
+        .send({ error: 'code signing requested but no private key configured' });
+    }
+    // Signs a JSON part when the client asked for signatures. With the tamperSignature
+    // switch on, the signature is well-formed but computed over different bytes.
+    const jsonPart = (name: string, value: unknown, signed = true): MultipartPart => {
+      const body = JSON.stringify(value);
+      if (!signed || !wantsSignature || !opts.privateKeyPem)
+        return { name, contentType: JSON_TYPE, body };
+      const signedBytes = state.tamperSignature ? `${body} ` : body;
+      const sig = signatureHeader(signBody(signedBytes, opts.privateKeyPem));
+      return { name, contentType: JSON_TYPE, body, headers: { 'expo-signature': sig } };
+    };
+
+    if (state.rollBackToEmbedded) {
+      const directive = {
+        type: 'rollBackToEmbedded',
+        parameters: { commitTime: new Date().toISOString() },
+      };
+      return sendParts(reply, [jsonPart('directive', directive)]);
+    }
+
     const latest = await loadLatestUpdate(opts.updatesDir, runtimeVersion, platform);
     const currentId = header(req.headers['expo-current-update-id'])?.toLowerCase();
     if (!latest || latest.id.toLowerCase() === currentId) {
-      return sendParts(reply, [
-        {
-          name: 'directive',
-          contentType: JSON_TYPE,
-          body: JSON.stringify({ type: 'noUpdateAvailable' }),
-        },
-      ]);
+      return sendParts(reply, [jsonPart('directive', { type: 'noUpdateAvailable' })]);
     }
     const manifest = await buildManifest(latest, platform, opts.baseUrl);
     return sendParts(reply, [
-      { name: 'manifest', contentType: JSON_TYPE, body: JSON.stringify(manifest) },
-      {
-        name: 'extensions',
-        contentType: JSON_TYPE,
-        body: JSON.stringify({ assetRequestHeaders: {} }),
-      },
+      jsonPart('manifest', manifest),
+      jsonPart('extensions', { assetRequestHeaders: {} }, false),
     ]);
   });
 
