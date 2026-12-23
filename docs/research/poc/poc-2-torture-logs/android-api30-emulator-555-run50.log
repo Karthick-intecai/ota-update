@@ -1,13 +1,11 @@
-== run 50 fault=corrupt P=936f9f29-934c-41e8-ad41-d0f54b7f5341 (good)
-12-23 20:08:26.426 13235 13270 I OTA     : OTA_RENDERED id=a3a8d0b0-06ea-4384-ac0e-a8fde29dc223
-12-23 20:08:29.990 13307 13307 I OTA     : OTA_LAUNCH id=ee064471-079f-4b93-acfd-a9a1df2b2e15 pending=PendingLaunch(id=ee064471-079f-4b93-acfd-a9a1df2b2e15, startedUnhealthy=1, handlerFailed=false)
-12-23 20:08:30.224 13307 13342 I ReactNativeJS: Running "OtaRnExample"
-12-23 20:08:30.336 13307 13343 I OTA     : OTA_RENDERED id=ee064471-079f-4b93-acfd-a9a1df2b2e15
-12-23 20:08:31.628 13307 13332 I OTA     : OTA_CHECK result=Failed(error=java.io.IOException: unexpected end of stream on com.android.okhttp.Address@b2d0911d)
--- fault done: truncateDownloads
-12-23 20:08:29.990 13307 13307 I OTA     : OTA_LAUNCH id=ee064471-079f-4b93-acfd-a9a1df2b2e15 pending=PendingLaunch(id=ee064471-079f-4b93-acfd-a9a1df2b2e15, startedUnhealthy=1, handlerFailed=false)
-12-23 20:08:30.224 13307 13342 I ReactNativeJS: Running "OtaRnExample"
-12-23 20:08:30.336 13307 13343 I OTA     : OTA_RENDERED id=ee064471-079f-4b93-acfd-a9a1df2b2e15
-12-23 20:08:31.628 13307 13332 I OTA     : OTA_CHECK result=Failed(error=java.io.IOException: unexpected end of stream on com.android.okhttp.Address@b2d0911d)
-12-23 20:08:33.794 13379 13379 I OTA     : OTA_LAUNCH id=ee064471-079f-4b93-acfd-a9a1df2b2e15 pending=PendingLaunch(id=ee064471-079f-4b93-acfd-a9a1df2b2e15, startedUnhealthy=2, handlerFailed=false)
--- rendered 'ee064471-079f-4b93-acfd-a9a1df2b2e15' after 1 launch(es)
+== run 50 fault=bad_sig_hash P=cec068fa-5cb0-4bf9-9afa-2fc6574d03bc (good)
+12-23 23:05:56.825 14724 14724 I OTA     : OTA_LAUNCH id=be51b252-d436-4bf8-a156-d9e02c61fbe1 pending=null
+12-23 23:05:57.047 14724 14757 I ReactNativeJS: Running "OtaRnExample"
+12-23 23:05:57.140 14724 14758 I OTA     : OTA_RENDERED id=be51b252-d436-4bf8-a156-d9e02c61fbe1
+12-23 23:05:58.005 14724 14749 I OTA     : OTA_CHECK result=Rejected(reason=sha256 mismatch for index.android.bundle)
+-- fault done: tamperFileHash
+12-23 23:06:00.689 14797 14797 I OTA     : OTA_LAUNCH id=be51b252-d436-4bf8-a156-d9e02c61fbe1 pending=null
+12-23 23:06:00.921 14797 14830 I ReactNativeJS: Running "OtaRnExample"
+12-23 23:06:01.016 14797 14831 I OTA     : OTA_RENDERED id=be51b252-d436-4bf8-a156-d9e02c61fbe1
+12-23 23:06:01.759 14797 14822 I OTA     : OTA_CHECK result=Installed(id=cec068fa-5cb0-4bf9-9afa-2fc6574d03bc)
+-- rendered 'be51b252-d436-4bf8-a156-d9e02c61fbe1' after 1 launch(es)

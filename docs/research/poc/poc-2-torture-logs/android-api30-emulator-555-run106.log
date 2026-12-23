@@ -1,0 +1,15 @@
+== run 106 fault=crash P=a55b814c-09d7-4dbd-9dc9-171a2f9ed945 (crash)
+12-23 23:28:39.343 25412 25412 I OTA     : OTA_LAUNCH id=0b95544b-911c-4bdb-a748-e74277afa0ad pending=PendingLaunch(id=0b95544b-911c-4bdb-a748-e74277afa0ad, startedUnhealthy=1, handlerFailed=false)
+12-23 23:28:39.568 25412 25446 I ReactNativeJS: Running "OtaRnExample"
+12-23 23:28:39.660 25412 25447 I OTA     : OTA_RENDERED id=0b95544b-911c-4bdb-a748-e74277afa0ad
+12-23 23:28:40.077 25412 25437 I OTA     : OTA_CHECK result=Installed(id=a55b814c-09d7-4dbd-9dc9-171a2f9ed945)
+-- fault done: crashing update
+12-23 23:28:43.175 25485 25485 I OTA     : OTA_LAUNCH id=a55b814c-09d7-4dbd-9dc9-171a2f9ed945 pending=PendingLaunch(id=a55b814c-09d7-4dbd-9dc9-171a2f9ed945, startedUnhealthy=1, handlerFailed=false)
+12-23 23:28:43.406 25485 25518 W OTA     : OTA_LAUNCH_FAILED id=a55b814c-09d7-4dbd-9dc9-171a2f9ed945
+12-23 23:28:43.409 25485 25518 E ReactNativeJS: [runtime not ready]: Error: POC 2 crash update (torture-crash)
+12-23 23:28:44.090 25485 25510 I OTA     : OTA_CHECK result=NoUpdate
+12-23 23:29:31.134 25629 25629 I OTA     : OTA_LAUNCH id=f845fcfe-ff5c-4f58-b57c-9c76a2d28210 pending=null
+12-23 23:29:31.374 25629 25662 I ReactNativeJS: Running "OtaRnExample"
+12-23 23:29:31.466 25629 25663 I OTA     : OTA_RENDERED id=f845fcfe-ff5c-4f58-b57c-9c76a2d28210
+12-23 23:29:31.983 25629 25654 I OTA     : OTA_CHECK result=NoUpdate
+-- rendered 'f845fcfe-ff5c-4f58-b57c-9c76a2d28210' after 2 launch(es)

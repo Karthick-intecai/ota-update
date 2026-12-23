@@ -1,12 +1,15 @@
-== run 125 fault=bad_sig_hash P=0e948244-50f2-43af-b5ae-5efa91bd7bb1 (good)
-12-23 20:34:15.683 26085 26085 I OTA     : OTA_HEALTHY id=de9474c4-5836-4733-9f11-691f1f7af3ec
-12-23 20:34:18.225 26172 26172 I OTA     : OTA_LAUNCH id=de9474c4-5836-4733-9f11-691f1f7af3ec pending=null
-12-23 20:34:18.511 26172 26206 I ReactNativeJS: Running "OtaRnExample"
-12-23 20:34:18.601 26172 26207 I OTA     : OTA_RENDERED id=de9474c4-5836-4733-9f11-691f1f7af3ec
-12-23 20:34:20.533 26172 26197 I OTA     : OTA_CHECK result=Rejected(reason=sha256 mismatch for index.android.bundle)
--- fault done: tamperFileHash
-12-23 20:34:24.151 26245 26245 I OTA     : OTA_LAUNCH id=de9474c4-5836-4733-9f11-691f1f7af3ec pending=null
-12-23 20:34:24.383 26245 26278 I ReactNativeJS: Running "OtaRnExample"
-12-23 20:34:24.483 26245 26279 I OTA     : OTA_RENDERED id=de9474c4-5836-4733-9f11-691f1f7af3ec
-12-23 20:34:25.253 26245 26270 I OTA     : OTA_CHECK result=Installed(id=0e948244-50f2-43af-b5ae-5efa91bd7bb1)
--- rendered 'de9474c4-5836-4733-9f11-691f1f7af3ec' after 1 launch(es)
+== run 125 fault=crash P=8418c325-2354-416e-926d-e3aa8b6990ca (crash)
+12-23 23:36:27.541 28971 28971 I OTA     : OTA_LAUNCH id=ce23065e-32a6-4818-bb12-d1d549ffd3d4 pending=PendingLaunch(id=ce23065e-32a6-4818-bb12-d1d549ffd3d4, startedUnhealthy=1, handlerFailed=false)
+12-23 23:36:27.769 28971 29004 I ReactNativeJS: Running "OtaRnExample"
+12-23 23:36:27.874 28971 29005 I OTA     : OTA_RENDERED id=ce23065e-32a6-4818-bb12-d1d549ffd3d4
+12-23 23:36:30.169 28971 28996 I OTA     : OTA_CHECK result=Installed(id=8418c325-2354-416e-926d-e3aa8b6990ca)
+-- fault done: crashing update
+12-23 23:36:33.530 29049 29049 I OTA     : OTA_LAUNCH id=8418c325-2354-416e-926d-e3aa8b6990ca pending=PendingLaunch(id=8418c325-2354-416e-926d-e3aa8b6990ca, startedUnhealthy=1, handlerFailed=false)
+12-23 23:36:33.748 29049 29082 W OTA     : OTA_LAUNCH_FAILED id=8418c325-2354-416e-926d-e3aa8b6990ca
+12-23 23:36:33.756 29049 29082 E ReactNativeJS: [runtime not ready]: Error: POC 2 crash update (torture-crash)
+12-23 23:36:34.400 29049 29074 I OTA     : OTA_CHECK result=NoUpdate
+12-23 23:37:19.376 29191 29191 I OTA     : OTA_LAUNCH id=554aa35c-c081-44eb-a3d4-a16b4c0edf27 pending=null
+12-23 23:37:19.619 29191 29224 I ReactNativeJS: Running "OtaRnExample"
+12-23 23:37:19.722 29191 29225 I OTA     : OTA_RENDERED id=554aa35c-c081-44eb-a3d4-a16b4c0edf27
+12-23 23:37:20.336 29191 29216 I OTA     : OTA_CHECK result=NoUpdate
+-- rendered '554aa35c-c081-44eb-a3d4-a16b4c0edf27' after 2 launch(es)

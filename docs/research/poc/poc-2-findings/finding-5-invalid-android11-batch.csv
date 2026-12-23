@@ -1,0 +1,125 @@
+1,android,android-api30-emulator-555,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+2,android,android-api30-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+3,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+4,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+5,android,android-api30-emulator-555,crash,crashing update,2,older,yes,no,no
+6,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+7,android,android-api30-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+8,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+9,android,android-api30-emulator-555,exact_step,DURING_LAUNCH_DECISION,1,new,no,no,no
+10,android,android-api30-emulator-555,kill_download,kill after 5s,1,older,no,no,no
+11,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+12,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+13,android,android-api30-emulator-555,quick_kill,kill 4s after cold start,1,new,no,no,no
+14,android,android-api30-emulator-555,server_down,server stopped after 2s,1,older,no,no,no
+15,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+16,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+17,android,android-api30-emulator-555,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+18,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+19,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+20,android,android-api30-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+21,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+22,android,android-api30-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+23,android,android-api30-emulator-555,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+24,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+25,android,android-api30-emulator-555,quick_kill,kill 3s after cold start,1,new,no,no,no
+26,android,android-api30-emulator-555,crash,crashing update,2,embedded,yes,no,no
+27,android,android-api30-emulator-555,corrupt,tamperFileHash,1,embedded,no,no,no
+28,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+29,android,android-api30-emulator-555,server_down,server stopped after 1s,1,older,no,no,no
+30,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+31,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+32,android,android-api30-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+33,android,android-api30-emulator-555,crash,crashing update,2,embedded,yes,no,no
+34,android,android-api30-emulator-555,quick_kill,kill 5s after cold start,1,new,no,no,no
+35,android,android-api30-emulator-555,kill_download,kill after 1s,1,older,no,no,no
+36,android,android-api30-emulator-555,exact_step,BEFORE_HEALTHY,1,new,no,no,no
+37,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+38,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,older,yes,yes,no
+39,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+40,android,android-api30-emulator-555,crash,crashing update,1,older,no,no,no
+41,android,android-api30-emulator-555,kill_download,kill after 5s,1,older,no,no,no
+42,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+43,android,android-api30-emulator-555,kill_download,kill after 4s,1,older,no,no,no
+44,android,android-api30-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+45,android,android-api30-emulator-555,crash,crashing update,2,older,yes,no,no
+46,android,android-api30-emulator-555,quick_kill,kill 5s after cold start,1,new,no,no,no
+47,android,android-api30-emulator-555,server_down,server stopped after 1s,1,new,no,no,no
+48,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+49,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+50,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+51,android,android-api30-emulator-555,server_down,server stopped after 0s,1,embedded,no,no,no
+52,android,android-api30-emulator-555,crash,crashing update,1,older,no,no,no
+53,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,embedded,no,no,no
+54,android,android-api30-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+55,android,android-api30-emulator-555,kill_download,kill after 3s,1,older,no,no,no
+56,android,android-api30-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+57,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+58,android,android-api30-emulator-555,kill_download,kill after 1s,1,older,no,no,no
+59,android,android-api30-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+60,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+61,android,android-api30-emulator-555,quick_kill,kill 3s after cold start,1,new,no,no,no
+62,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+63,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+64,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+65,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+66,android,android-api30-emulator-555,kill_download,kill after 3s,1,older,no,no,no
+67,android,android-api30-emulator-555,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+68,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+69,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+70,android,android-api30-emulator-555,server_down,server stopped after 1s,1,older,no,no,no
+71,android,android-api30-emulator-555,kill_download,kill after 4s,1,older,no,no,no
+72,android,android-api30-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+73,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+74,android,android-api30-emulator-555,server_down,server stopped after 1s,1,new,no,no,no
+75,android,android-api30-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+76,android,android-api30-emulator-555,crash,crashing update,2,embedded,yes,no,no
+77,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,embedded,no,no,no
+78,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+79,android,android-api30-emulator-555,crash,crashing update,2,embedded,yes,no,no
+80,android,android-api30-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+81,android,android-api30-emulator-555,kill_download,kill after 3s,1,older,no,no,no
+82,android,android-api30-emulator-555,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+83,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+84,android,android-api30-emulator-555,quick_kill,kill 6s after cold start,1,new,no,no,no
+85,android,android-api30-emulator-555,server_down,server stopped after 1s,1,new,no,no,no
+86,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+87,android,android-api30-emulator-555,kill_download,kill after 6s,1,older,no,no,no
+88,android,android-api30-emulator-555,crash,crashing update,1,older,no,no,no
+89,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+90,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+91,android,android-api30-emulator-555,exact_step,BEFORE_RENAME,1,older,no,no,no
+92,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+93,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+94,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+95,android,android-api30-emulator-555,crash,crashing update,2,older,yes,no,no
+96,android,android-api30-emulator-555,exact_step,DURING_LAUNCH_DECISION,1,new,no,no,no
+97,android,android-api30-emulator-555,quick_kill,kill 4s after cold start,1,new,no,no,no
+98,android,android-api30-emulator-555,kill_download,kill after 6s,1,older,no,no,no
+99,android,android-api30-emulator-555,server_down,server stopped after 1s,1,new,no,no,no
+100,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+101,android,android-api30-emulator-555,kill_download,kill after 6s,1,embedded,no,no,no
+102,android,android-api30-emulator-555,exact_step,DURING_LAUNCH_DECISION,1,new,no,no,no
+103,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+104,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+105,android,android-api30-emulator-555,quick_kill,kill 4s after cold start,1,new,no,no,no
+106,android,android-api30-emulator-555,corrupt,truncateDownloads,1,older,no,no,no
+107,android,android-api30-emulator-555,crash,crashing update,1,older,no,no,no
+108,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+109,android,android-api30-emulator-555,kill_download,kill after 4s,1,older,no,no,no
+110,android,android-api30-emulator-555,exact_step,DURING_LAUNCH_DECISION,1,new,no,no,no
+111,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,new,no,no,no
+112,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no
+113,android,android-api30-emulator-555,crash,crashing update,1,older,yes,no,no
+114,android,android-api30-emulator-555,server_down,server stopped after 2s,1,new,no,no,no
+115,android,android-api30-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+116,android,android-api30-emulator-555,bad_sig_hash,tamperSignature,1,older,no,no,no
+117,android,android-api30-emulator-555,quick_kill,kill 2s after cold start,1,older,yes,yes,no
+118,android,android-api30-emulator-555,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+119,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+120,android,android-api30-emulator-555,corrupt,tamperFileHash,1,older,no,no,no
+121,android,android-api30-emulator-555,quick_kill,kill 3s after cold start,1,new,no,no,no
+122,android,android-api30-emulator-555,kill_download,kill after 2s,1,older,no,no,no
+123,android,android-api30-emulator-555,server_down,server stopped after 0s,1,older,no,no,no
+124,android,android-api30-emulator-555,exact_step,AFTER_STATE_WRITE,1,older,yes,yes,no
+125,android,android-api30-emulator-555,bad_sig_hash,tamperFileHash,1,older,no,no,no

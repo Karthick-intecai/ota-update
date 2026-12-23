@@ -71,6 +71,9 @@ app_launch() {
   app_stop; sleep 1
   if [ "$PLATFORM" = android ]; then
     adb logcat -c
+    # `logcat -c` does not reliably clear on Android 11, so launch_logs also reads only lines
+    # written after this device time: the previous process's lines are >= 1 s older.
+    LAUNCH_T0="$(adb shell "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')"
     adb shell am start -n "$PKG/.MainActivity" >/dev/null
   else
     LAUNCH_T0="$(date '+%Y-%m-%d %H:%M:%S')"
@@ -79,7 +82,7 @@ app_launch() {
 }
 launch_logs() {
   if [ "$PLATFORM" = android ]; then
-    adb logcat -d -s 'OTA:*' 'ReactNativeJS:*' 'AndroidRuntime:E' 2>/dev/null | grep -v '^---------'
+    adb logcat -d -T "$LAUNCH_T0" -s 'OTA:*' 'ReactNativeJS:*' 'AndroidRuntime:E' 2>/dev/null | grep -v '^---------'
   else
     xcrun simctl spawn "$IOS_UDID" log show --start "$LAUNCH_T0" --info --style compact \
       --predicate 'subsystem == "dev.ota.sdk"' 2>/dev/null |

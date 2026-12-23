@@ -1,13 +1,12 @@
-== run 100 fault=bad_sig_hash P=8a4d59c4-5142-49ed-a57f-0f0dc8351ad3 (good)
-12-23 20:27:08.395 21947 21947 I OTA     : OTA_HEALTHY id=e633a2db-243e-452c-977f-1a94916ad04f
-12-23 20:27:10.787 22034 22034 I OTA     : OTA_LAUNCH id=e633a2db-243e-452c-977f-1a94916ad04f pending=null
-12-23 20:27:11.012 22034 22068 I ReactNativeJS: Running "OtaRnExample"
-12-23 20:27:11.101 22034 22069 I OTA     : OTA_RENDERED id=e633a2db-243e-452c-977f-1a94916ad04f
-12-23 20:27:13.186 22034 22059 I OTA     : OTA_CHECK result=Rejected(reason=sha256 mismatch for index.android.bundle)
--- fault done: tamperFileHash
-12-23 20:27:13.186 22034 22059 I OTA     : OTA_CHECK result=Rejected(reason=sha256 mismatch for index.android.bundle)
-12-23 20:27:16.836 22107 22107 I OTA     : OTA_LAUNCH id=e633a2db-243e-452c-977f-1a94916ad04f pending=null
-12-23 20:27:17.080 22107 22140 I ReactNativeJS: Running "OtaRnExample"
-12-23 20:27:17.182 22107 22141 I OTA     : OTA_RENDERED id=e633a2db-243e-452c-977f-1a94916ad04f
-12-23 20:27:17.863 22107 22132 I OTA     : OTA_CHECK result=Installed(id=8a4d59c4-5142-49ed-a57f-0f0dc8351ad3)
--- rendered 'e633a2db-243e-452c-977f-1a94916ad04f' after 1 launch(es)
+== run 100 fault=exact_step P=0564a3dc-2ec6-4623-9812-fe287e24e863 (good)
+12-23 23:26:03.960 24263 24263 I OTA     : OTA_LAUNCH id=552d68fd-d128-4505-be43-8d46600720ca pending=null
+12-23 23:26:04.185 24263 24295 I ReactNativeJS: Running "OtaRnExample"
+12-23 23:26:04.289 24263 24296 I OTA     : OTA_RENDERED id=552d68fd-d128-4505-be43-8d46600720ca
+12-23 23:26:06.634 24263 24287 I OTA     : OTA_CHECK result=Installed(id=0564a3dc-2ec6-4623-9812-fe287e24e863)
+-- fault done: DURING_LAUNCH_DECISION
+12-23 23:26:26.783 24361 24361 W OTA     : FAULT_POINT hit=DURING_LAUNCH_DECISION; killing process
+12-23 23:26:26.940 24386 24386 I OTA     : OTA_LAUNCH id=0564a3dc-2ec6-4623-9812-fe287e24e863 pending=PendingLaunch(id=0564a3dc-2ec6-4623-9812-fe287e24e863, startedUnhealthy=1, handlerFailed=false)
+12-23 23:26:27.209 24386 24417 I ReactNativeJS: Running "OtaRnExample"
+12-23 23:26:27.294 24386 24418 I OTA     : OTA_RENDERED id=0564a3dc-2ec6-4623-9812-fe287e24e863
+12-23 23:26:27.611 24386 24409 I OTA     : OTA_CHECK result=NoUpdate
+-- rendered '0564a3dc-2ec6-4623-9812-fe287e24e863' after 1 launch(es)
