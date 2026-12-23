@@ -26,11 +26,17 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>OTAServerURL</key>
+	<string>$(OTA_SERVER_URL)</string>
+	<key>OTARuntimeVersion</key>
+	<string>poc-2</string>
+	<key>OTAPublicKey</key>
+	<string>8M4Nt8su1R9uXfFAkaB4/pHyNfG7O1w8jygsvxc1IuM=</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-	  <!-- Do not change NSAllowsArbitraryLoads to true, or you will risk app rejection! -->
+	  <!-- POC 2 only: the local test server is plain HTTP on a LAN IP. Not for a shipped app. -->
 		<key>NSAllowsArbitraryLoads</key>
-		<false/>
+		<true/>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>

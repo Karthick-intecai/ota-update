@@ -31,7 +31,21 @@ object OtaEngine {
      * Chooses the bundle to launch: an absolute file path, or null for the built-in bundle.
      * Never throws: any error means the built-in bundle.
      */
-    fun launchBundlePath(context: Context): String? =
+    @Volatile private var decided = false
+
+    @Volatile private var decidedPath: String? = null
+
+    /** Same as the decision below, but runs it once per process: later calls return the first answer. */
+    @Synchronized
+    fun launchBundlePath(context: Context): String? {
+        if (!decided) {
+            decidedPath = decideLaunch(context)
+            decided = true
+        }
+        return decidedPath
+    }
+
+    private fun decideLaunch(context: Context): String? =
         try {
             val dir = otaDir(context).apply { mkdirs() }
             FaultPoints.otaDir = dir
@@ -56,29 +70,53 @@ object OtaEngine {
             null
         }
 
-    /** Starts the background update check and the health timer. Call once, after [launchBundlePath]. */
+    /** Starts the background update check, the health timer and the native crash handler. Call once, after [launchBundlePath]. */
     fun start(context: Context) {
         val app = context.applicationContext
+        installCrashHandler()
         executor.execute {
             try {
-                val config = OtaConfig.fromContext(app)
-                val s = store ?: StateStore(otaDir(app))
-                val fetcher = UrlConnectionFetcher()
-                if (FaultPoints.isCompiledIn) {
-                    runCatching {
-                        fetcher.get("${config.serverUrl}/api/poc/fault").use { r ->
-                            FaultPoints.arm(org.json.JSONObject(r.body.readBytes().toString(Charsets.UTF_8)).optString("point", ""))
-                        }
-                    }
-                }
-                val checker =
-                    UpdateChecker(config, s, UpdateDownloader(fetcher, otaDir(app)), fetcher, Ed25519s.forSdk(Build.VERSION.SDK_INT), lock)
-                Log.i(TAG, "OTA_CHECK result=${checker.checkAndInstall(launchedId)}")
+                Log.i(TAG, "OTA_CHECK result=${runCheck(app, armFault = true)}")
             } catch (t: Throwable) {
                 Log.e(TAG, "update check crashed", t)
             }
         }
         Handler(Looper.getMainLooper()).postDelayed({ if (!failureRecorded) markHealthy() }, HEALTHY_AFTER_MS)
+    }
+
+    /** Runs an update check now, on the caller's thread, and returns the result's name (e.g. "NoUpdate"). */
+    fun checkNow(context: Context): String = runCheck(context.applicationContext, armFault = false)::class.simpleName ?: "Unknown"
+
+    private fun runCheck(
+        app: Context,
+        armFault: Boolean,
+    ): CheckResult {
+        val config = OtaConfig.fromContext(app)
+        val s = store ?: StateStore(otaDir(app))
+        val fetcher = UrlConnectionFetcher()
+        if (armFault && FaultPoints.isCompiledIn) {
+            runCatching {
+                fetcher.get("${config.serverUrl}/api/poc/fault").use { r ->
+                    FaultPoints.arm(org.json.JSONObject(r.body.readBytes().toString(Charsets.UTF_8)).optString("point", ""))
+                }
+            }
+        }
+        val checker =
+            UpdateChecker(config, s, UpdateDownloader(fetcher, otaDir(app)), fetcher, Ed25519s.forSdk(Build.VERSION.SDK_INT), lock)
+        return checker.checkAndInstall(launchedId)
+    }
+
+    @Volatile private var crashHandlerInstalled = false
+
+    /** Records a launch failure on any uncaught native exception, then hands it to the previous handler. */
+    private fun installCrashHandler() {
+        if (crashHandlerInstalled) return
+        crashHandlerInstalled = true
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching { recordLaunchFailure() }
+            previous?.uncaughtException(thread, error)
+        }
     }
 
     /** The running update reached a healthy state: it becomes last-known-good. */

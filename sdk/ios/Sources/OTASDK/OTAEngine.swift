@@ -17,8 +17,21 @@ public enum OTAEngine {
         return base.appendingPathComponent("ota", isDirectory: true)
     }
 
+    private static var decided = false
+    private static var decidedURL: URL?
+
     /// The bundle to launch, or nil for the built-in bundle. Never throws: any error means built-in.
+    /// Runs the decision once per process; later calls return the first answer.
     public static func launchBundleURL() -> URL? {
+        objc_sync_enter(self); defer { objc_sync_exit(self) }
+        if !decided {
+            decidedURL = decideLaunch()
+            decided = true
+        }
+        return decidedURL
+    }
+
+    private static func decideLaunch() -> URL? {
         do {
             var dir = otaDir
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -47,23 +60,54 @@ public enum OTAEngine {
         }
     }
 
-    /// Starts the background update check and the health timer. Call once, after launchBundleURL().
+    /// Starts the background update check, the health timer and the native crash handler. Call once, after launchBundleURL().
     public static func start() {
+        installCrashHandler()
         queue.async {
-            guard let config = OTAConfig.fromBundle() else { return log.error("OTA config missing from Info.plist") }
-            let fetcher = URLSessionFetcher()
-            if FaultPoints.isCompiledIn,
-               let r = try? fetcher.get(config.serverURL.appendingPathComponent("api/poc/fault"), headers: [:]),
-               let o = (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any] {
-                FaultPoints.arm(o["point"] as? String)
-            }
-            let s = store ?? StateStore(otaDir: otaDir)
-            let checker = UpdateChecker(config: config, store: s, downloader: UpdateDownloader(fetcher: fetcher, otaDir: otaDir),
-                                        fetcher: fetcher, lock: lock)
-            let result = checker.checkAndInstall(runningId: launchedId)
+            let result = runCheck(armFault: true)
             log.info("OTA_CHECK result=\(String(describing: result), privacy: .public)")
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + healthyAfter) { if !failureRecorded { markHealthy() } }
+    }
+
+    /// Runs an update check now, on the caller's thread, and returns the result's name (e.g. "NoUpdate").
+    public static func checkNow() -> String {
+        switch runCheck(armFault: false) {
+        case .noUpdate: return "NoUpdate"
+        case .installed: return "Installed"
+        case .rolledBack: return "RolledBack"
+        case .rejected: return "Rejected"
+        case .failed: return "Failed"
+        }
+    }
+
+    private static func runCheck(armFault: Bool) -> CheckResult {
+        guard let config = OTAConfig.fromBundle() else { return .failed("OTA config missing from Info.plist") }
+        let fetcher = URLSessionFetcher()
+        if armFault, FaultPoints.isCompiledIn,
+           let r = try? fetcher.get(config.serverURL.appendingPathComponent("api/poc/fault"), headers: [:]),
+           let o = (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any] {
+            FaultPoints.arm(o["point"] as? String)
+        }
+        let s = store ?? StateStore(otaDir: otaDir)
+        let checker = UpdateChecker(config: config, store: s, downloader: UpdateDownloader(fetcher: fetcher, otaDir: otaDir),
+                                    fetcher: fetcher, lock: lock)
+        return checker.checkAndInstall(runningId: launchedId)
+    }
+
+    private static var crashHandlerInstalled = false
+    private static var previousExceptionHandler: (@convention(c) (NSException) -> Void)?
+
+    /// Records a launch failure on an uncaught Objective-C exception (React Native's fatal-error path),
+    /// then hands it to the previous handler.
+    private static func installCrashHandler() {
+        guard !crashHandlerInstalled else { return }
+        crashHandlerInstalled = true
+        previousExceptionHandler = NSGetUncaughtExceptionHandler()
+        NSSetUncaughtExceptionHandler { exception in
+            OTAEngine.recordLaunchFailure()
+            OTAEngine.previousExceptionHandler?(exception)
+        }
     }
 
     /// The running update reached a healthy state: it becomes last-known-good.

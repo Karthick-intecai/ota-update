@@ -8,13 +8,13 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 sealed interface CheckResult {
-    object NoUpdate : CheckResult
+    data object NoUpdate : CheckResult
 
     data class Installed(
         val id: String,
     ) : CheckResult
 
-    object RolledBack : CheckResult
+    data object RolledBack : CheckResult
 
     data class Rejected(
         val reason: String,

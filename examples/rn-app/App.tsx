@@ -1,45 +1,51 @@
 /**
- * Sample React Native App
- * https://github.com/facebook/react-native
+ * POC 2 demo screen: shows which bundle is running so the harness can tell updates apart.
  *
  * @format
  */
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { useEffect } from 'react';
+import { Image, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { getCurrentUpdate, reportRendered } from '@ota/react-native';
+import { CRASH, LABEL, LOGO } from './src/otaLabel';
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
-
-  return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
-  );
+if (CRASH) {
+  // A deliberately broken update: throws while the bundle loads.
+  throw new Error(`POC 2 crash update (${LABEL})`);
 }
 
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
+const logos = {
+  a: require('./src/assets/logo-a.png'),
+  b: require('./src/assets/logo-b.png'),
+};
+
+function App() {
+  const update = getCurrentUpdate();
+
+  useEffect(() => {
+    reportRendered();
+  }, []);
 
   return (
     <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
+      <StatusBar barStyle="dark-content" />
+      <View style={styles.container}>
+        <Text style={styles.text} testID="ota-bundle">
+          BUNDLE: {LABEL}
+        </Text>
+        <Text style={styles.text} testID="ota-update">
+          UPDATE: {update.id ?? 'embedded'}
+        </Text>
+        <Image source={logos[LOGO]} style={styles.logo} testID="ota-logo" />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  text: { fontSize: 18, marginBottom: 12, color: '#000' },
+  logo: { width: 120, height: 120 },
 });
 
 export default App;

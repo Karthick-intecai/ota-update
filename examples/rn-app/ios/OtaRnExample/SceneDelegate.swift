@@ -1,6 +1,7 @@
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
+import OTASDK
 import UIKit
 
 class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate {
@@ -50,7 +51,15 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     #if DEBUG
     RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
     #else
-    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+    // POC 2: launch the bundle the OTA engine chooses, else the built-in one.
+    Self.otaBundleURL ?? Bundle.main.url(forResource: "main", withExtension: "jsbundle")
     #endif
   }
+
+  /// Decided once per process; also starts the background update check and health timer.
+  private static let otaBundleURL: URL? = {
+    let url = OTAEngine.launchBundleURL()
+    OTAEngine.start()
+    return url
+  }()
 }

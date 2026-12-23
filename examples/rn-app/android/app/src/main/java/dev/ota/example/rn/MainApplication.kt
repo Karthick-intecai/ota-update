@@ -6,22 +6,30 @@ import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
+import dev.ota.sdk.OtaEngine
 
 class MainApplication : Application(), ReactApplication {
+
+  // POC 2: release builds launch the bundle the OTA engine chooses (null = the built-in bundle).
+  // Debug builds keep loading from Metro.
+  private val otaBundlePath: String? by lazy {
+    if (BuildConfig.DEBUG) null else OtaEngine.launchBundlePath(this)
+  }
 
   override val reactHost: ReactHost by lazy {
     getDefaultReactHost(
       context = applicationContext,
-      packageList =
-        PackageList(this).packages.apply {
-          // Packages that cannot be autolinked yet can be added manually here, for example:
-          // add(MyReactNativePackage())
-        },
+      packageList = PackageList(this).packages,
+      jsBundleFilePath = otaBundlePath,
     )
   }
 
   override fun onCreate() {
     super.onCreate()
+    if (!BuildConfig.DEBUG) {
+      otaBundlePath
+      OtaEngine.start(this)
+    }
     loadReactNative(this)
   }
 }

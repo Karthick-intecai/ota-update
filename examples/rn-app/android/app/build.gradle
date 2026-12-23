@@ -52,6 +52,13 @@ react {
 
     /* Autolinking */
     autolinkLibrariesWithApp()
+
+    /* pnpm: hermesc ships in the hermes-compiler package that react-native resolves, not under react-native/sdks. */
+    def hermesPkg = providers.exec {
+        workingDir = rootDir
+        commandLine("node", "-p", "require('path').dirname(require.resolve('hermes-compiler/package.json',{paths:[require.resolve('react-native/package.json')]}))")
+    }.standardOutput.asText.get().trim()
+    hermesCommand = "${hermesPkg}/hermesc/%OS-BIN%/hermesc"
 }
 
 /**
@@ -84,6 +91,11 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        // POC 2 OTA engine config: -PotaServerUrl=http://<mac-ip>:4200 (empty = no update checks).
+        manifestPlaceholders = [
+            otaServerUrl: project.findProperty("otaServerUrl") ?: "",
+            otaPublicKey: project.findProperty("otaPublicKey") ?: "8M4Nt8su1R9uXfFAkaB4/pHyNfG7O1w8jygsvxc1IuM=",
+        ]
     }
     signingConfigs {
         debug {
