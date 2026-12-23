@@ -1,0 +1,7 @@
+sdk,platform,experiment,result,evidence
+58,android,E1,PASS,"58-android-E1.png; client log: Manifest code signing signature verified successfully; server: full launch asset 1518036 B (no base: embedded bundle not in store)"
+58,android,E3,PASS,"58-android-E3.png; server: 226 patch 322 B vs full 1518037 B, expo-base-update-id=v2 (63930026-…)"
+58,android,E2,PASS,"58-android-E2.png; client log: Code signing verification failed for manifest / Failed to download remote update; stayed on v3"
+58,android,E5,PASS,"58-android-E5.png; client log: ErrorRecovery: exception encountered: Error: poc crash → UpdatesErrorRecovery: falling back to older update; recovered to v3 within the same app launch (1 failed load, no OS crash dialog)"
+58,android,E4,PASS,"58-android-E4.png; rollBackToEmbedded directive (signed) → BUNDLE: embedded, EMBEDDED: true"
+58,android,E6,PASS,"58-android-E6.png; server stopped (curl 000) → app cold start TotalTime 1721 ms showing v6"
