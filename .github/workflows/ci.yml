@@ -25,6 +25,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - name: Install bsdiff (POC 1 patch tests)
+        run: sudo apt-get update -q && sudo apt-get install -y -q bsdiff
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck

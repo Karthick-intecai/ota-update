@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { buildManifest, contentTypeFor } from './manifest.ts';
+import { getOrCreatePatch } from './patch.ts';
 import { encodeMultipart, type MultipartPart } from './multipart.ts';
 import { signBody, signatureHeader } from './signing.ts';
 import { loadLatestUpdate, loadUpdate, readState } from './store.ts';
@@ -99,12 +100,53 @@ export function buildApp(opts: AppOptions): FastifyInstance {
 
     const isLaunch = q.asset === update.launchAsset;
     const ext = isLaunch ? 'js' : (update.assets.find((a) => a.path === q.asset)?.ext ?? '');
-    const size = (await stat(file)).size;
-    req.log.info({ asset: q.asset, bytes: size, aim: req.headers['a-im'] ?? null }, 'asset');
+    const fullSize = (await stat(file)).size;
+
+    // bsdiff extension (expo-updates FileDownloader): launch asset only, and only from a
+    // different update the client is currently running.
+    const wantsPatch = String(req.headers['a-im'] ?? '')
+      .split(',')
+      .some((v) => v.trim().toLowerCase() === 'bsdiff');
+    const currentId = header(req.headers['expo-current-update-id']);
+    if (
+      isLaunch &&
+      wantsPatch &&
+      currentId &&
+      currentId.toLowerCase() !== update.id.toLowerCase()
+    ) {
+      const base = await loadUpdate(opts.updatesDir, update.runtimeVersion, currentId, platform);
+      if (base) {
+        const patchFile = await getOrCreatePatch(
+          path.join(base.dir, base.launchAsset),
+          file,
+          path.join(update.dir, 'patches', `${platform}-${base.id}.bsdiff`),
+        );
+        const patchSize = (await stat(patchFile)).size;
+        req.log.info(
+          {
+            asset: q.asset,
+            platform,
+            baseUpdateId: base.id,
+            patchBytes: patchSize,
+            fullBytes: fullSize,
+          },
+          'patch',
+        );
+        return reply
+          .code(226)
+          .header('im', 'bsdiff')
+          .header('expo-base-update-id', base.id)
+          .header('content-type', 'application/octet-stream')
+          .header('content-length', patchSize)
+          .send(createReadStream(patchFile));
+      }
+    }
+
+    req.log.info({ asset: q.asset, bytes: fullSize, aim: req.headers['a-im'] ?? null }, 'asset');
     return reply
       .code(200)
       .header('content-type', contentTypeFor(ext))
-      .header('content-length', size)
+      .header('content-length', fullSize)
       .send(createReadStream(file));
   });
 
