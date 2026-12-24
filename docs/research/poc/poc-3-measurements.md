@@ -4,18 +4,18 @@ Run: 2026-12-24 · Branch `poc-3-measurements` · Design: `docs/superpowers/spec
 
 ## 1. Decisions
 
-Both decisions were computed by `poc/measure/src/decide.ts` from the two CSVs, using rules written as tested code (`poc/measure/src/stats.ts`) before any data existed. Output: [`poc-3-evidence/decide.log`](poc-3-evidence/decide.log).
+Both decisions were computed by `poc/measure/src/decide.ts` from the two CSVs, using rules written as tested code (`poc/measure/src/stats.ts`) before any data existed. One rule came later: which pairs count (§2) was added after the first Hermes bytecode change showed up mid-run. The decision holds without it (§3, sensitivity). Output: [`poc-3-evidence/decide.log`](poc-3-evidence/decide.log).
 
 | Question | Rule (fixed before measuring) | Measured | Decision |
 |---|---|---|---|
-| **Patches in the MVP?** | Per pair, ratio = bsdiff patch bytes ÷ `brotli -q 11` bytes of the new full bundle. The method with the lower median wins. Ship iff that median < 30%. | `-base-bytecode` median **13.8%** over 10 Android pairs (6.1%–24.0%). Plain bsdiff median 38.7%. iOS spot-check: 9.9%. | **Yes: ship patches, built with `hermesc -base-bytecode`.** |
+| **Patches in the MVP?** | Per pair, ratio = bsdiff patch bytes ÷ `brotli -q 11` bytes of the new full bundle. The method with the lower median wins. Ship iff that median < 30%. | `-base-bytecode` median **13.8%** over 10 Android pairs (6.1%–24.0%). Plain bsdiff median 38.7%. iOS spot-check: 9.9%. A chained patch (from a phone that took the previous update as a patch) measured 8.3%. | **Yes: ship patches, built with `hermesc -base-bytecode`.** |
 | **Signing algorithm for our engine?** | Keep Ed25519 iff R8-shrunk `org.bouncycastle` dex < 300 KB **and** median verify on the API 30 emulator < 20 ms. Otherwise P-256 everywhere. | BouncyCastle **36,314 B** of dex with R8. Ed25519 verify **3.28 ms** median (5 runs, 3.19–3.33 ms). | **Keep Ed25519** (BouncyCastle below Android 13, the platform from 13 up). Expo stays RSA. |
 
 What this means in practice: a typical weekly Bluesky update downloads about **1 MB instead of about 7.5 MB**. And the extra crypto library POC 2 measured at 3.48 MB costs **36 KB** in a real (R8) build.
 
 ## 2. Patches: what was measured
 
-**App:** Bluesky's open-source app ([`bluesky-social/social-app`](https://github.com/bluesky-social/social-app)), an Expo 58 / React Native 0.88 app with roughly weekly releases. Releases **1.129.1 to 1.139.1** (13 tags, 12 consecutive pairs). The plan asked for the 11 most recent releases; two older ones were added because two pairs turned out not to count (below).
+**App:** Bluesky's open-source app ([`bluesky-social/social-app`](https://github.com/bluesky-social/social-app)), an Expo app with roughly weekly releases. The measured releases span three stacks: 1.129.1–1.130.0 on Expo 54 / React Native 0.81.5, 1.131.0–1.136.0 on Expo 57 / React Native 0.86.x, and 1.137.0–1.139.1 on Expo 58 / React Native 0.88.x (from each tag's `package.json`). Releases **1.129.1 to 1.139.1** (13 tags, 12 consecutive pairs). The plan asked for the 11 most recent releases; two older ones were added because two pairs turned out not to count (below).
 
 **For each release:**
 - Check out the tag and install with the app's own `pnpm` lockfile.
@@ -30,7 +30,11 @@ What this means in practice: a typical weekly Bluesky update downloads about **1
 - **Every patch was applied and the result compared byte for byte (SHA-256) with its target.** All patches matched (`ok=true` on all 13 rows).
 - Assets whose hash is new in the release (these ship as whole files, not patches).
 
-**Pairs that don't count:** two pairs cross a **React Native upgrade**, which changes Hermes's bytecode version (96→98 between 1.130.0 and 1.131.0; 98→99 between 1.136.0 and 1.137.0). `-base-bytecode` can't run across a bytecode version change. More importantly, a new React Native always needs a new store build, so these pairs could never ship as an update. They're marked `eligible=false`, reported below, and left out of the medians (not counted as failures). That leaves **10 pairs that count**, as the spec asks.
+**Pairs that don't count:** two pairs cross a **Hermes bytecode version change** (96→98 between 1.130.0 and 1.131.0, with React Native 0.81→0.86; 98→99 between 1.136.0 and 1.137.0, with 0.86→0.88). An app built with the old React Native contains a Hermes VM that **can't load the new bundle at all**, so these pairs could never ship as an update, and `-base-bytecode` can't run across them either. They're marked `eligible=false`, reported below, and left out of the medians (not counted as failures). That leaves **10 pairs that count**, as the spec asks.
+
+Two counted pairs do include small React Native patch upgrades (1.132.0→1.133.0: 0.86.0→0.86.3; 1.137.0→1.138.0: 0.88.0→0.88.1). The bytecode version didn't change, so they patch normally (13.9% and 13.8%). In a real app, a patch upgrade changes native code and so usually also means a new store build; leaving these two out moves the median only slightly (sensitivity, §3).
+
+**Caveat on what a "release" stands for:** Bluesky's own `runtimeVersion` policy is `appVersion`, so in Bluesky's own setup no release-to-release pair is shipped over the air. Here each release stands in for "about a week of JavaScript changes", which is the size of change an OTA update typically carries.
 
 ## 3. Patches: results
 
@@ -58,6 +62,16 @@ Sizes in MB (10^6 bytes); ratios are against the brotli-compressed full bundle. 
 |---|---|---|---|
 | Plain bsdiff | 38.7% | 26.3% | 47.2% |
 | bsdiff with `-base-bytecode` | **13.8%** | 6.1% | 24.0% |
+
+**Sensitivity (does the decision depend on which pairs count?):**
+
+| Variant | `-base-bytecode` median | Plain median | Decision |
+|---|---|---|---|
+| As reported (10 pairs) | 13.8% | 38.7% | ship |
+| Also leaving out the 2 pairs with React Native patch upgrades (8 pairs) | 13.6% | 38.2% | ship |
+| Counting the 2 bytecode-change pairs too, with their plain patch as the "base" patch (12 pairs) | 15.0% | – | ship |
+
+**Chained updates:** a phone that installed the previous update as a `-base-bytecode` patch holds that build (`1.139.0.base.hbc`), not the plain `1.139.0.hbc`. Compiling 1.139.1 against `1.139.0.base.hbc` and patching from it gave **668,446 bytes = 8.3%** of the full download, with an exact round trip ([`chain-check.log`](poc-3-evidence/chain-check.log)). Chaining doesn't make patches worse.
 
 **iOS spot-check (1.139.0 → 1.139.1, JS export + `hermesc` only, no native build):** 9.9% with `-base-bytecode`, 37.4% plain; Android's same pair gave 10.0% and 35.9%. iOS and Android bytecode behave the same way.
 
@@ -94,24 +108,25 @@ Both R8 builds **launched and rendered** on the emulator before their sizes were
 1. **R8 removes 99% of BouncyCastle.** POC 2's 3.48 MB was an unshrunk build. The engine only touches the Ed25519 verifier, so R8 keeps 36 KB.
 2. **One bench run alone would have flipped the signing decision.** The first bench launch right after the emulator booted measured Ed25519 at **41.8 ms** median (P-256: 0.61 ms median but 38.1 ms p95), above the 20 ms limit. Four minutes later it was 3.96 ms, and the five recorded runs were 3.19–3.33 ms. The script now always runs the bench 5 times and the decision uses the median of runs. The two early runs are kept in [`bench-early-runs.log`](poc-3-evidence/bench-early-runs.log), transcribed from the session because the script's own log of them was overwritten.
 3. **Plain bsdiff on Hermes bytecode isn't good enough.** Its median (38.7%) fails the 30% rule; only `-base-bytecode` passes. With `-base-bytecode`, `hermesc` lays out the new release's bytecode to match the old release where it can, so unchanged code stays byte-identical and the diff only sees real changes.
-4. **React Native upgrades break patching completely.** Across a Hermes bytecode change the plain patch was **103%** of the full download (1.130.0 → 1.131.0), and `-base-bytecode` can't run at all. Bluesky upgraded React Native twice in 10 releases.
+4. **Hermes bytecode version changes break patching completely.** They came with React Native minor upgrades (0.81→0.86, 0.86→0.88). Across one, the plain patch was **103%** of the full download (1.130.0 → 1.131.0), and `-base-bytecode` can't run at all. React Native patch upgrades (0.86.0→0.86.3, 0.88.0→0.88.1) kept the bytecode version and patched normally.
 5. **bsdiff output doesn't compress further.** Brotli on a patch saves almost nothing (bsdiff already compresses with bzip2). So the patch file is served as is.
 6. **Assets can outweigh the patch.** In 1.135.0 → 1.136.0 the bytecode patch was 1.22 MB, but 7 changed assets added 4.56 MB.
-7. **Builds are reproducible.** Rebuilding 1.130.0 and 1.131.0 in separate runs gave byte-identical `.hbc` files (same SHA-256), so a server can rebuild a base if it has to.
+7. **Builds are reproducible, given the same build path.** Rebuilding 1.130.0 and 1.131.0 in separate runs gave byte-identical `.hbc` files (same SHA-256). A rebuild of 1.139.1 in a differently named folder came out 10 bytes different (a 252-byte patch), because the export folder name ends up in the bytecode. A server that rebuilds a base must use a fixed build path ([`chain-check.log`](poc-3-evidence/chain-check.log)).
 8. **Bluesky's own build needed three workarounds** (all in the driver): compile translations explicitly (the app skips that step when `CI` is set), clear Metro's cache per export (a stale cache broke an older tag), and a clean `node_modules` when installing an older tag over a newer one (a tool lost its execute bit).
 
 ## 6. What this means for the MVP
 
 - **Patch worker:** build patches **at publish time, not per request**. bsdiff took 15–134 s and a lot of memory per 34–39 MB bundle on this Mac, far too slow for a request path (POC 1's server built them on request, which is fine only for a POC).
-- **Base selection:** the release pipeline must compile each new release **with `-base-bytecode` against the base it will be patched from**, and keep that compiled output per base. One release can only be optimised against one base, so the natural choice is the **previous release on the same runtime version**. Devices further behind get a plain patch (about 39%) or the full bundle, whichever is smaller.
+- **Base selection:** compile each new release **once, with `-base-bytecode` against the previous release's canonical build** on the same runtime version, and make that output the release's **one canonical binary**: it's both the full download and the base for the next release. That avoids several different binaries of the same release in the field (the chain check, §3, shows this works and gives 8.3%). Devices further behind get a plain patch or the full bundle, whichever is smaller (only one-release gaps were measured; plain patches across one release were about 39%).
 - **Embedded bundle as a base:** the first update after a store install patches from the bundle inside the app, so the pipeline must keep each store build's embedded `.hbc` (as POC 1 found for Expo).
-- **Runtime-version boundaries:** a React Native upgrade is a new runtime version. No patches across it; the store build carries the new bundle.
+- **Runtime-version boundaries:** a React Native upgrade is a new runtime version. No patches across it (across a bytecode change, the old app can't even load the new bundle); the store build carries the new bundle.
 - **Always keep the full bundle** as a fallback, and let the server pick whichever is smaller. A patch that fails its hash check falls back to the full download.
 - **Count assets separately.** Patching `.hbc` doesn't help when assets change; asset dedup by hash (already in the manifest) is the lever there.
 - **Signing:** keep Ed25519 for our own engine (BouncyCastle below Android 13, platform crypto from 13 up). **Expo keeps RSA** (`expo-updates` only supports RSA), so the platform manages two kinds of keys: one Ed25519 key per app for bare React Native, one RSA key per app for Expo. Key storage, rotation and the CLI must treat them as two key types from the start.
 
 ## 7. Open questions
 
+- **Must verify before building the patch worker: does a `-base-bytecode` build run correctly in an app?** Every `-base-bytecode` output here was measured and round-tripped, but none was loaded into a running app. Boot one in the demo app (and run its tests) before the pipeline depends on it.
 - **Patch apply time on real phones.** `bspatch` took 0.4–2.7 s on this Mac, and bsdiff needs memory proportional to the file sizes. A low-end Android phone may be several times slower; measure on real devices before choosing a size threshold above which the device downloads the full bundle instead.
 - **Patch build cost at scale.** 15–134 s per patch is fine for one release, but a matrix of bases × platforms × apps needs a queue and limits. Faster diffing (e.g. `zstd --patch-from`) wasn't measured.
 - **Other apps.** Bluesky is one large app; smaller apps, or apps with frequent large asset changes, may see different ratios. The tooling in `poc/measure` can be pointed at another repo.
