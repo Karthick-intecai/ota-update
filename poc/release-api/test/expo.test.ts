@@ -73,7 +73,8 @@ describe('expo-updates-v1 manifest', () => {
 
   it('says noUpdateAvailable when nothing is deployed for that runtime or platform', async () => {
     const { app } = await published();
-    for (const extra of [{ 'expo-runtime-version': 'poc-3' }, { 'expo-platform': 'ios' }]) {
+    const cases: Record<string, string>[] = [{ 'expo-runtime-version': 'poc-3' }, { 'expo-platform': 'ios' }];
+    for (const extra of cases) {
       const { parts } = await manifest(app, extra);
       expect(JSON.parse(parts[0]!.body)).toEqual({ type: 'noUpdateAvailable' });
     }
