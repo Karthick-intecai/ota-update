@@ -6,7 +6,7 @@ Run: 2026-12-23 · Branch `poc-2-rn-update-engine` · Design: `docs/superpowers/
 
 **Yes: GO for bare React Native in the MVP.** Our own update engine (Kotlin in `sdk/android/ota-sdk`, Swift in `sdk/ios`, a TurboModule bridge in `sdk/react-native`) updated a stock React Native 0.89.1 app (Hermes, New Architecture, release builds) on Android and iOS. All 16 goal experiments passed, and the fault-injection torture test ran **500 times with 0 bricks**. React Native was not forked and `node_modules` was not edited; the only hooks are `getDefaultReactHost(jsBundleFilePath=)` and `SceneDelegate.bundleURL()`.
 
-The torture test earned its keep: it found **two real engine bugs that could brick an app** (findings 1 and 3, §5). Both were fixed test-first, and every batch was re-run from scratch after each fix.
+The torture test earned its keep: it found **two real engine bugs** (findings 1 and 3, §5). The first could brick an app; the second crashed a launch and wrongly marked a good update as bad. Both were fixed test-first, and every batch was re-run from scratch after each fix. The final code review found three more engine issues, also fixed test-first (§5).
 
 | Goal (from the spec) | Result | Evidence |
 |---|---|---|
@@ -79,13 +79,19 @@ Downloads were over the emulator's or simulator's loopback to the Mac, so they m
 
 ## 5. What the torture test found
 
-Five problems turned up. Two were real engine bugs that could brick an app; both are fixed, each with a test that failed first. The other three were harness or environment problems, fixed or discarded so they couldn't fake a result either way.
+Five problems turned up. Two were real engine bugs (one could brick an app); both are fixed, each with a test that failed first. The other three were harness or environment problems, fixed or discarded so they couldn't fake a result either way.
 
 1. **Engine bug, fixed: the health clock started too early.** The engine marked an update healthy 10 s after the *process* started. On a slow device the JavaScript started 11 s after launch, so a crashing update was marked healthy before it ran, became "last good", and crashed every launch after that: a brick. The clock now starts when the JS bundle starts (`bundleStarted()`, called by the bridge's `installCrashHandler`). Evidence: [`finding-1-health-clock-android.log`](poc-2-findings/finding-1-health-clock-android.log).
 2. **Harness: per-launch wait too short.** While the Mac was busy, the emulator sometimes took over 20 s just to start the app, so a working update was recorded as a brick. The harness now waits 45 s per launch. Evidence: [`finding-2-harness-timeout-android.log`](poc-2-findings/finding-2-harness-timeout-android.log).
-3. **Engine bug, fixed: cleanup deleted the running update.** If an update check ran while the app was still trying out a new update, it could install an even newer one, and the cleanup step then deleted the folder of the update that was running. React Native crashed opening its bundle, and a good update was wrongly marked as broken. Cleanup now always keeps the running update. Evidence: [`finding-3-cleanup-deleted-running-update-android.log`](poc-2-findings/finding-3-cleanup-deleted-running-update-android.log).
+3. **Engine bug, fixed: cleanup deleted the running update.** If an update check ran while the app was still trying out a new update, it could install an even newer one, and the cleanup step then deleted the folder of the update that was running. React Native crashed opening its bundle, and a good update was wrongly marked as broken; the app recovered on the next launch, so it wasn't a brick. Cleanup now always keeps the running update. Evidence: [`finding-3-cleanup-deleted-running-update-android.log`](poc-2-findings/finding-3-cleanup-deleted-running-update-android.log).
 4. **Environment: the Mac's network address changed mid-run** and the lid closed, so 28 Android 11 runs never reached the server. They were discarded, and the test apps now use fixed host addresses (`10.0.2.2` on the emulator, `127.0.0.1` on the simulator).
 5. **Harness: stale logs on Android 11.** On Android 11, `adb logcat -c` doesn't reliably clear the log, so the harness sometimes read the *previous* launch's "rendered" line. That produced 4 fake false rollbacks, and it could equally have hidden a brick. The harness now reads only lines written after each launch starts (`logcat -T`), as it already did on iOS. The whole Android 11 batch was discarded and re-run; the discarded rows are kept in [`finding-5-invalid-android11-batch.csv`](poc-2-findings/finding-5-invalid-android11-batch.csv). Every saved Android 17 and iOS log was checked for the same problem; none had it.
+
+**Fixed after the final code review** (each with a test that failed first, on both engines unless noted; the torture batches ran before these fixes, which narrow behaviour rather than add any):
+
+- **Kotlin accepted an update id of `.` or `..`** (Swift already rejected them). A signed but malicious manifest could have made the installer delete every installed update. The rules now live in shared test cases, `sdk/test-vectors/unsafe-manifests.json`, so the two engines can't drift apart.
+- **An update proven healthy during a newer update's install was never recorded as "last good".** If the newer one then crashed, the app rolled back further than it needed to. `markHealthy` now promotes the update on trial even when a newer one is already installed (`HealthTransition`).
+- **Two update checks could run at once** (the launch check and the bridge's `checkForUpdate()`), sharing download folders. Checks now run one at a time per process.
 
 ## 6. What surprised us
 
@@ -102,6 +108,7 @@ Five problems turned up. Two were real engine bugs that could brick an app; both
   - report every automatic rollback to the server with its reason ("2 unhealthy starts" vs "crash recorded"), so a bad rollout and a jumpy user look different on the dashboard
   - count a launch as unhealthy only if it was killed by a crash, not by the user (on Android, `ApplicationExitInfo` gives the exit reason from API 30)
   - let the app call `markHealthy()` as soon as its first screen is usable; the 10 s timer is only the fallback
+- **Decide the launch bundle when React Native starts, not when the app process starts.** On Android the demo app decides in `Application.onCreate`, which also runs for background work (push notifications, jobs, receivers). In a real app, each background wake-up would count as an unhealthy launch and could roll back a good update. The demo app has no background components, so the results stand, but the MVP integration must decide when the `ReactHost` is created.
 - **Keep the torture harness.** It belongs in CI for the engine, on a slow emulator, with the 0-brick gate.
 - **Signing:** keep Ed25519, but decide in POC 3 whether to ship BouncyCastle (with R8) or use P-256 below Android 13.
 

@@ -36,14 +36,22 @@ class UpdateChecker(
 ) {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
+    /** One check at a time per process: concurrent checks would share downloads/ and updates/<id>. */
     fun checkAndInstall(runningId: String?): CheckResult =
-        try {
-            check(runningId)
-        } catch (e: IOException) {
-            CheckResult.Failed(e.toString())
-        } catch (e: Exception) {
-            CheckResult.Failed(e.toString())
+        synchronized(CHECK_LOCK) {
+            try {
+                check(runningId)
+            } catch (e: IOException) {
+                CheckResult.Failed(e.toString())
+            } catch (e: Exception) {
+                CheckResult.Failed(e.toString())
+            }
         }
+
+    private companion object {
+        /** Shared by every checker: the launch check and checkForUpdate() create separate instances. */
+        val CHECK_LOCK = Any()
+    }
 
     private fun check(runningId: String?): CheckResult {
         val url =

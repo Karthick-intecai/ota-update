@@ -34,7 +34,12 @@ final class UpdateChecker {
         return c.url!
     }
 
+    /// Shared by every checker: the launch check and checkForUpdate() create separate instances.
+    private static let checkLock = NSLock()
+
+    /// One check at a time per process: concurrent checks would share downloads/ and updates/<id>.
     func checkAndInstall(runningId: String?) -> CheckResult {
+        Self.checkLock.lock(); defer { Self.checkLock.unlock() }
         do { return try check(runningId) } catch { return .failed(String(describing: error)) }
     }
 

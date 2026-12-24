@@ -27,7 +27,10 @@ data class Manifest(
     val files: List<ManifestFile> get() = listOf(launchAsset) + assets
 
     companion object {
-        private val SAFE_PATH = Regex("^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
+        private val SAFE_SEGMENT = Regex("^[A-Za-z0-9._-]+$")
+
+        /** One path segment or an update id: non-empty, safe characters, never "." or "..". */
+        private fun isSafe(s: String): Boolean = s != "." && s != ".." && SAFE_SEGMENT.matches(s)
 
         /** Parses manifest JSON. Throws on any missing or malformed field. */
         fun parse(json: String): Manifest {
@@ -35,7 +38,7 @@ data class Manifest(
 
             fun file(f: JSONObject): ManifestFile {
                 val path = f.getString("path")
-                require(SAFE_PATH.matches(path) && path.split('/').none { it == ".." || it == "." }) { "unsafe path $path" }
+                require(path.split('/').all(::isSafe)) { "unsafe path $path" }
                 val sha = f.getString("sha256").lowercase(Locale.US)
                 require(sha.length == 64 && sha.all { it in '0'..'9' || it in 'a'..'f' }) { "bad sha256" }
                 val size = f.getLong("size")
@@ -44,7 +47,7 @@ data class Manifest(
             }
             val assets = o.getJSONArray("assets")
             return Manifest(
-                id = o.getString("id").also { require(SAFE_PATH.matches(it) && !it.contains('/')) { "bad id" } },
+                id = o.getString("id").also { require(isSafe(it)) { "bad id" } },
                 createdAtMillis = parseIso(o.getString("createdAt")),
                 runtimeVersion = o.getString("runtimeVersion"),
                 platform = o.getString("platform"),

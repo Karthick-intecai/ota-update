@@ -134,8 +134,8 @@ object OtaEngine {
             synchronized(lock) {
                 val s = store ?: return
                 val state = s.read()
-                if (state.current == id && (state.lastGood != id || state.pending != null)) {
-                    s.write(state.copy(lastGood = id, pending = null))
+                HealthTransition.healthy(state, id)?.let {
+                    s.write(it)
                     Log.i(TAG, "OTA_HEALTHY id=$id")
                 }
             }

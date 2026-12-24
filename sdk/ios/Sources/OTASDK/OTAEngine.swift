@@ -121,10 +121,7 @@ public enum OTAEngine {
         FaultPoints.hit(FaultPoints.beforeHealthy)
         lock.lock(); defer { lock.unlock() }
         guard let s = store else { return }
-        var state = s.read()
-        guard state.current == id, state.lastGood != id || state.pending != nil else { return }
-        state.lastGood = id
-        state.pending = nil
+        guard let state = HealthTransition.healthy(s.read(), id: id) else { return }
         do {
             try s.write(state)
             log.info("OTA_HEALTHY id=\(id, privacy: .public)")
