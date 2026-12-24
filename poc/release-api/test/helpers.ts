@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, generateKeyPairSync, randomUUID, type KeyObject } from 'node:crypto';
+import { X509Certificate, createHash, generateKeyPairSync, randomUUID, verify, type KeyObject } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -130,3 +130,41 @@ export async function startApp(): Promise<{
     },
   };
 }
+
+export interface Part {
+  name: string;
+  headers: Record<string, string>;
+  body: string;
+}
+
+/** Minimal multipart/mixed parser for tests (same as POC 1's). */
+export function parseMultipart(contentType: string, body: string): Part[] {
+  const m = /boundary=([^;]+)/.exec(contentType);
+  if (!m?.[1]) throw new Error(`no boundary in ${contentType}`);
+  const boundary = m[1].replace(/^"|"$/g, '');
+  const parts: Part[] = [];
+  for (const chunk of body.split(`--${boundary}`).slice(1)) {
+    if (chunk.startsWith('--')) break;
+    const sep = chunk.indexOf('\r\n\r\n');
+    const head = chunk.slice(2, sep);
+    const partBody = chunk.slice(sep + 4).replace(/\r\n$/, '');
+    const headers: Record<string, string> = {};
+    for (const line of head.split('\r\n')) {
+      const i = line.indexOf(':');
+      headers[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+    }
+    const name = /name="([^"]+)"/.exec(headers['content-disposition'] ?? '')?.[1] ?? '';
+    parts.push({ name, headers, body: partBody });
+  }
+  return parts;
+}
+
+/** Checks an expo-signature header (sig="<b64>", keyid="main") against a part body with the certificate. */
+export function expoSignatureValid(part: Part, certPem: string): boolean {
+  const m = /sig="([^"]+)"/.exec(part.headers['expo-signature'] ?? '');
+  if (!m?.[1] || !/keyid="main"/.test(part.headers['expo-signature'] ?? '')) return false;
+  const pub = new X509Certificate(certPem).publicKey;
+  return verify('sha256', Buffer.from(part.body, 'utf8'), pub, Buffer.from(m[1], 'base64'));
+}
+
+export const b64url = (hex: string): string => Buffer.from(hex, 'hex').toString('base64url');
