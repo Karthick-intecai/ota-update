@@ -27,12 +27,17 @@ export class Blobs {
   }
 
   async has(sha256: string): Promise<boolean> {
+    return (await this.size(sha256)) !== null;
+  }
+
+  /** Stored size in bytes, or null when there is no such blob. */
+  async size(sha256: string): Promise<number | null> {
     try {
-      await this.s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key(sha256) }));
-      return true;
+      const r = await this.s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key(sha256) }));
+      return r.ContentLength ?? null;
     } catch (err) {
       const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
-      if (e.name === 'NotFound' || e.$metadata?.httpStatusCode === 404) return false;
+      if (e.name === 'NotFound' || e.$metadata?.httpStatusCode === 404) return null;
       throw err;
     }
   }

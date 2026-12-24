@@ -1,5 +1,10 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { createHash, generateKeyPairSync, randomUUID, type KeyObject } from 'node:crypto';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import type { ReleaseRequest } from '@ota/poc-adapter-api';
+import { buildApp } from '../src/app.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { Db } from '../src/db.ts';
 import { Blobs } from '../src/storage.ts';
@@ -64,5 +69,64 @@ export async function sampleRelease(
     metadata: {},
     files: [launch, asset],
     ...over,
+  };
+}
+
+export interface TestKeys {
+  /** Ed25519 public key (native-v1 signatures). */
+  nativePublicKey: KeyObject;
+  /** PEM certificate whose public key checks expo-signature (expo-updates-v1). */
+  expoCertPem: string;
+}
+
+let keyCache: { cfg: { expoPrivateKeyPem: string; nativePrivateKeyPem: string }; keys: TestKeys } | null = null;
+
+/** Throwaway keys per test run: an Ed25519 pair and an RSA key + self-signed certificate via openssl. */
+export function testKeys(): { cfg: { expoPrivateKeyPem: string; nativePrivateKeyPem: string }; keys: TestKeys } {
+  if (keyCache) return keyCache;
+  const ed = generateKeyPairSync('ed25519');
+  const dir = mkdtempSync(path.join(tmpdir(), 'poc4-keys-'));
+  execFileSync('openssl', [
+    'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=poc4-test', '-days', '1',
+    '-keyout', path.join(dir, 'key.pem'), '-out', path.join(dir, 'cert.pem'),
+  ], { stdio: 'ignore' });
+  keyCache = {
+    cfg: {
+      expoPrivateKeyPem: readFileSync(path.join(dir, 'key.pem'), 'utf8'),
+      nativePrivateKeyPem: ed.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+    },
+    keys: { nativePublicKey: ed.publicKey, expoCertPem: readFileSync(path.join(dir, 'cert.pem'), 'utf8') },
+  };
+  return keyCache;
+}
+
+/** A real server on a random port, with throwaway keys. Close with `stop()`. */
+export async function startApp(): Promise<{
+  url: string;
+  deps: { db: Db; blobs: Blobs; config: Config };
+  keys: TestKeys;
+  admin: (path: string, init?: RequestInit) => Promise<Response>;
+  stop: () => Promise<void>;
+}> {
+  const infra = await requireInfra();
+  const { cfg, keys } = testKeys();
+  const config: Config = { ...infra.config, ...cfg, port: 0 };
+  const app = buildApp({ db: infra.db, blobs: infra.blobs, config });
+  const addr = await app.listen({ host: '127.0.0.1', port: 0 });
+  config.publicBaseUrl = addr;
+  const admin = (p: string, init: RequestInit = {}) =>
+    fetch(`${addr}${p}`, {
+      ...init,
+      headers: { authorization: `Bearer ${config.adminToken}`, ...(init.headers as Record<string, string>) },
+    });
+  return {
+    url: addr,
+    deps: { db: infra.db, blobs: infra.blobs, config },
+    keys,
+    admin,
+    stop: async () => {
+      await app.close();
+      await infra.db.close();
+    },
   };
 }
