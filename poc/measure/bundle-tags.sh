@@ -21,7 +21,9 @@ prev="${PREV:-}"   # PREV=<tag> resumes a run: the base for the first tag given
 for tag in "$@"; do
   if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then log "ABORT: under ${MIN_FREE_GB} GB free"; exit 1; fi
   log "== $tag ($PLATFORM) free=$(free_gb)G"
-  git fetch --quiet --depth 1 origin tag "$tag" && git checkout --quiet --force "$tag" && git clean -fdxq -e node_modules || { log "SKIP $tag: checkout failed"; continue; }
+  { git fetch --quiet --depth 1 origin tag "$tag" || git rev-parse -q --verify "refs/tags/$tag" >/dev/null; } && git checkout --quiet --force "$tag" && git clean -fdxq -e node_modules || { log "SKIP $tag: checkout failed"; continue; }
+  # FRESH=1: wipe node_modules first (installing an older tag over a newer one left a bin without its exec bit)
+  [ -n "${FRESH:-}" ] && rm -rf node_modules
   log "install"
   CI=1 limit pnpm install --frozen-lockfile --config.engine-strict=false >"$OUT/$tag.$PLATFORM.install.log" 2>&1 || { log "SKIP $tag: install failed (see $tag.$PLATFORM.install.log)"; continue; }
   # The app's postinstall skips compiling translations when CI is set (is-ci); compile them explicitly.
