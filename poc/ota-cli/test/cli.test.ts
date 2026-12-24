@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +66,20 @@ describe('ota-poc release', () => {
     await expect(loadAdapter('@ota/no-such-adapter', fixtures, fixtures)).rejects.toThrow(
       'adapter not found: @ota/no-such-adapter',
     );
+  });
+
+  it('loads an adapter installed as a package in the project', async () => {
+    const project = mkdtempSync(path.join(tmpdir(), 'ota-cli-proj-'));
+    const pkg = path.join(project, 'node_modules', '@acme', 'ota-adapter-demo');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(path.join(project, 'package.json'), '{"name":"proj","private":true}');
+    writeFileSync(path.join(pkg, 'package.json'), '{"name":"@acme/ota-adapter-demo","type":"module","main":"index.js"}');
+    writeFileSync(
+      path.join(pkg, 'index.js'),
+      "export default { descriptor: { id: 'acme', apiVersion: 1 }, resolveRuntimeId: async () => 'r', build: async () => ({}) };",
+    );
+    const a = await loadAdapter('@acme/ota-adapter-demo', project, project);
+    expect(a.descriptor.id).toBe('acme');
   });
 
   it('refuses an adapter on another api version', async () => {

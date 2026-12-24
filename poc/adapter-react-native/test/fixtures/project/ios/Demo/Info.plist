@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>OTAServerURL</key>
+	<string>$(OTA_SERVER_URL)</string>
+	<key>OTARuntimeVersion</key>
+	<string>poc-2</string>
+</dict>
+</plist>

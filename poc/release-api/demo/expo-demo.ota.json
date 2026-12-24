@@ -1,0 +1,7 @@
+{
+  "server": "http://127.0.0.1:4300",
+  "app": "expo-demo",
+  "projectDir": "../../expo-apps/sdk-58",
+  "adapter": "../../adapter-expo/src/index.ts",
+  "options": {}
+}

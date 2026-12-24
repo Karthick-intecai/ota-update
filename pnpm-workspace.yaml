@@ -11,5 +11,7 @@ packages:
   - poc/adapter-api
   - poc/release-api
   - poc/ota-cli
+  - poc/adapter-expo
+  - poc/adapter-react-native
 allowBuilds:
   '@swc/core': true
