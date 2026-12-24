@@ -18,6 +18,14 @@ verify_median_us,ed25519-bc,3271,us,run=3
 `;
 
 describe('readPairs', () => {
+  it('leaves out pairs that cross a native boundary (eligible=false) instead of counting them as failed', () => {
+    const csv = `pair,platform,full_brotli,plain_patch,base_patch,ok,eligible
+a->b,android,40,20,8,true,true
+b->c,android,40,30,,false,false
+`;
+    expect(readPairs(csv, 'android').map((r) => r.pair)).toEqual(['a->b']);
+  });
+
   it('keeps only the requested platform and carries ok', () => {
     const rows = readPairs(PATCHES, 'android');
     expect(rows).toEqual([

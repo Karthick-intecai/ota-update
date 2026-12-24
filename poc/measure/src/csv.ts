@@ -13,7 +13,9 @@ function rows(text: string): Record<string, string>[] {
 /** poc-3-patches.csv rows for one platform. */
 export function readPairs(text: string, platform: string): PairRow[] {
   return rows(text)
-    .filter((r) => r.platform === platform)
+    // eligible=false: the pair crosses a native boundary (e.g. a Hermes bytecode version change), so it could
+    // never ship as an OTA update; it is reported but is neither a measurement nor a failure.
+    .filter((r) => r.platform === platform && r.eligible !== 'false')
     .map((r) => ({
       pair: r.pair!,
       ok: r.ok === 'true',
