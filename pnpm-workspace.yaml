@@ -8,5 +8,6 @@ packages:
   - poc/expo-server
   - poc/rn-server
   - poc/measure
+  - poc/adapter-api
 allowBuilds:
   '@swc/core': true
