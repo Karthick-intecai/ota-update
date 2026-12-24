@@ -1,0 +1,8 @@
+12-23 15:22:43.686  9313  9313 I OTA     : OTA_LAUNCH id=c4a8ea22-abdb-47be-8e72-53301352278d pending=null
+12-23 15:22:43.970  9313  9342 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:22:44.011  9313  9343 I OTA     : OTA_RENDERED id=c4a8ea22-abdb-47be-8e72-53301352278d
+12-23 15:22:44.572  9313  9332 I OTA     : OTA_CHECK result=RolledBack
+12-23 15:22:47.737  9417  9417 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-23 15:22:47.950  9417  9444 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:22:47.986  9417  9445 I OTA     : OTA_RENDERED id=embedded
+12-23 15:22:48.577  9417  9434 I OTA     : OTA_CHECK result=RolledBack

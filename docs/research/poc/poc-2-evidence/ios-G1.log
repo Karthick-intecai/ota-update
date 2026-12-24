@@ -1,0 +1,14 @@
+v2=c5fa0aaf-6248-4ae1-9fde-fa518f050ee5
+2026-12-23 15:24:45.439 I  OtaRnExample[48888:adf06] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-23 15:24:45.660 I  OtaRnExample[48888:adf57] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+2026-12-23 15:24:45.834 I  OtaRnExample[48888:adf5b] [dev.ota.sdk:engine] OTA_CHECK result=installed("c5fa0aaf-6248-4ae1-9fde-fa518f050ee5")
+2026-12-23 15:24:56.115 I  OtaRnExample[48949:ae189] [dev.ota.sdk:engine] OTA_LAUNCH id=c5fa0aaf-6248-4ae1-9fde-fa518f050ee5 pending=Optional(OTASDK.PendingLaunch(id: "c5fa0aaf-6248-4ae1-9fde-fa518f050ee5", startedUnhealthy: 1, handlerFailed: false))
+2026-12-23 15:24:56.271 I  OtaRnExample[48949:ae1a0] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-23 15:24:56.330 I  OtaRnExample[48949:ae1a2] [dev.ota.sdk:engine] OTA_RENDERED id=c5fa0aaf-6248-4ae1-9fde-fa518f050ee5
+2026-12-23 15:24:45.439 I  OtaRnExample[48888:adf06] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-23 15:24:45.660 I  OtaRnExample[48888:adf57] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+2026-12-23 15:24:45.834 I  OtaRnExample[48888:adf5b] [dev.ota.sdk:engine] OTA_CHECK result=installed("c5fa0aaf-6248-4ae1-9fde-fa518f050ee5")
+2026-12-23 15:24:56.115 I  OtaRnExample[48949:ae189] [dev.ota.sdk:engine] OTA_LAUNCH id=c5fa0aaf-6248-4ae1-9fde-fa518f050ee5 pending=Optional(OTASDK.PendingLaunch(id: "c5fa0aaf-6248-4ae1-9fde-fa518f050ee5", startedUnhealthy: 1, handlerFailed: false))
+2026-12-23 15:24:56.271 I  OtaRnExample[48949:ae1a0] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-23 15:24:56.330 I  OtaRnExample[48949:ae1a2] [dev.ota.sdk:engine] OTA_RENDERED id=c5fa0aaf-6248-4ae1-9fde-fa518f050ee5
+2026-12-23 15:25:06.119 I  OtaRnExample[48949:ae189] [dev.ota.sdk:engine] OTA_HEALTHY id=c5fa0aaf-6248-4ae1-9fde-fa518f050ee5

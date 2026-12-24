@@ -1,0 +1,15 @@
+v6=d395ec29-da4e-46a2-9a63-e7f487a25006
+2026-12-23 15:29:07.029 I  OtaRnExample[50419:b098c] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-23 15:29:07.236 I  OtaRnExample[50419:b099c] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+killed during throttled download
+2026-12-23 15:29:19.807 I  OtaRnExample[50449:b0ad8] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-23 15:29:19.999 I  OtaRnExample[50449:b0b0d] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+2026-12-23 15:29:20.238 I  OtaRnExample[50449:b0b0b] [dev.ota.sdk:engine] OTA_CHECK result=installed("d395ec29-da4e-46a2-9a63-e7f487a25006")
+2026-12-23 15:29:07.029 I  OtaRnExample[50419:b098c] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-23 15:29:07.236 I  OtaRnExample[50419:b099c] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+2026-12-23 15:29:19.807 I  OtaRnExample[50449:b0ad8] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-23 15:29:19.999 I  OtaRnExample[50449:b0b0d] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+2026-12-23 15:29:20.238 I  OtaRnExample[50449:b0b0b] [dev.ota.sdk:engine] OTA_CHECK result=installed("d395ec29-da4e-46a2-9a63-e7f487a25006")
+2026-12-23 15:29:33.751 I  OtaRnExample[50507:b0c8e] [dev.ota.sdk:engine] OTA_LAUNCH id=d395ec29-da4e-46a2-9a63-e7f487a25006 pending=Optional(OTASDK.PendingLaunch(id: "d395ec29-da4e-46a2-9a63-e7f487a25006", startedUnhealthy: 1, handlerFailed: false))
+2026-12-23 15:29:33.836 I  OtaRnExample[50507:b0cb4] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-23 15:29:33.934 I  OtaRnExample[50507:b0cb7] [dev.ota.sdk:engine] OTA_RENDERED id=d395ec29-da4e-46a2-9a63-e7f487a25006

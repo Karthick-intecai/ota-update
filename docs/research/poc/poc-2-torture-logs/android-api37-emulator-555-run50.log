@@ -1,0 +1,11 @@
+== run 50 fault=server_down P=836ae3a8-b9bb-46f0-8fa4-9256a30a178b (good)
+12-23 17:30:59.713 24794 24794 I OTA     : OTA_LAUNCH id=0466bb16-bf73-48f3-abf3-2117e2de4047 pending=null
+12-23 17:30:59.910 24794 24843 I ReactNativeJS: Running "OtaRnExample"
+12-23 17:30:59.941 24794 24844 I OTA     : OTA_RENDERED id=0466bb16-bf73-48f3-abf3-2117e2de4047
+12-23 17:31:00.388 24794 24819 I OTA     : OTA_CHECK result=Installed(id=836ae3a8-b9bb-46f0-8fa4-9256a30a178b)
+-- fault done: server stopped after 2s
+12-23 17:31:07.463 24940 24940 I OTA     : OTA_LAUNCH id=836ae3a8-b9bb-46f0-8fa4-9256a30a178b pending=PendingLaunch(id=836ae3a8-b9bb-46f0-8fa4-9256a30a178b, startedUnhealthy=1, handlerFailed=false)
+12-23 17:31:07.668 24940 24966 I ReactNativeJS: Running "OtaRnExample"
+12-23 17:31:07.701 24940 24967 I OTA     : OTA_RENDERED id=836ae3a8-b9bb-46f0-8fa4-9256a30a178b
+12-23 17:31:08.413 24940 24957 I OTA     : OTA_CHECK result=NoUpdate
+-- rendered '836ae3a8-b9bb-46f0-8fa4-9256a30a178b' after 1 launch(es)

@@ -17,6 +17,9 @@ end
 target 'OtaRnExample' do
   config = use_native_modules!
 
+  # POC 2: the OTA engine, from source.
+  pod 'OTASDK', :path => '../../../sdk/ios'
+
   use_react_native!(
     :path => config[:reactNativePath],
     # An absolute path to your application root.

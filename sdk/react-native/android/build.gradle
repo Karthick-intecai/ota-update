@@ -1,0 +1,32 @@
+// Autolinked into the host app's build, which supplies AGP, Kotlin and the React Native plugin.
+//
+// The engine's Kotlin sources (sdk/android/ota-sdk) are compiled into this module rather than consumed as a
+// Gradle included build: the engine's own build needs a newer Gradle than React Native 0.89's app template.
+// The namespace is the engine's, so the engine's BuildConfig (OTA_FAULT_INJECTION) keeps its package.
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+// canonicalFile: pnpm links this package into node_modules; resolve the real sdk/ folder.
+def engineDir = new File(projectDir.canonicalFile, "../../android/ota-sdk/src/main/kotlin").canonicalFile
+
+android {
+    namespace "dev.ota.sdk"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        // Test builds only: -PotaFaultInjection=true compiles the torture-test fault points in.
+        buildConfigField("boolean", "OTA_FAULT_INJECTION", (project.findProperty("otaFaultInjection") ?: "false").toString())
+    }
+    buildFeatures { buildConfig true }
+    sourceSets { main { java.srcDirs += [engineDir] } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation("com.facebook.react:react-android")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.80")
+}

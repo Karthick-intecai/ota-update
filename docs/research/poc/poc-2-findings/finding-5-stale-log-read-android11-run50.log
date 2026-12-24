@@ -1,0 +1,13 @@
+== run 50 fault=corrupt P=936f9f29-934c-41e8-ad41-d0f54b7f5341 (good)
+12-23 20:08:26.426 13235 13270 I OTA     : OTA_RENDERED id=a3a8d0b0-06ea-4384-ac0e-a8fde29dc223
+12-23 20:08:29.990 13307 13307 I OTA     : OTA_LAUNCH id=ee064471-079f-4b93-acfd-a9a1df2b2e15 pending=PendingLaunch(id=ee064471-079f-4b93-acfd-a9a1df2b2e15, startedUnhealthy=1, handlerFailed=false)
+12-23 20:08:30.224 13307 13342 I ReactNativeJS: Running "OtaRnExample"
+12-23 20:08:30.336 13307 13343 I OTA     : OTA_RENDERED id=ee064471-079f-4b93-acfd-a9a1df2b2e15
+12-23 20:08:31.628 13307 13332 I OTA     : OTA_CHECK result=Failed(error=java.io.IOException: unexpected end of stream on com.android.okhttp.Address@b2d0911d)
+-- fault done: truncateDownloads
+12-23 20:08:29.990 13307 13307 I OTA     : OTA_LAUNCH id=ee064471-079f-4b93-acfd-a9a1df2b2e15 pending=PendingLaunch(id=ee064471-079f-4b93-acfd-a9a1df2b2e15, startedUnhealthy=1, handlerFailed=false)
+12-23 20:08:30.224 13307 13342 I ReactNativeJS: Running "OtaRnExample"
+12-23 20:08:30.336 13307 13343 I OTA     : OTA_RENDERED id=ee064471-079f-4b93-acfd-a9a1df2b2e15
+12-23 20:08:31.628 13307 13332 I OTA     : OTA_CHECK result=Failed(error=java.io.IOException: unexpected end of stream on com.android.okhttp.Address@b2d0911d)
+12-23 20:08:33.794 13379 13379 I OTA     : OTA_LAUNCH id=ee064471-079f-4b93-acfd-a9a1df2b2e15 pending=PendingLaunch(id=ee064471-079f-4b93-acfd-a9a1df2b2e15, startedUnhealthy=2, handlerFailed=false)
+-- rendered 'ee064471-079f-4b93-acfd-a9a1df2b2e15' after 1 launch(es)

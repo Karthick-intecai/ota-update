@@ -72,6 +72,8 @@ Throwaway code in `poc/`. The goal is answers, not product. Order is chosen so t
 
 **POC 1 outcome (2026-12-23): PASS, 36/36.** Our own server fully serves stock `expo-updates` (SDK 56–58, Android and iOS): updates, bsdiff patches, RSA signature rejection, rollback, crash recovery, server-down. For the MVP: upload each build's embedded bundle so first updates can be patches, and the CDN must vary on `A-IM`/`Expo-Current-Update-Id`. See [`docs/research/poc/poc-1-expo-update-server.md`](research/poc/poc-1-expo-update-server.md).
 
+**POC 2 outcome (2026-12-24): GO, bare React Native is in the MVP.** Our own Kotlin + Swift engine updated a stock RN 0.89.1 app (Hermes, New Architecture, release builds): 16/16 goal experiments passed, and 500 fault-injection runs (Android 17, Android 11, iOS 26.5) gave **0 bricks**. The torture test found two engine bugs, both fixed (health clock timed from process start, which could brick an app; cleanup deleting the running update), and the final review three more (unsafe update ids on Kotlin, `markHealthy` during a newer install, overlapping checks). For the MVP: design for false rollbacks (2 quick closes of a good update before its health mark roll it back: 1 in 71 harsh `quick_kill` runs), report every automatic rollback with its reason, keep the torture harness in CI on a slow emulator, and settle BouncyCastle vs P-256 in POC 3 (BouncyCastle is 3.48 MB of dex without R8). See [`docs/research/poc/poc-2-rn-update-engine.md`](research/poc/poc-2-rn-update-engine.md).
+
 Deferred to before their V1 slot (not MVP-blocking): Lynx, native Kotlin/Swift content, Flutter content.
 
 **Decision gate:** if POC 2 can't hit zero bricks, the MVP becomes **Expo only** and the RN engine moves to V1.

@@ -1,0 +1,13 @@
+v5=6011448c-e6f6-4271-98fc-6c08121a829e
+12-23 15:22:11.740  8775  8775 I OTA     : OTA_LAUNCH id=c4a8ea22-abdb-47be-8e72-53301352278d pending=null
+12-23 15:22:11.988  8775  8814 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:22:12.027  8775  8815 I OTA     : OTA_RENDERED id=c4a8ea22-abdb-47be-8e72-53301352278d
+12-23 15:22:12.628  8775  8794 I OTA     : OTA_CHECK result=Installed(id=6011448c-e6f6-4271-98fc-6c08121a829e)
+12-23 15:22:15.983  8884  8884 I OTA     : OTA_LAUNCH id=6011448c-e6f6-4271-98fc-6c08121a829e pending=PendingLaunch(id=6011448c-e6f6-4271-98fc-6c08121a829e, startedUnhealthy=1, handlerFailed=false)
+12-23 15:22:16.240  8884  8911 W OTA     : OTA_LAUNCH_FAILED id=6011448c-e6f6-4271-98fc-6c08121a829e
+12-23 15:22:16.242  8884  8911 E ReactNativeJS: [runtime not ready]: Error: POC 2 crash update (v5)
+12-23 15:22:16.606  8884  8902 I OTA     : OTA_CHECK result=NoUpdate
+12-23 15:22:39.034  9191  9191 I OTA     : OTA_LAUNCH id=c4a8ea22-abdb-47be-8e72-53301352278d pending=null
+12-23 15:22:39.271  9191  9218 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:22:39.308  9191  9220 I OTA     : OTA_RENDERED id=c4a8ea22-abdb-47be-8e72-53301352278d
+12-23 15:22:39.571  9191  9208 I OTA     : OTA_CHECK result=NoUpdate

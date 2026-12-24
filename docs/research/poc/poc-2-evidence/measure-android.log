@@ -1,0 +1,28 @@
+coldstart,android-api30,noengine,1,487
+coldstart,android-api30,noengine,2,496
+coldstart,android-api30,noengine,3,473
+coldstart,android-api30,noengine,4,494
+coldstart,android-api30,noengine,5,495
+coldstart,android-api30,noengine,6,529
+coldstart,android-api30,noengine,7,491
+coldstart,android-api30,noengine,8,491
+coldstart,android-api30,noengine,9,482
+coldstart,android-api30,noengine,10,466
+coldstart,android-api30,engine,1,511
+coldstart,android-api30,engine,2,529
+coldstart,android-api30,engine,3,617
+coldstart,android-api30,engine,4,520
+coldstart,android-api30,engine,5,523
+coldstart,android-api30,engine,6,536
+coldstart,android-api30,engine,7,601
+coldstart,android-api30,engine,8,502
+coldstart,android-api30,engine,9,514
+coldstart,android-api30,engine,10,515
+nocheck-log: 12-23 23:40:54.623 30820 30820 I OTA     : OTA_LAUNCH id=embedded pending=null
+nocheck-log: 12-23 23:40:55.567 30820 30846 I OTA     : OTA_CHECK result=NoUpdate
+full-1-log: 12-23 23:41:05.529 30893 30893 I OTA     : OTA_LAUNCH id=embedded pending=null
+full-1-log: 12-23 23:41:08.247 30893 30918 I OTA     : OTA_CHECK result=Installed(id=5e7142d9-8ce6-41e8-af91-6d9d86a46317)
+full-2-log: 12-23 23:41:15.160 31007 31007 I OTA     : OTA_LAUNCH id=embedded pending=null
+full-2-log: 12-23 23:41:16.206 31007 31031 I OTA     : OTA_CHECK result=Installed(id=5e7142d9-8ce6-41e8-af91-6d9d86a46317)
+full-3-log: 12-23 23:41:22.357 31099 31099 I OTA     : OTA_LAUNCH id=embedded pending=null
+full-3-log: 12-23 23:41:23.236 31099 31125 I OTA     : OTA_CHECK result=Installed(id=5e7142d9-8ce6-41e8-af91-6d9d86a46317)

@@ -1,0 +1,70 @@
+package dev.ota.sdk
+
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okio.Buffer
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.Base64
+
+/** Test-only signer using the shared vectors' public test seed. */
+object TestSigner {
+    private val PKCS8_PREFIX = Vectors.hex("302e020100300506032b657004220420")
+    private val key =
+        java.security.KeyFactory
+            .getInstance("Ed25519")
+            .generatePrivate(java.security.spec.PKCS8EncodedKeySpec(PKCS8_PREFIX + ByteArray(32) { 0xa1.toByte() }))
+    val publicKey: ByteArray = Vectors.b64(Vectors.json("manifests.json").getString("publicKeyB64"))
+
+    fun sign(bytes: ByteArray): ByteArray =
+        java.security.Signature.getInstance("Ed25519").run {
+            initSign(key)
+            update(bytes)
+            sign()
+        }
+
+    fun sha256(b: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    fun manifestJson(
+        id: String,
+        createdAt: String,
+        files: Map<String, ByteArray>,
+        platform: String = "android",
+        runtime: String = "poc-2",
+    ): ByteArray {
+        fun f(p: String) = JSONObject().put("path", p).put("sha256", sha256(files.getValue(p))).put("size", files.getValue(p).size)
+        val launch = files.keys.first()
+        return JSONObject()
+            .put("id", id)
+            .put("createdAt", createdAt)
+            .put("runtimeVersion", runtime)
+            .put("platform", platform)
+            .put("launchAsset", f(launch))
+            .put("assets", JSONArray(files.keys.drop(1).map { f(it) }))
+            .toString()
+            .toByteArray()
+    }
+
+    fun envelope(
+        kind: String,
+        payload: ByteArray,
+        signature: ByteArray = sign(payload),
+    ): MockResponse {
+        val b64 = Base64.getEncoder()
+        val body =
+            JSONObject()
+                .put("kind", kind)
+                .put("payload", b64.encodeToString(payload))
+                .put("signature", b64.encodeToString(signature))
+                .put("keyId", "main")
+        return MockResponse().setBody(body.toString())
+    }
+}
+
+fun bytesResponse(
+    b: ByteArray,
+    code: Int = 200,
+): MockResponse = MockResponse().setResponseCode(code).setBody(Buffer().write(b))
+
+fun MockWebServer.base(): String = url("/").toString().trimEnd('/')

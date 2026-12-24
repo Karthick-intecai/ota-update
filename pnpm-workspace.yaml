@@ -6,5 +6,6 @@ packages:
   - examples/expo-app
   - examples/rn-app
   - poc/expo-server
+  - poc/rn-server
 allowBuilds:
   '@swc/core': true

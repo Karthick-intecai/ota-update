@@ -1,0 +1,17 @@
+v6=c4b10344-af95-4558-8dbf-fb05136d3579
+12-23 15:23:02.974  9729  9729 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-23 15:23:03.210  9729  9752 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:23:03.243  9729  9753 I OTA     : OTA_RENDERED id=embedded
+killed during throttled download
+12-23 15:23:10.804  9852  9852 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-23 15:23:11.016  9852  9879 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:23:11.053  9852  9880 I OTA     : OTA_RENDERED id=embedded
+12-23 15:23:11.561  9852  9870 I OTA     : OTA_CHECK result=Installed(id=c4b10344-af95-4558-8dbf-fb05136d3579)
+12-23 15:23:10.804  9852  9852 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-23 15:23:11.016  9852  9879 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:23:11.053  9852  9880 I OTA     : OTA_RENDERED id=embedded
+12-23 15:23:11.561  9852  9870 I OTA     : OTA_CHECK result=Installed(id=c4b10344-af95-4558-8dbf-fb05136d3579)
+12-23 15:23:14.937  9975  9975 I OTA     : OTA_LAUNCH id=c4b10344-af95-4558-8dbf-fb05136d3579 pending=PendingLaunch(id=c4b10344-af95-4558-8dbf-fb05136d3579, startedUnhealthy=1, handlerFailed=false)
+12-23 15:23:15.167  9975 10002 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:23:15.199  9975 10003 I OTA     : OTA_RENDERED id=c4b10344-af95-4558-8dbf-fb05136d3579
+12-23 15:23:15.545  9975  9992 I OTA     : OTA_CHECK result=NoUpdate

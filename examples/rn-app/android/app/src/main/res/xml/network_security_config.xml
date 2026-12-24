@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- POC 2 demo app only: the local OTA test server is plain HTTP on a LAN IP. Not for a shipped app. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

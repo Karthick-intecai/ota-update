@@ -1,0 +1,240 @@
+-- G1: publish v2, expect it on the next cold start
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:1882:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:9680:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:13042:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:13080:42: warning: the variable "Node" was not declared in anonymous function
+    if (null === parentHostFiber) return Node.DOCUMENT_POSITION_DISCONNECTED;
+                                         ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:14369:57: warning: the variable "AbortSignal" was not declared in anonymous function
+        if (signal !== undefined && !(signal instanceof AbortSignal)) {
+                                                        ^~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:17545:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:20368:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:20507:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:20560:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:20562:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:20815:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.1U2XKr9mYx/bundle.js:28361:32: warning: the variable "requestAnimationFrame" was not declared in anonymous function
+        this._animationFrame = requestAnimationFrame(() => this.onUpdate());
+                               ^~~~~~~~~~~~~~~~~~~~~
+== G1 PASS: rendered c5fa0aaf-6248-4ae1-9fde-fa518f050ee5
+-- G2: publish v3 with logo B
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:1882:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:9680:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:13042:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:13080:42: warning: the variable "Node" was not declared in anonymous function
+    if (null === parentHostFiber) return Node.DOCUMENT_POSITION_DISCONNECTED;
+                                         ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:14369:57: warning: the variable "AbortSignal" was not declared in anonymous function
+        if (signal !== undefined && !(signal instanceof AbortSignal)) {
+                                                        ^~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:17545:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:20368:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:20507:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:20560:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:20562:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:20815:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.sCjRFahNVX/bundle.js:28361:32: warning: the variable "requestAnimationFrame" was not declared in anonymous function
+        this._animationFrame = requestAnimationFrame(() => this.onUpdate());
+                               ^~~~~~~~~~~~~~~~~~~~~
+== G2 PASS: rendered 056f49e6-d278-4cad-826e-44276bfb00c4 (check logo B in screenshot)
+-- G3a: tampered manifest signature is rejected
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:1882:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:9680:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:13042:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:13080:42: warning: the variable "Node" was not declared in anonymous function
+    if (null === parentHostFiber) return Node.DOCUMENT_POSITION_DISCONNECTED;
+                                         ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:14369:57: warning: the variable "AbortSignal" was not declared in anonymous function
+        if (signal !== undefined && !(signal instanceof AbortSignal)) {
+                                                        ^~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:17545:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:20368:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:20507:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:20560:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:20562:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:20815:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.5AUoddkHN5/bundle.js:28361:32: warning: the variable "requestAnimationFrame" was not declared in anonymous function
+        this._animationFrame = requestAnimationFrame(() => this.onUpdate());
+                               ^~~~~~~~~~~~~~~~~~~~~
+== G3a PASS: stayed on v3, check rejected
+-- G3b: file whose SHA-256 doesn't match is rejected
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:1882:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:9680:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:13042:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:13080:42: warning: the variable "Node" was not declared in anonymous function
+    if (null === parentHostFiber) return Node.DOCUMENT_POSITION_DISCONNECTED;
+                                         ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:14369:57: warning: the variable "AbortSignal" was not declared in anonymous function
+        if (signal !== undefined && !(signal instanceof AbortSignal)) {
+                                                        ^~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:17545:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:20368:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:20507:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:20560:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:20562:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:20815:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.gOKtnDh4EL/bundle.js:28361:32: warning: the variable "requestAnimationFrame" was not declared in anonymous function
+        this._animationFrame = requestAnimationFrame(() => this.onUpdate());
+                               ^~~~~~~~~~~~~~~~~~~~~
+== G3b PASS: stayed on v3, hash mismatch rejected
+-- G4: an update that crashes on launch is undone within 3 launches
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:1882:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:9680:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:13042:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:13080:42: warning: the variable "Node" was not declared in anonymous function
+    if (null === parentHostFiber) return Node.DOCUMENT_POSITION_DISCONNECTED;
+                                         ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:14369:57: warning: the variable "AbortSignal" was not declared in anonymous function
+        if (signal !== undefined && !(signal instanceof AbortSignal)) {
+                                                        ^~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:17545:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:20368:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:20507:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:20560:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:20562:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:20815:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.L8BkRS60HB/bundle.js:28361:32: warning: the variable "requestAnimationFrame" was not declared in anonymous function
+        this._animationFrame = requestAnimationFrame(() => this.onUpdate());
+                               ^~~~~~~~~~~~~~~~~~~~~
+== G4 PASS: v5 launched 1 time(s), back on v3 after 2 launch(es)
+-- G5: signed rollBackToEmbedded returns to the built-in bundle
+== G5 PASS: rendered embedded
+-- G6: app starts normally with the server down
+== G6 PASS: rendered embedded, check failed (server down)
+-- G7: killed mid-download: app still starts, update applied later
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:1882:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:9680:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:13042:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:13080:42: warning: the variable "Node" was not declared in anonymous function
+    if (null === parentHostFiber) return Node.DOCUMENT_POSITION_DISCONNECTED;
+                                         ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:14369:57: warning: the variable "AbortSignal" was not declared in anonymous function
+        if (signal !== undefined && !(signal instanceof AbortSignal)) {
+                                                        ^~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:17545:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:20368:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:20507:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:20560:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:20562:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:20815:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
+/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/tmp.6cmuwuRqmG/bundle.js:28361:32: warning: the variable "requestAnimationFrame" was not declared in anonymous function
+        this._animationFrame = requestAnimationFrame(() => this.onUpdate());
+                               ^~~~~~~~~~~~~~~~~~~~~
+== G7 PASS: started on embedded after kill, then v6
+rn-0.89.1,ios,G1,PASS,poc-2-evidence/ios-G1.log
+rn-0.89.1,ios,G2,PASS,poc-2-evidence/ios-G2.log
+rn-0.89.1,ios,G3a,PASS,poc-2-evidence/ios-G3a.log
+rn-0.89.1,ios,G3b,PASS,poc-2-evidence/ios-G3b.log
+rn-0.89.1,ios,G4,PASS,poc-2-evidence/ios-G4.log
+rn-0.89.1,ios,G5,PASS,poc-2-evidence/ios-G5.log
+rn-0.89.1,ios,G6,PASS,poc-2-evidence/ios-G6.log
+rn-0.89.1,ios,G7,PASS,poc-2-evidence/ios-G7.log

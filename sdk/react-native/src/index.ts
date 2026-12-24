@@ -1,4 +1,9 @@
-import pkg from '../package.json' with { type: 'json' };
+import NativeOta from './NativeOta';
+import { createOta, type ErrorUtilsLike } from './core';
 
-/** Version of the @ota/react-native package. The native engine binding arrives in Phase 1. */
-export const SDK_VERSION: string = pkg.version;
+export type { CurrentUpdate, Ota } from './core';
+
+const errorUtils = (globalThis as { ErrorUtils?: ErrorUtilsLike }).ErrorUtils;
+const ota = createOta(NativeOta, errorUtils);
+
+export const { markHealthy, getCurrentUpdate, checkForUpdate, installCrashHandler, reportRendered } = ota;

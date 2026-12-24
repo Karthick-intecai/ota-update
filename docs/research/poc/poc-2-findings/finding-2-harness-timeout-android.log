@@ -1,0 +1,14 @@
+== run 4 fault=corrupt P=6f7e9344-3552-4415-993e-8d1bdb56e247 (good)
+12-23 16:35:02.654 16847 16847 I OTA     : OTA_LAUNCH id=53aa9e11-fe15-4068-9cf9-9d56c8770330 pending=null
+12-23 16:35:04.451 16847 16895 I OTA     : OTA_CHECK result=Failed(error=java.io.IOException: unexpected end of stream on com.android.okhttp.Address@83df2764)
+12-23 16:35:08.949 16847 16955 I ReactNativeJS: Running "OtaRnExample"
+12-23 16:35:11.718 16847 16961 I OTA     : OTA_RENDERED id=53aa9e11-fe15-4068-9cf9-9d56c8770330
+-- fault done: truncateDownloads
+12-23 16:35:45.710 17176 17176 I OTA     : OTA_LAUNCH id=53aa9e11-fe15-4068-9cf9-9d56c8770330 pending=null
+12-23 16:36:35.247 17350 17350 I OTA     : OTA_LAUNCH id=53aa9e11-fe15-4068-9cf9-9d56c8770330 pending=null
+12-23 16:36:39.543 17350 17442 I OTA     : OTA_CHECK result=Installed(id=6f7e9344-3552-4415-993e-8d1bdb56e247)
+12-23 16:37:20.654 17602 17602 I OTA     : OTA_LAUNCH id=6f7e9344-3552-4415-993e-8d1bdb56e247 pending=PendingLaunch(id=6f7e9344-3552-4415-993e-8d1bdb56e247, startedUnhealthy=1, handlerFailed=false)
+12-23 16:37:21.762 17602 17662 I OTA     : OTA_CHECK result=Failed(error=java.net.ConnectException: Failed to connect to /192.168.0.113:4200)
+12-23 16:37:26.332 17602 17688 I ReactNativeJS: Running "OtaRnExample"
+12-23 16:37:26.839 17602 17689 I OTA     : OTA_RENDERED id=6f7e9344-3552-4415-993e-8d1bdb56e247
+-- rendered '' after 3 launch(es)

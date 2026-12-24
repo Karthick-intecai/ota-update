@@ -1,0 +1,12 @@
+== run 225 fault=crash P=575fdc6c-f097-4564-8883-fa9b1cf04df9 (crash)
+2026-12-23 22:27:47.269 I  OtaRnExample[65436:145475] [dev.ota.sdk:engine] OTA_LAUNCH id=8298b378-a0be-4e81-b1ac-905db68957eb pending=nil
+2026-12-23 22:27:47.429 I  OtaRnExample[65436:145493] [dev.ota.sdk:engine] OTA_RENDERED id=8298b378-a0be-4e81-b1ac-905db68957eb
+2026-12-23 22:27:47.584 I  OtaRnExample[65436:14548e] [dev.ota.sdk:engine] OTA_CHECK result=installed("575fdc6c-f097-4564-8883-fa9b1cf04df9")
+-- fault done: crashing update
+2026-12-23 22:27:53.635 I  OtaRnExample[65462:14551d] [dev.ota.sdk:engine] OTA_LAUNCH id=575fdc6c-f097-4564-8883-fa9b1cf04df9 pending=Optional(OTASDK.PendingLaunch(id: "575fdc6c-f097-4564-8883-fa9b1cf04df9", startedUnhealthy: 1, handlerFailed: false))
+2026-12-23 22:27:53.688 E  OtaRnExample[65462:145546] [dev.ota.sdk:engine] OTA_LAUNCH_FAILED id=575fdc6c-f097-4564-8883-fa9b1cf04df9
+2026-12-23 22:27:53.796 I  OtaRnExample[65462:14553c] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-23 22:28:44.092 I  OtaRnExample[65622:14593a] [dev.ota.sdk:engine] OTA_LAUNCH id=8298b378-a0be-4e81-b1ac-905db68957eb pending=nil
+2026-12-23 22:28:44.244 I  OtaRnExample[65622:145951] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-23 22:28:44.247 I  OtaRnExample[65622:145958] [dev.ota.sdk:engine] OTA_RENDERED id=8298b378-a0be-4e81-b1ac-905db68957eb
+-- rendered '8298b378-a0be-4e81-b1ac-905db68957eb' after 2 launch(es)

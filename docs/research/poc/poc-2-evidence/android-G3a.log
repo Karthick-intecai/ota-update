@@ -1,0 +1,9 @@
+v4=7fd87c2f-55a5-4a8c-ac6f-be10c1ef4911
+12-23 15:21:44.069  8246  8246 I OTA     : OTA_LAUNCH id=c4a8ea22-abdb-47be-8e72-53301352278d pending=null
+12-23 15:21:44.282  8246  8271 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:21:44.318  8246  8272 I OTA     : OTA_RENDERED id=c4a8ea22-abdb-47be-8e72-53301352278d
+12-23 15:21:44.783  8246  8262 I OTA     : OTA_CHECK result=Rejected(reason=bad signature)
+12-23 15:21:48.208  8351  8351 I OTA     : OTA_LAUNCH id=c4a8ea22-abdb-47be-8e72-53301352278d pending=null
+12-23 15:21:48.447  8351  8390 I ReactNativeJS: Running "OtaRnExample"
+12-23 15:21:48.476  8351  8391 I OTA     : OTA_RENDERED id=c4a8ea22-abdb-47be-8e72-53301352278d
+12-23 15:21:48.775  8351  8379 I OTA     : OTA_CHECK result=Rejected(reason=bad signature)
