@@ -17,6 +17,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         // Test builds only: -PotaFaultInjection=true compiles the torture-test fault points in.
         buildConfigField("boolean", "OTA_FAULT_INJECTION", (project.findProperty("otaFaultInjection") ?: "false").toString())
+        // POC 3 measurement builds only: -PotaNoBouncyCastle=true never uses BouncyCastle, so R8 can drop it.
+        buildConfigField("boolean", "OTA_NO_BOUNCYCASTLE", (project.findProperty("otaNoBouncyCastle") ?: "false").toString())
     }
     buildFeatures { buildConfig true }
     sourceSets { main { java.srcDirs += [engineDir] } }

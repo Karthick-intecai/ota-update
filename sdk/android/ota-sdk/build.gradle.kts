@@ -9,6 +9,7 @@ android {
     defaultConfig {
         minSdk = 24
         buildConfigField("boolean", "OTA_FAULT_INJECTION", project.findProperty("otaFaultInjection")?.toString() ?: "false")
+        buildConfigField("boolean", "OTA_NO_BOUNCYCASTLE", project.findProperty("otaNoBouncyCastle")?.toString() ?: "false")
     }
     buildFeatures { buildConfig = true }
     compileOptions {
