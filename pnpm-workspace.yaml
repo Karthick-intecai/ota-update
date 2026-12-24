@@ -10,5 +10,6 @@ packages:
   - poc/measure
   - poc/adapter-api
   - poc/release-api
+  - poc/ota-cli
 allowBuilds:
   '@swc/core': true

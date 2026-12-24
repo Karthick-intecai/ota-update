@@ -1,0 +1,26 @@
+{
+  "name": "@ota/poc-ota-cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "POC 4 (throwaway): framework-agnostic release CLI; frameworks come from adapter plug-ins",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "ota-poc": "./src/main.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "lint": "eslint --no-error-on-unmatched-pattern src test",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@ota/poc-adapter-api": "workspace:*",
+    "commander": "^15.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "vitest": "^5.1.2"
+  }
+}
