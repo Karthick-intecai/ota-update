@@ -7,5 +7,6 @@ packages:
   - examples/rn-app
   - poc/expo-server
   - poc/rn-server
+  - poc/measure
 allowBuilds:
   '@swc/core': true

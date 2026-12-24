@@ -1,0 +1,15 @@
+# Chain check (POC 3 review): a device that installed 1.139.0 as a -base-bytecode patch holds 1.139.0.base.hbc, not 1.139.0.hbc.
+# 1.139.1 recompiled from a fresh export; reproducibility vs the measured build:
+4c4b2570c1df600d81ce10215ea8cd45edd3e2502285ba8cce887cde1172359a  chain/1.139.1.hbc
+11467d8c2dfca396b253e28bb11cef6070b40a8a7cb4580f80626673c91a4f5b  hbc-android/1.139.1.hbc
+0a870199dedbe63360d65603a36ff473223d099bb45aa7431313d994cd04614c  hbc-129/1.129.1.hbc
+65e82da402094689954751b5f6e67b27a4f81e997128a896d2fccf95315b2745  hbc-130/1.130.0.hbc
+65e82da402094689954751b5f6e67b27a4f81e997128a896d2fccf95315b2745  hbc-129/1.130.0.hbc
+938b27f8ac57b13eb007e36ab0aeb575abb48320068ef956b05acc786f5a70e5  hbc-android/1.131.0.hbc
+938b27f8ac57b13eb007e36ab0aeb575abb48320068ef956b05acc786f5a70e5  hbc-130/1.131.0.hbc
+chain patch (1.139.0.base.hbc -> 1.139.1 compiled against 1.139.0.base.hbc): 668446 bytes; full brotli 8092174 bytes; ratio .0826
+chain round-trip: ok
+reference (measured): 1.139.0.hbc -> 1.139.1.base.hbc = 807024 bytes (10.0%)
+# Note: the fresh 1.139.1 build differs from the measured one by 10 bytes (38,777,690 vs 38,777,700; bsdiff between
+# them = 252 bytes). The export folder name is embedded in the bytecode: "export-chain" is 10 characters shorter than
+# "export-1.139.1-android". The 1.130.0 and 1.131.0 rebuilds, made under the same folder names, are byte-identical.

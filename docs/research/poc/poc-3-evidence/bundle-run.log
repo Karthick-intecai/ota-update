@@ -1,0 +1,128 @@
+##### bundle-smoke.log
+[11:11:39] == 1.138.0 (android) free=38G
+[11:11:43] install
+[11:12:20] export
+[11:18:10] hermesc  LLVH version 8.0.0svn
+[11:21:03] ok 1.138.0: js=33125206 hbc=37676348 assets=322
+[11:21:03] == 1.139.1 (android) free=36G
+[11:21:08] install
+[11:21:58] export
+[11:24:45] hermesc  LLVH version 8.0.0svn
+[11:26:37] ok 1.139.1: js=34159391 hbc=38777700 assets=324
+[11:26:37] done
+##### bundle-android.log
+[11:38:21] == 1.131.0 (android) free=39G
+[11:38:28] install
+[11:40:26] export
+[11:41:51] hermesc  LLVH version 8.0.0svn
+[11:42:37] ok 1.131.0: js=31058406 hbc=34048032 assets=319
+[11:42:37] == 1.131.1 (android) free=34G
+[11:42:42] install
+[11:43:31] export
+[11:45:12] hermesc  LLVH version 8.0.0svn
+[11:46:51] ok 1.131.1: js=31026054 hbc=33999050 assets=319
+[11:46:51] == 1.132.0 (android) free=33G
+[11:46:56] install
+[11:47:56] export
+[11:49:34] hermesc  LLVH version 8.0.0svn
+[11:51:00] ok 1.132.0: js=31238686 hbc=34310946 assets=319
+[11:51:00] == 1.133.0 (android) free=33G
+[11:51:06] install
+[11:52:17] export
+[11:54:39] hermesc  LLVH version 8.0.0svn
+[11:56:49] ok 1.133.0: js=31333450 hbc=34505084 assets=319
+[11:56:49] == 1.134.0 (android) free=33G
+[11:56:55] install
+[11:57:48] export
+[11:59:21] hermesc  LLVH version 8.0.0svn
+[12:00:43] ok 1.134.0: js=31028933 hbc=34082299 assets=319
+[12:00:43] == 1.135.0 (android) free=32G
+[12:00:51] install
+[12:01:41] export
+[12:03:15] hermesc  LLVH version 8.0.0svn
+[12:04:45] ok 1.135.0: js=31611196 hbc=35484136 assets=318
+[12:04:45] == 1.136.0 (android) free=33G
+[12:04:50] install
+[12:05:50] export
+[12:07:48] hermesc  LLVH version 8.0.0svn
+[12:09:21] ok 1.136.0: js=32439985 hbc=36792334 assets=323
+[12:09:21] == 1.137.0 (android) free=32G
+[12:09:26] install
+[12:10:13] export
+[12:12:13] hermesc  LLVH version 8.0.0svn
+[12:13:24] SKIP 1.137.0: hermesc -base-bytecode failed
+[12:13:24] == 1.138.0 (android) free=31G
+[12:13:27] install
+[12:13:59] export
+[12:16:02] hermesc  LLVH version 8.0.0svn
+[12:17:18] SKIP 1.138.0: hermesc -base-bytecode failed
+[12:17:18] == 1.139.0 (android) free=31G
+[12:17:23] install
+[12:18:01] export
+[12:20:02] hermesc  LLVH version 8.0.0svn
+##### bundle-android-2.log
+[12:21:01] == 1.137.0 (android) free=32G
+[12:21:04] install
+[12:21:38] export
+[12:23:39] hermesc  LLVH version 8.0.0svn
+[12:24:22] BOUNDARY 1.136.0->1.137.0: hermes bytecode 98->99 (no base patch; pair not update-eligible)
+[12:24:30] ok 1.137.0: js=32797244 hbc=37160429 assets=323
+[12:24:30] == 1.138.0 (android) free=31G
+[12:24:34] install
+[12:24:59] export
+[12:27:00] hermesc  LLVH version 8.0.0svn
+[12:29:39] ok 1.138.0: js=33125206 hbc=37676348 assets=322
+[12:29:40] == 1.139.0 (android) free=29G
+[12:29:43] install
+[12:30:33] export
+[12:36:15] hermesc  LLVH version 8.0.0svn
+[12:39:15] ok 1.139.0: js=33489267 hbc=38212294 assets=323
+[12:39:15] == 1.139.1 (android) free=31G
+[12:39:19] install
+[12:39:57] export
+[12:45:45] hermesc  LLVH version 8.0.0svn
+[12:50:10] ok 1.139.1: js=34159391 hbc=38777700 assets=324
+[12:50:10] done
+##### bundle-android-130.log
+[13:25:47] == 1.130.0 (android) free=29G
+[13:27:34] install
+[13:29:50] export
+[13:37:20] hermesc  LLVH version 8.0.0svn
+[13:38:20] ok 1.130.0: js=31338693 hbc=36717924 assets=319
+[13:38:20] == 1.131.0 (android) free=28G
+[13:39:58] install
+[13:42:42] export
+[13:47:14] hermesc  LLVH version 8.0.0svn
+[13:48:38] BOUNDARY 1.130.0->1.131.0: hermes bytecode 96->98 (no base patch; pair not update-eligible)
+[13:49:13] ok 1.131.0: js=31058406 hbc=34048032 assets=319
+[13:49:13] done
+##### bundle-android-129.log
+[15:19:37] == 1.129.1 (android) free=32G
+[15:20:20] install
+[15:22:18] export
+[15:24:14] hermesc  LLVH version 8.0.0svn
+[15:24:42] ok 1.129.1: js=31046300 hbc=36265040 assets=317
+[15:24:42] == 1.130.0 (android) free=29G
+fatal: unable to access 'https://github.com/bluesky-social/social-app.git/': Failed to connect to github.com port 443 after 75116 ms: Couldn't connect to server
+[15:25:57] SKIP 1.130.0: checkout failed
+[15:25:57] done
+##### bundle-android-129b.log
+[15:31:18] == 1.130.0 (android) free=31G
+fatal: unable to access 'https://github.com/bluesky-social/social-app.git/': Failed to connect to github.com port 443 after 75029 ms: Couldn't connect to server
+[15:33:00] install
+[15:33:36] export
+[15:35:20] hermesc  LLVH version 8.0.0svn
+[15:36:03] ok 1.130.0: js=31338693 hbc=36717924 assets=319
+[15:36:03] done
+##### bundle-ios.log
+[12:56:28] == 1.139.0 (ios) free=30G
+[12:56:38] install
+[12:58:35] export
+[13:09:09] hermesc  LLVH version 8.0.0svn
+[13:12:09] ok 1.139.0: js=33494342 hbc=38203686 assets=316
+[13:12:09] == 1.139.1 (ios) free=30G
+[13:12:14] install
+[13:13:16] export
+[13:21:19] hermesc  LLVH version 8.0.0svn
+[13:25:28] ok 1.139.1: js=34164583 hbc=38781451 assets=317
+[13:25:28] done

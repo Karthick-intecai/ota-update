@@ -25,8 +25,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - name: Install bsdiff (POC 1 patch tests)
-        run: sudo apt-get update -q && sudo apt-get install -y -q bsdiff
+      - name: Install bsdiff and brotli (POC 1 and POC 3 tests)
+        run: sudo apt-get update -q && sudo apt-get install -y -q bsdiff brotli
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck

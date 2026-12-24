@@ -53,5 +53,6 @@ object BouncyCastleEd25519 : Ed25519 {
 }
 
 object Ed25519s {
-    fun forSdk(sdkInt: Int): Ed25519 = if (sdkInt >= 33) PlatformEd25519 else BouncyCastleEd25519
+    /** POC 3 measurement builds made with -PotaNoBouncyCastle=true never reach BouncyCastle (it can't verify below API 33). */
+    fun forSdk(sdkInt: Int): Ed25519 = if (sdkInt >= 33 || BuildConfig.OTA_NO_BOUNCYCASTLE) PlatformEd25519 else BouncyCastleEd25519
 }

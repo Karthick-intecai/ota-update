@@ -1,0 +1,19 @@
+{
+  "name": "@ota/poc-measure",
+  "version": "0.0.0",
+  "private": true,
+  "description": "POC 3 (throwaway): patch-size and signing measurements and their decision rules",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "lint": "eslint --no-error-on-unmatched-pattern src test scripts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "vitest": "^5.1.2"
+  }
+}

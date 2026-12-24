@@ -31,5 +31,9 @@ class MainApplication : Application(), ReactApplication {
       OtaEngine.start(this)
     }
     loadReactNative(this)
+    // POC 3 measurement builds only (-PotaBench=true): time signature verification, log OTA_BENCH lines.
+    if (BuildConfig.OTA_BENCH) {
+      Thread { dev.ota.sdk.SigningBench.run().lines().forEach { dev.ota.sdk.OtaEngine.log(it) } }.start()
+    }
   }
 }

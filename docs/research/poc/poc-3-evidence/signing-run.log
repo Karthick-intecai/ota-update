@@ -1,0 +1,48 @@
+[11:36:20] reuse app-A.apk
+[11:36:20] reuse app-B.apk
+[11:36:20] reuse app-C.apk
+[11:36:26] A rendered: 12-24 11:36:24.604  5573  5607 I OTA     : OTA_RENDERED id=embedded
+[11:36:41] B rendered: 12-24 11:36:39.125  5678  5712 I OTA     : OTA_RENDERED id=embedded
+[11:37:50] bench:
+run=1 OTA_BENCH alg=ed25519-bc median_us=3189 p95_us=4144 ok=true
+run=1 OTA_BENCH alg=p256 median_us=304 p95_us=444 ok=true
+run=2 OTA_BENCH alg=ed25519-bc median_us=3282 p95_us=5392 ok=true
+run=2 OTA_BENCH alg=p256 median_us=314 p95_us=440 ok=true
+run=3 OTA_BENCH alg=ed25519-bc median_us=3333 p95_us=4452 ok=true
+run=3 OTA_BENCH alg=p256 median_us=315 p95_us=523 ok=true
+run=4 OTA_BENCH alg=ed25519-bc median_us=3327 p95_us=5548 ok=true
+run=4 OTA_BENCH alg=p256 median_us=315 p95_us=442 ok=true
+run=5 OTA_BENCH alg=ed25519-bc median_us=3271 p95_us=4956 ok=true
+run=5 OTA_BENCH alg=p256 median_us=315 p95_us=472 ok=true
+[11:37:50] done
+metric,variant,value,unit,method
+apk_file_size,A,17374950,bytes,apkanalyzer apk file-size (R8 on; -dontobfuscate)
+apk_download_size,A,7890304,bytes,apkanalyzer apk download-size
+dex_org.bouncycastle,A,36314,bytes,apkanalyzer dex packages --defined-only
+dex_dev.ota.sdk,A,31010,bytes,apkanalyzer dex packages --defined-only
+dex_total,A,1752773,bytes,apkanalyzer dex packages --defined-only
+apk_file_size,B,17342182,bytes,apkanalyzer apk file-size (R8 on; -dontobfuscate)
+apk_download_size,B,7866792,bytes,apkanalyzer apk download-size
+dex_org.bouncycastle,B,0,bytes,apkanalyzer dex packages --defined-only
+dex_dev.ota.sdk,B,31881,bytes,apkanalyzer dex packages --defined-only
+dex_total,B,1724062,bytes,apkanalyzer dex packages --defined-only
+verify_median_us,ed25519-bc,3189,us,SigningBench API 30 emulator run=1: 1000 verifies after 100 warm-up (ok=true)
+verify_p95_us,ed25519-bc,4144,us,same (run=1)
+verify_median_us,p256,304,us,SigningBench API 30 emulator run=1: 1000 verifies after 100 warm-up (ok=true)
+verify_p95_us,p256,444,us,same (run=1)
+verify_median_us,ed25519-bc,3282,us,SigningBench API 30 emulator run=2: 1000 verifies after 100 warm-up (ok=true)
+verify_p95_us,ed25519-bc,5392,us,same (run=2)
+verify_median_us,p256,314,us,SigningBench API 30 emulator run=2: 1000 verifies after 100 warm-up (ok=true)
+verify_p95_us,p256,440,us,same (run=2)
+verify_median_us,ed25519-bc,3333,us,SigningBench API 30 emulator run=3: 1000 verifies after 100 warm-up (ok=true)
+verify_p95_us,ed25519-bc,4452,us,same (run=3)
+verify_median_us,p256,315,us,SigningBench API 30 emulator run=3: 1000 verifies after 100 warm-up (ok=true)
+verify_p95_us,p256,523,us,same (run=3)
+verify_median_us,ed25519-bc,3327,us,SigningBench API 30 emulator run=4: 1000 verifies after 100 warm-up (ok=true)
+verify_p95_us,ed25519-bc,5548,us,same (run=4)
+verify_median_us,p256,315,us,SigningBench API 30 emulator run=4: 1000 verifies after 100 warm-up (ok=true)
+verify_p95_us,p256,442,us,same (run=4)
+verify_median_us,ed25519-bc,3271,us,SigningBench API 30 emulator run=5: 1000 verifies after 100 warm-up (ok=true)
+verify_p95_us,ed25519-bc,4956,us,same (run=5)
+verify_median_us,p256,315,us,SigningBench API 30 emulator run=5: 1000 verifies after 100 warm-up (ok=true)
+verify_p95_us,p256,472,us,same (run=5)

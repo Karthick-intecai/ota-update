@@ -1,0 +1,9 @@
+[android] pairs=10 ok=10 failed=0
+[android] plain ratios: 37.2% 26.3% 42.5% 38.3% 36.9% 47.2% 40.7% 41.7% 39.1% 35.9%
+[android] base  ratios: 18.1% 6.1% 17.6% 13.9% 11.2% 24.0% 16.0% 13.8% 11.2% 10.0%
+[android] PATCHES: method=base median=13.8% threshold=<30.0% -> SHIP in MVP
+[ios] pairs=1 ok=1 failed=0
+[ios] plain ratios: 37.4%
+[ios] base  ratios: 9.9%
+[ios] PATCHES: method=base median=9.9% threshold=<30.0% -> SHIP in MVP
+SIGNING: bouncycastle_dex=36314 B (limit <300000) ed25519_median=3.282 ms (limit <20) p256_median=0.315 ms -> ed25519

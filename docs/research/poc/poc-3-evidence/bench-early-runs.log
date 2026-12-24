@@ -1,0 +1,11 @@
+# Two signing-bench runs from before the 5-run loop existed (2026-12-24, API 30 emulator, app-C.apk).
+# Transcribed from this session's terminal output: the script's own log of these runs was overwritten
+# by the later 5-run re-run (signing-run.log / bench.log). Not used by decide.ts.
+
+# Run 0a, 11:32, the first bench launch after the emulator booted (it was still settling):
+12-24 11:32:42.853  4877  4906 I OTA     : OTA_BENCH alg=ed25519-bc median_us=41788 p95_us=49801 ok=true
+12-24 11:32:42.853  4877  4906 I OTA     : OTA_BENCH alg=p256 median_us=614 p95_us=38139 ok=true
+
+# Run 0b, 11:36, about 4 minutes later:
+OTA_BENCH alg=ed25519-bc median_us=3963 p95_us=6665 ok=true
+OTA_BENCH alg=p256 median_us=357 p95_us=542 ok=true

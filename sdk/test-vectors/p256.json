@@ -1,0 +1,36 @@
+{
+  "note": "TEST-ONLY P-256 key; never trust it in an app. Raw wire format: signature r||s (64 bytes), public key 04||x||y (65 bytes). Android-only for now.",
+  "publicKeyB64": "BFAzpQU/Apk6xaUJc5tiGfjSbQFrfkgO7C2BkSv7C5LEKBvSkC4SWwb0Lrbx/7WQDrlox/PNO6RjRZcpUhgOTr8=",
+  "cases": [
+    {
+      "name": "real manifest payload",
+      "messageB64": "eyJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoicG9jLTIiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJsYXVuY2hBc3NldCI6eyJwYXRoIjoiaW5kZXguYW5kcm9pZC5idW5kbGUiLCJzaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwic2l6ZSI6MTB9LCJhc3NldHMiOltdfQ==",
+      "signatureB64": "u2Q8Yj1QJV+zHMmu1h7GKs8Ef3h+OyLhVfRveiOpjlTFbI8TPNff/unTr0fZqQG+Xp5QSFRrD8dS1PXGbiiBiw==",
+      "valid": true
+    },
+    {
+      "name": "empty message",
+      "messageB64": "",
+      "signatureB64": "YiZWl/6maCiGRBv5oB/Melus27jgKL7Pbj88xqtk15pJCXluECOCzpV+liSWsgldU9QffN5r8e1gt6Z9B2vx+g==",
+      "valid": true
+    },
+    {
+      "name": "flipped signature byte",
+      "messageB64": "eyJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoicG9jLTIiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJsYXVuY2hBc3NldCI6eyJwYXRoIjoiaW5kZXguYW5kcm9pZC5idW5kbGUiLCJzaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwic2l6ZSI6MTB9LCJhc3NldHMiOltdfQ==",
+      "signatureB64": "u2Q8Yj1QJV+zHMiu1h7GKs8Ef3h+OyLhVfRveiOpjlTFbI8TPNff/unTr0fZqQG+Xp5QSFRrD8dS1PXGbiiBiw==",
+      "valid": false
+    },
+    {
+      "name": "flipped message byte",
+      "messageB64": "eiJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoicG9jLTIiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJsYXVuY2hBc3NldCI6eyJwYXRoIjoiaW5kZXguYW5kcm9pZC5idW5kbGUiLCJzaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwic2l6ZSI6MTB9LCJhc3NldHMiOltdfQ==",
+      "signatureB64": "u2Q8Yj1QJV+zHMmu1h7GKs8Ef3h+OyLhVfRveiOpjlTFbI8TPNff/unTr0fZqQG+Xp5QSFRrD8dS1PXGbiiBiw==",
+      "valid": false
+    },
+    {
+      "name": "high-s twin of a valid signature",
+      "messageB64": "eyJpZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiIsInJ1bnRpbWVWZXJzaW9uIjoicG9jLTIiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJsYXVuY2hBc3NldCI6eyJwYXRoIjoiaW5kZXguYW5kcm9pZC5idW5kbGUiLCJzaGEyNTYiOiJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwic2l6ZSI6MTB9LCJhc3NldHMiOltdfQ==",
+      "signatureB64": "u2Q8Yj1QJV+zHMmu1h7GKs8Ef3h+OyLhVfRveiOpjlQ6k3DrwyggAhYsULgmVv5BXkiqZVKsjr2g5NT8jjqjxg==",
+      "valid": true
+    }
+  ]
+}

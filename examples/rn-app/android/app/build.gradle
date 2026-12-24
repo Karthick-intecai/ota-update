@@ -64,7 +64,8 @@ react {
 /**
  * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
  */
-def enableProguardInReleaseBuilds = false
+// POC 3 measurement builds only: -PotaMeasureR8=true turns R8 on (with -dontobfuscate, see measure-r8.pro).
+def enableProguardInReleaseBuilds = (project.findProperty("otaMeasureR8") ?: "false").toBoolean()
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -85,6 +86,7 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "dev.ota.example.rn"
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId "dev.ota.example.rn"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -92,6 +94,8 @@ android {
         versionCode 1
         versionName "1.0"
         // POC 2 OTA engine config: -PotaServerUrl=http://<mac-ip>:4200 (empty = no update checks).
+        // POC 3 measurement builds only: -PotaBench=true runs the signing bench at startup.
+        buildConfigField("boolean", "OTA_BENCH", (project.findProperty("otaBench") ?: "false").toString())
         manifestPlaceholders = [
             otaServerUrl: project.findProperty("otaServerUrl") ?: "",
             otaPublicKey: project.findProperty("otaPublicKey") ?: "8M4Nt8su1R9uXfFAkaB4/pHyNfG7O1w8jygsvxc1IuM=",
@@ -115,6 +119,7 @@ android {
             signingConfig signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            if (enableProguardInReleaseBuilds) proguardFiles "measure-r8.pro"
         }
     }
 }
