@@ -9,5 +9,6 @@ packages:
   - poc/rn-server
   - poc/measure
   - poc/adapter-api
+  - poc/release-api
 allowBuilds:
   '@swc/core': true
