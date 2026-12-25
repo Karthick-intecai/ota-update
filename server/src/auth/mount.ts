@@ -69,8 +69,8 @@ async function handle(
   );
 
   const text = response.body ? await response.text() : null;
-  const validation = validationError(response.status, text, body);
-  if (validation) return reply.code(422).send(validation);
+  const translated = translateError(response.status, text, body);
+  if (translated) return reply.code(translated.status).send(translated.body);
   reply.status(response.status);
   response.headers.forEach((value, key) => {
     if (key !== 'set-cookie') void reply.header(key, value);
@@ -108,17 +108,28 @@ function encodeBody(body: unknown, contentType: string | null): string | undefin
   return JSON.stringify(body);
 }
 
-function validationError(status: number, text: string | null, body: unknown) {
-  if (status !== 400 || !text) return undefined;
+/**
+ * Better Auth's errors that have a code of ours (Global Constraints): the validation errors in
+ * `VALIDATION_CODES` become `422 validation_failed` with the field, and the recent sign-in rule's
+ * `403 REAUTH_REQUIRED` (`accountSecurity`) becomes `403 reauth_required`.
+ */
+function translateError(status: number, text: string | null, body: unknown) {
+  if ((status !== 400 && status !== 403) || !text) return undefined;
   let parsed: { code?: unknown; message?: unknown };
   try {
     parsed = JSON.parse(text) as typeof parsed;
   } catch {
     return undefined;
   }
-  const field = typeof parsed.code === 'string' ? VALIDATION_CODES.get(parsed.code) : undefined;
-  if (!field) return undefined;
   const message = typeof parsed.message === 'string' ? parsed.message : 'Invalid value';
+  if (status === 403 && parsed.code === 'REAUTH_REQUIRED') {
+    return { status: 403, body: { error: { code: 'reauth_required', message } } };
+  }
+  const field = typeof parsed.code === 'string' ? VALIDATION_CODES.get(parsed.code) : undefined;
+  if (status !== 400 || !field) return undefined;
   const path = field((body ?? {}) as Record<string, unknown>);
-  return { error: { code: 'validation_failed', message, fields: [{ path, message }] } };
+  return {
+    status: 422,
+    body: { error: { code: 'validation_failed', message, fields: [{ path, message }] } },
+  };
 }

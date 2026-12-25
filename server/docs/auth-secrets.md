@@ -69,12 +69,22 @@ Values are classed as **hashed**, **encrypted**, **not stored**, or an **accepte
 - `mountAuth` sets `X-Forwarded-For` to the address Fastify resolved (`OTA_TRUST_PROXY`), so the
   IP Better Auth records (sessions, the security event) is never one the client claims.
 
-## Two-factor (Task 6 configures and tests these)
+## Two-factor (Task 6)
 
-| Value        | Where                     | 1.7.32 behaviour                                                                                                                                                                                       |
-| ------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| TOTP secret  | `two_factor.secret`       | **Encrypted** with the server secret (`symmetricEncrypt`). Test (Task 6): the row does not hold the base32 secret                                                                                      |
-| Backup codes | `two_factor.backup_codes` | **Encrypted** by default (`storeBackupCodes: 'encrypted'`, `plugins/two-factor/index.mjs` line 61). Test (Task 6): the column contains none of the 10 backup codes returned when two-factor is enabled |
+| Value                 | Where                                                                                           | How it is stored                                                                                                                                                                                                                                  | Lifetime                                                |
+| --------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| TOTP secret           | `two_factor.secret`                                                                             | **Encrypted** with the server secret (`symmetricEncrypt`, key from `OTA_SECRET_KEY`). Test: `auth-2fa.test.ts` "the two_factor row holds neither the TOTP secret nor any backup code in plain form" (neither the base32 secret nor its raw bytes) | Until two-factor is disabled                            |
+| Backup codes          | `two_factor.backup_codes`                                                                       | **Encrypted** by default (`storeBackupCodes: 'encrypted'`, `plugins/two-factor/index.mjs` line 61). Same test: the column contains none of the 10 backup codes returned when two-factor is enabled                                                | Single-use each; replaced when new codes are generated  |
+| Pending sign-in       | `verification` row `2fa-<random>` (value: the user ID) and its attempt counter `2fa-attempts-…` | Identifier **hashed** (`verification.storeIdentifier: 'hashed'`); the value is a user ID, not a credential. The browser holds the identifier in the `two_factor` cookie, signed with the server secret                                            | 10 minutes, deleted when the code completes the sign-in |
+| Trusted-device cookie | Not issued                                                                                      | **Not stored**: `accountSecurity` (`src/auth/account-security.ts`) forces `trustDevice: false` on the verify routes, so every sign-in asks for the code. Test: "trust this device is ignored"                                                     | —                                                       |
+
+- Once two-factor is on, every sign-in method asks for the code (spec 5.1): the twoFactor plugin
+  does it for password sign-in; `accountSecurity` turns a Google or GitHub sign-in (redirect
+  callback or ID token) into the same pending sign-in, removing the session the provider sign-in
+  created.
+- The verify routes are limited like password sign-in (5 failures per minute per IP and per the
+  pending user's email, then lockout), keyed by the email of the pending sign-in read from the
+  signed `two_factor` cookie (`pendingSignInEmail`).
 
 ## Not secrets, for completeness
 

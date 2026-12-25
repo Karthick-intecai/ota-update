@@ -5,6 +5,7 @@ import type { Config } from './config';
 import type { Db } from './db/client';
 import { HealthController } from './health/health.controller';
 import { MeController } from './me/me.controller';
+import { SecurityController } from './me/security.controller';
 import { AUTH, CONFIG, DB } from './tokens';
 
 export interface AppDeps {
@@ -19,7 +20,7 @@ export class AppModule {
   static forRoot(deps: AppDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, MeController, ProvidersController],
+      controllers: [HealthController, MeController, SecurityController, ProvidersController],
       providers: [
         { provide: CONFIG, useValue: deps.config },
         { provide: DB, useValue: deps.db },

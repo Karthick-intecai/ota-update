@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { withTenant } from '../src/db/client';
 import { createOrg } from '../src/db/definer';
@@ -23,6 +23,9 @@ import {
 } from './helpers/fake-providers';
 import { mailpit } from './helpers/mailpit';
 import { request, sessionCookieFor, signIn, signUp, signUpVerified } from './helpers/users';
+
+/** The pre-takeover guard's security event; sign-ins write their own events (Task 6). */
+const REMOVED = 'account.unverified_password_removed';
 
 let t: TestApp;
 let fake: FakeProviders;
@@ -178,7 +181,7 @@ describe('pre-takeover guard (spec 5.1)', () => {
     const events = await ownerDb()
       .select()
       .from(securityEvents)
-      .where(eq(securityEvents.userId, squatted.id));
+      .where(and(eq(securityEvents.userId, squatted.id), eq(securityEvents.action, REMOVED)));
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       action: 'account.unverified_password_removed',
@@ -188,7 +191,13 @@ describe('pre-takeover guard (spec 5.1)', () => {
     expect(['127.0.0.1', '::1', '::ffff:127.0.0.1']).toContain(events[0]!.ip);
 
     // …and mirrored into the audit log of the user's organization.
-    const audit = await withTenant(ownerDb(), orgId, (tx) => tx.select().from(auditEvents));
+    // (The sign-ins themselves are recorded too, as `security.signin.succeeded`.)
+    const audit = await withTenant(ownerDb(), orgId, (tx) =>
+      tx
+        .select()
+        .from(auditEvents)
+        .where(eq(auditEvents.action, `security.${REMOVED}`)),
+    );
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({
       action: 'security.account.unverified_password_removed',
@@ -241,7 +250,7 @@ describe('pre-takeover guard (spec 5.1)', () => {
     const events = await ownerDb()
       .select()
       .from(securityEvents)
-      .where(eq(securityEvents.userId, squatted.id));
+      .where(and(eq(securityEvents.userId, squatted.id), eq(securityEvents.action, REMOVED)));
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       action: 'account.unverified_password_removed',
@@ -260,7 +269,9 @@ describe('pre-takeover guard (spec 5.1)', () => {
     await oauthSignIn(t, 'github');
 
     expect((await request(t, '/v1/me', { cookie: existing.cookie })).status).toBe(200);
-    expect(await ownerDb().select().from(securityEvents)).toHaveLength(0);
+    expect(
+      await ownerDb().select().from(securityEvents).where(eq(securityEvents.action, REMOVED)),
+    ).toHaveLength(0);
   });
 });
 

@@ -167,13 +167,45 @@ function keys(ip: string, email: string): string[] {
   return [`ip:${ip}`, emailKey(email)];
 }
 
-/** The IP and email of a password sign-in request, or `undefined` for any other request. */
-function signInAttempt(request: FastifyRequest): { ip: string; email: string } | undefined {
+/** The two-factor verify routes, limited like password sign-in. */
+export const TWO_FACTOR_VERIFY_PATHS = new Set([
+  '/api/auth/two-factor/verify-totp',
+  '/api/auth/two-factor/verify-backup-code',
+]);
+
+export interface SignInLimiterOptions {
+  /**
+   * The email of the user whose sign-in is waiting for its second factor, read from the request's
+   * signed two-factor cookie, or `undefined` when there is no such pending sign-in.
+   */
+  pendingSignInEmail?: (request: FastifyRequest) => Promise<string | undefined>;
+}
+
+interface Attempt {
+  ip: string;
+  email: string;
+}
+
+/**
+ * The IP and email a sign-in step is limited by, or `undefined` for any other request: a
+ * password sign-in by its `email`, a two-factor code by the email of the pending sign-in.
+ */
+async function attemptOf(
+  request: FastifyRequest,
+  options: SignInLimiterOptions,
+): Promise<Attempt | undefined> {
   if (request.method !== 'POST') return undefined;
   // The path Better Auth will route, so no spelling of it (`/api/auth/./sign-in/email`) slips by.
-  if (authRequestUrl(request).pathname !== SIGN_IN_PATH) return undefined;
-  const email = (request.body as { email?: unknown } | undefined)?.email;
-  return typeof email === 'string' ? { ip: request.ip, email } : undefined;
+  const path = authRequestUrl(request).pathname;
+  if (path === SIGN_IN_PATH) {
+    const email = (request.body as { email?: unknown } | undefined)?.email;
+    return typeof email === 'string' ? { ip: request.ip, email } : undefined;
+  }
+  if (TWO_FACTOR_VERIFY_PATHS.has(path) && options.pendingSignInEmail) {
+    const email = await options.pendingSignInEmail(request);
+    return email ? { ip: request.ip, email } : undefined;
+  }
+  return undefined;
 }
 
 /**
@@ -191,22 +223,28 @@ function asksForSecondFactor(payload: unknown): boolean {
 }
 
 /**
- * Applies `limiter` to `POST /api/auth/sign-in/email`. A `preHandler` reserves an attempt, or
- * refuses a locked or full IP or email with `429` and `Retry-After`. Before the answer is sent,
- * the reservation ends: a `401` (wrong email or password) is confirmed as a failure; anything else
- * gives it back, and a completed `200` also clears the email key. A `200` that still asks for the
- * second factor, or a `403` for an unverified email, counts neither way.
+ * Applies `limiter` to `POST /api/auth/sign-in/email` and, given `pendingSignInEmail`, to the
+ * two-factor verify routes (keyed on the IP and the email of the pending sign-in). A `preHandler`
+ * reserves an attempt, or refuses a locked or full IP or email with `429` and `Retry-After`.
+ * Before the answer is sent, the reservation ends: a `401` (wrong email, password or code) is
+ * confirmed as a failure; anything else gives it back, and a completed `200` also clears the
+ * email key. A `200` that still asks for the second factor, or a `403` for an unverified email,
+ * counts neither way.
  */
-export function applySignInLimiter(fastify: FastifyInstance, limiter: SignInLimiter): void {
+export function applySignInLimiter(
+  fastify: FastifyInstance,
+  limiter: SignInLimiter,
+  options: SignInLimiterOptions = {},
+): void {
   /** Requests holding a reservation, so each one ends exactly once (and a 429 holds none). */
-  const reserved = new WeakSet<FastifyRequest>();
+  const reserved = new WeakMap<FastifyRequest, Attempt>();
 
   fastify.addHook('preHandler', async (request, reply) => {
-    const attempt = signInAttempt(request);
+    const attempt = await attemptOf(request, options);
     if (!attempt) return;
     const { allowed, retryAfterSec } = await limiter.check(attempt.ip, attempt.email);
     if (allowed) {
-      reserved.add(request);
+      reserved.set(request, attempt);
       return;
     }
     return reply
@@ -221,8 +259,9 @@ export function applySignInLimiter(fastify: FastifyInstance, limiter: SignInLimi
   });
 
   fastify.addHook('onSend', async (request, reply, payload) => {
-    if (!reserved.delete(request)) return payload;
-    const attempt = signInAttempt(request)!;
+    const attempt = reserved.get(request);
+    if (!attempt) return payload;
+    reserved.delete(request);
     if (reply.statusCode === 401) {
       await limiter.fail(attempt.ip, attempt.email);
     } else {

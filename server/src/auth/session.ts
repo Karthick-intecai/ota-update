@@ -4,8 +4,14 @@ import type { Auth } from './auth';
 
 export type AuthSession = NonNullable<Awaited<ReturnType<Auth['api']['getSession']>>>;
 
-function apiError(status: HttpStatus, code: string, message: string): HttpException {
-  return new HttpException({ error: { code, message } }, status);
+/** An error with the Global Constraints body. Task 7's `ApiError` and filter replace it. */
+export function apiError(
+  status: HttpStatus,
+  code: string,
+  message: string,
+  fields?: { path: string; message: string }[],
+): HttpException {
+  return new HttpException({ error: { code, message, ...(fields && { fields }) } }, status);
 }
 
 /**

@@ -25,21 +25,24 @@ export interface SecurityEvent {
 
 /**
  * Writes a `security_events` row for the user and mirrors it into the audit log of each
- * organization the user belongs to, as action `security.<action>` (spec 5.7). Pass the caller's
- * transaction when the event belongs to a change made in it, so both commit or neither does.
+ * organization the user belongs to, as action `security.<action>` (spec 5.7), both in one
+ * transaction (a savepoint when `db` is already a transaction). Pass the caller's transaction
+ * when the event belongs to a change made in it, so the change and its events commit together.
  */
 export async function recordSecurityEvent(db: Db | Tx, e: SecurityEvent): Promise<void> {
   const details = e.details ?? {};
-  await db.insert(securityEvents).values({
-    userId: e.userId,
-    action: e.action,
-    ip: e.ip ?? null,
-    userAgent: e.userAgent ?? null,
-    details,
-  });
-  await auditMirrorSecurityEvent(db, e.userId, `security.${e.action}`, {
-    ...details,
-    ...(e.ip !== undefined && { ip: e.ip }),
-    ...(e.userAgent !== undefined && { userAgent: e.userAgent }),
+  await db.transaction(async (tx) => {
+    await tx.insert(securityEvents).values({
+      userId: e.userId,
+      action: e.action,
+      ip: e.ip ?? null,
+      userAgent: e.userAgent ?? null,
+      details,
+    });
+    await auditMirrorSecurityEvent(tx, e.userId, `security.${e.action}`, {
+      ...details,
+      ...(e.ip !== undefined && { ip: e.ip }),
+      ...(e.userAgent !== undefined && { userAgent: e.userAgent }),
+    });
   });
 }

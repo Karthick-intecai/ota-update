@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module';
+import { pendingSignInEmail } from './auth/account-security';
 import { createAuth } from './auth/auth';
 import { mountAuth } from './auth/mount';
 import { applySignInLimiter, SignInLimiter } from './auth/rate-limit';
@@ -33,7 +34,10 @@ export async function createApp(
     { logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
   );
   const fastify = app.getHttpAdapter().getInstance();
-  applySignInLimiter(fastify, new SignInLimiter(db));
+  applySignInLimiter(fastify, new SignInLimiter(db), {
+    pendingSignInEmail: async (request) =>
+      pendingSignInEmail(await auth.$context, request.headers.cookie),
+  });
   mountAuth(fastify, auth);
   fastify.addHook('onClose', async () => {
     mailer.close();
