@@ -317,7 +317,7 @@
       | { kind: 'ci'; tokenId: string; orgId: string; projectId: string; scopes: CiScope[] };
     type CiScope = { env: EnvName; actions: ('read'|'publish')[] };
     ```
-  - `type Permission = 'org.read'|'member.read'|'org.create'|'org.rename'|'org.transfer'|'member.manage'|'member.manage_admins'|'invitation.manage'|'project.write'|'app.write'|'channel.write'|'key.write'|'ci_token.manage'|'env.act'|'user.self'|'session.manage'|'device.approve'|'account.manage'`
+  - `type Permission = 'org.read'|'member.read'|'org.create'|'org.rename'|'org.transfer'|'member.manage'|'member.manage_admins'|'invitation.manage'|'project.write'|'app.write'|'channel.write'|'catalog.delete'|'key.write'|'ci_token.manage'|'env.act'|'user.self'|'session.manage'|'device.approve'|'account.manage'`
   - **Non-org permissions** need no role:
     - `user.self`: a session or PAT, never CI. Covers `GET /v1/me` and listing or revoking your own tokens; a PAT may revoke only itself, enforced in the service.
     - `session.manage`: session only. Covers listing and revoking sessions, and security events.
@@ -327,6 +327,7 @@
   - `ROLE_ALLOWS: Record<Role, Permission[]>`, exactly spec §5.3:
     - `env.act` and `channel.write` on production need admin or above
     - `member.manage_admins`, `org.rename` and `org.transfer` are owner only
+    - `catalog.delete` (delete projects and apps) is admin and owner only (Ruling R4)
   - `SESSION_ONLY: Permission[] = ['invitation.manage','member.manage','member.manage_admins','org.rename','org.transfer','ci_token.manage','session.manage','device.approve','account.manage']`
   - `NEEDS_FRESH: Permission[] = ['member.manage','member.manage_admins','org.transfer','ci_token.manage','key.write','account.manage']`. `key.write` applies to sessions only; a PAT is allowed.
   - `decide(input: { principal: Principal; role?: Role; permission: Permission; env?: EnvName }): 'allow'|'forbidden'|'reauth_required'`, a pure function
@@ -421,8 +422,8 @@
 
 **Interfaces:**
 - Produces:
-  - **Projects:** `POST|GET /v1/orgs/:org/projects`; `GET|PATCH|DELETE /v1/orgs/:org/projects/:project`. Create and rename need `project.write`; delete needs admin (`project.write` + role ≥ admin, enforced in the service). Deleting a project deletes its apps; it's allowed while none of them has releases, which until build 2 is always.
-  - **Apps:** `POST|GET …/projects/:project/apps {name, slug, framework: 'expo'|'react-native', platforms: ('android'|'ios')[] (1–2, unique)}`. Creating an app also creates 3 environments, each with a `default` channel, in one transaction. `GET|PATCH|DELETE …/apps/:app`. Delete is admin; while no releases exist it always succeeds.
+  - **Projects:** `POST|GET /v1/orgs/:org/projects`; `GET|PATCH|DELETE /v1/orgs/:org/projects/:project`. Create and rename need `project.write`; delete needs `catalog.delete` (admin and owner, Ruling R4, enforced by the guard). Deleting a project deletes its apps; it's allowed while none of them has releases, which until build 2 is always.
+  - **Apps:** `POST|GET …/projects/:project/apps {name, slug, framework: 'expo'|'react-native', platforms: ('android'|'ios')[] (1–2, unique)}`. Creating an app also creates 3 environments, each with a `default` channel, in one transaction. `GET|PATCH|DELETE …/apps/:app`. Delete needs `catalog.delete` (admin and owner, Ruling R4, enforced by the guard); while no releases exist it always succeeds.
   - **Environments:** `GET …/apps/:app/environments` → `[{ name, channels: [{ name }] }]`.
   - **Channels:**
     - `POST …/environments/:env/channels {name}` and `DELETE …/channels/:channel`
