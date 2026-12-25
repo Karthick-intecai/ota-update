@@ -76,6 +76,19 @@ Throwaway code in `poc/`. The goal is answers, not product. Order is chosen so t
 
 **POC 3 outcome (2026-12-24): patches YES, signing stays Ed25519.** Measured on 10 release-to-release updates (13 consecutive releases) of Bluesky's open-source app (Expo 54–58 / React Native 0.81–0.88, each built with its own `hermesc`): a bsdiff patch built with `hermesc -base-bytecode` is a median **13.8%** of the brotli full bundle (6.1–24.0%; rule: ship iff < 30%), about 1 MB instead of 7.5 MB. Plain bsdiff (38.7%) fails, so the pipeline must compile each release against its patch base; a chained patch measured 8.3%. React Native minor upgrades changed Hermes's bytecode version and broke patching entirely (2 of 12 pairs; the old app can't load the new bundle), so patches never cross a runtime version. With R8, BouncyCastle is **36 KB** of dex (not POC 2's 3.48 MB) and Ed25519 verifies in **3.3 ms** on the API 30 emulator: keep Ed25519; Expo stays RSA, so the platform manages two key types. For the MVP: build patches at publish time (bsdiff took 15–134 s per bundle), make each release's `-base-bytecode` build its one canonical binary (full download and next base), keep each store build's embedded bundle as a base, always keep the full bundle as a fallback, boot a `-base-bytecode` build in a real app before the patch worker depends on it, and measure `bspatch` on real low-end phones. See [`docs/research/poc/poc-3-measurements.md`](research/poc/poc-3-measurements.md).
 
+**POC 4 outcome (2026-12-25): PASS, one release model feeds both device protocols.**
+- **One model, two protocols:** a framework-neutral model (`apps`/`releases`/`artifacts`/`deployments` in Postgres, content-addressed blobs in SeaweedFS) served the stock `expo-updates` client and POC 2's engine through two thin facades. Each facade signs its own reply: RSA for Expo, Ed25519 for native.
+- **One record, both facades:** a test fetched one release row through both, with both signatures verified and identical bytes.
+- **Real apps:** on the Android 17 emulator, the Expo SDK 58 app and the bare RN app each installed a release, rolled back and re-released from the one backend (8/8).
+- **Extensibility:** a third adapter (`adapter-web`) was added with an empty diff over the CLI core and the backend.
+- **For the MVP:**
+  - **Signing keys:** decide where they live before designing the release pipeline. Server-side signing is what lets facades translate one record. Customer-held keys would mean the CLI signs each protocol's manifest at publish time.
+  - **Engine URLs:** version the engine's URL layout together with `native-v1`.
+  - **Adapters:** ship them as compiled npm packages.
+  - **Expo:** support runtime-version policies.
+
+See [`docs/research/poc/poc-4-release-model.md`](research/poc/poc-4-release-model.md).
+
 Deferred to before their V1 slot (not MVP-blocking): Lynx, native Kotlin/Swift content, Flutter content.
 
 **Decision gate:** if POC 2 can't hit zero bricks, the MVP becomes **Expo only** and the RN engine moves to V1.
