@@ -589,7 +589,7 @@
 ### Task 15: Docs, roadmap note and final checks
 
 **Files:**
-- Create: `server/README.md` (setup: `scripts/setup-env.sh` → `docker compose up -d --wait` → `db:setup` → `db:migrate` → `dev`; how to create the Google and GitHub OAuth apps with exact callback URLs `${OTA_PUBLIC_URL}/api/auth/callback/google` and `/github`; Mailpit UI)
+- Create: `server/README.md` (setup: `scripts/setup-env.sh` → `docker compose up -d --wait` → `db:setup` → `db:migrate` → `dev`; how to create the Google and GitHub OAuth apps with exact callback URLs `${OTA_PUBLIC_URL}/api/auth/callback/google` and `/github`; Mailpit UI; a deploy note for a Postgres where `db:setup` can't run as superuser: an admin role must run `GRANT SET ON PARAMETER ota.org_id TO ota_owner` once, after creating the roles and before `db:migrate`, or the migration fails with 42501, as the Postgres note in `infra/README.md` explains)
 - Modify: `docs/ROADMAP.md` (add a Phase 2.1 status line under Phase 2 with a link to the spec)
 
 - [ ] **Step 1: Run the full checks.** Run: `pnpm lint && pnpm typecheck && npx turbo run test --force && pnpm build`. Expected: all pass, 0 cached.
