@@ -160,7 +160,7 @@ The release pipeline (build 2), the Expo adapter (3), the CLI (4), the React Nat
 - **Secrets the auth library stores (my call):** anti-goal 3 covers them too.
   - Google and GitHub access and refresh tokens are **not kept**: we only need the identity at sign-in. If the library insists on storing them, they are encrypted with `OTA_SECRET_KEY`.
   - Session, verification and reset values are stored **hashed** where Better Auth supports it.
-  - Plan task 1 verifies the pinned version's behaviour. Any value it can't hash is listed in the plan as an accepted exception, with its lifetime (minutes to days, single-use where applicable).
+  - The plan's sign-in task verifies the pinned version's behaviour. Any value it can't hash is listed in the plan as an accepted exception, with its lifetime (minutes to days, single-use where applicable).
 - **Email sending:** SMTP through `nodemailer`. Locally that's Mailpit, a mail catcher added to `infra/docker-compose.yml` with web UI port 8025 and SMTP port 1025; nothing leaves the Mac. A real provider is chosen at beta operations.
 
 **Minimal auth pages** (in `dashboard/`, Next.js, unstyled beyond basic layout):
@@ -399,7 +399,7 @@ The server refuses to start if `OTA_SECRET_KEY` is missing or short, or if the a
 All six questions were settled as my calls and are written into the sections above:
 1. Pre-org lookups through allowlisted `SECURITY DEFINER` functions; the URL names an org, the credential proves it (§2 goal 8, §5.8).
 2. Pre-takeover guard: link, verify, delete the unverified password, revoke sessions (§5.1).
-3. The library's secrets fall under anti-goal 3: no OAuth tokens kept, values hashed where supported, exceptions listed by plan task 1. Personal tokens and the device flow are ours (§4.1, §5.1, §5.5).
+3. The library's secrets fall under anti-goal 3: no OAuth tokens kept, values hashed where supported, exceptions listed by the plan's sign-in task. Personal tokens and the device flow are ours (§4.1, §5.1, §5.5).
 4. Production channels are admin+ (§5.2, §5.3).
 5. The personal-token allow and deny lists (§5.5).
 6. Recent sign-in within 15 minutes for sensitive browser actions (§5.1).
