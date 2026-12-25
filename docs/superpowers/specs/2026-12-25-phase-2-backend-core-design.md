@@ -35,7 +35,7 @@ The release pipeline (build 2), the Expo adapter (3), the CLI (4), the React Nat
 6. **App public signing keys:** register, list, retire. Private keys never touch the server.
 7. **An append-only audit log** of every change: who, what, when, from which token or session.
 8. **Tenant isolation, two walls:**
-   - in code, the tenant comes from the credential and never from the URL
+   - in code, the URL may *name* an organization, but only the credential can prove access to it: a membership for a user, or the token's project for a CI token. The database is told the organization only after that check
    - in Postgres, row-level security (RLS) blocks cross-tenant rows even if the code has a bug
    - a test suite tries to break both on purpose
 
@@ -62,7 +62,7 @@ The release pipeline (build 2), the Expo adapter (3), the CLI (4), the React Nat
 ## 3. Constraints
 
 - **Stack (Phase 0):**
-  - `server/` is NestJS 11 on the Fastify adapter, TypeScript, tested with Vitest through `app.inject()`
+  - `server/` is NestJS (the repo's `@nestjs/*` ^12.7.4) on the Fastify adapter, TypeScript, tested with Vitest through `app.inject()`
   - Node 24 (the Mac has v24.17.0)
   - PostgreSQL 17 from `infra/docker-compose.yml`
 - **Local first:** no cloud accounts. Email goes to a local mail catcher. Google and GitHub sign-in work locally once the user creates two free OAuth apps; automated tests never call Google or GitHub.
@@ -87,7 +87,7 @@ The release pipeline (build 2), the Expo adapter (3), the CLI (4), the React Nat
 
 - **Better Auth owns:** users, linked sign-in accounts, sessions, verification tokens, two-factor and device-authorization state.
 - **We own:** organizations, membership, roles, invitations, projects, apps, keys, tokens and the audit log, in our own tables with RLS.
-- **Not used:** Better Auth's organization and API-key plugins. Tenancy is ours (anti-goal 5).
+- **Not used:** Better Auth's organization, API-key and device-authorization plugins. Tenancy, tokens and the CLI login flow are ours (anti-goal 5). The device flow is a small RFC 8628 subset in our own tables (§5.5), so a CLI token is never a Better Auth session.
 - **Mounting (my call):** Better Auth mounts directly on the Fastify instance under `/api/auth/*`, following its official Fastify guide, rather than through the community NestJS package. That avoids the beta Fastify path. A NestJS guard reads the session or token for our own routes.
 - **Version (my call):** pinned to the current stable release (the docs show 1.6 stable, 1.8 beta), never a beta.
 
@@ -126,6 +126,14 @@ The release pipeline (build 2), the Expo adapter (3), the CLI (4), the React Nat
   - A password sign-up must click an emailed verification link before it can use any organization endpoint. The link expires in 24 hours and can be resent.
   - Google and GitHub sign-ins count as verified only when the provider says the email is verified.
 - **Account linking:** if a signed-in user, or a new sign-in, presents a *verified* email that matches an existing user, the provider is linked to that user. An unverified email never links. A password sign-up whose email already belongs to an OAuth user gets "sign in with Google/GitHub, then add a password from settings", never a silent merge.
+- **Pre-takeover guard (my call):** someone may sign up with a password using a victim's email and never verify it. If a *verified* Google or GitHub sign-in later matches that unverified user:
+  - the sign-in is linked
+  - the email becomes verified
+  - the unverified password is **deleted**
+  - every existing session of that user is revoked
+  - a security event is recorded
+
+  So the squatter's password stops working. Tests cover this path against the fake OAuth server.
 - **Passwords:**
   - hashed with argon2id, never logged
   - 10 to 128 characters
@@ -142,6 +150,17 @@ The release pipeline (build 2), the Expo adapter (3), the CLI (4), the React Nat
   - an HTTP-only, `Secure` (outside local dev), `SameSite=Lax` cookie for the browser
   - 7 days, sliding
   - users can list and revoke their own sessions
+- **Recent sign-in for sensitive actions (my call, threat T2):** these browser actions need a sign-in, including the two-factor code if enabled, within the last 15 minutes:
+  - changing a member's role, removing a member, transferring ownership
+  - creating a CI token
+  - registering or retiring a key
+  - enabling or disabling two-factor, changing a password
+
+  Otherwise the API answers `403 reauth_required`, and the page sends the user through sign-in again. No new page is needed.
+- **Secrets the auth library stores (my call):** anti-goal 3 covers them too.
+  - Google and GitHub access and refresh tokens are **not kept**: we only need the identity at sign-in. If the library insists on storing them, they are encrypted with `OTA_SECRET_KEY`.
+  - Session, verification and reset values are stored **hashed** where Better Auth supports it.
+  - Plan task 1 verifies the pinned version's behaviour. Any value it can't hash is listed in the plan as an accepted exception, with its lifetime (minutes to days, single-use where applicable).
 - **Email sending:** SMTP through `nodemailer`. Locally that's Mailpit, a mail catcher added to `infra/docker-compose.yml` with web UI port 8025 and SMTP port 1025; nothing leaves the Mac. A real provider is chosen at beta operations.
 
 **Minimal auth pages** (in `dashboard/`, Next.js, unstyled beyond basic layout):
@@ -184,7 +203,7 @@ organization
 - **Channel:**
   - a name unique within its environment, matching `^[a-z0-9][a-z0-9._-]{0,62}$`
   - what a device build points at (Expo's `expo-channel-name` header, or the RN engine's configured channel)
-  - developers and above can add and remove channels; `default` can't be removed
+  - developers can add and remove channels in development and staging; production channels need admin or owner (my call: production is admin-only everywhere). `default` can't be removed
 - **IDs:** public IDs are prefixed random strings (for example `org_…`, `prj_…`, `app_…`), so a pasted ID reveals its type. The database uses UUIDs internally.
 
 ### 5.3 Roles and permissions
@@ -194,7 +213,8 @@ Organization-level roles. The **developer / production** split is my call: anyon
 | Action | viewer | developer | admin | owner |
 |---|:-:|:-:|:-:|:-:|
 | Read org, projects, apps, environments, channels, keys, members, audit log | ✔ | ✔ | ✔ | ✔ |
-| Create/rename projects and apps; add/remove channels | | ✔ | ✔ | ✔ |
+| Create/rename projects and apps; add/remove channels in **development / staging** | | ✔ | ✔ | ✔ |
+| Add/remove channels in **production** | | | ✔ | ✔ |
 | Act on **development / staging** (later builds: publish, roll out, roll back) | | ✔ | ✔ | ✔ |
 | Act on **production** | | | ✔ | ✔ |
 | Register/retire app public keys | | | ✔ | ✔ |
@@ -225,10 +245,16 @@ Two kinds, both bearer tokens.
 | Expiry | 90 days, renewable by logging in again | required, 1–365 days |
 | Revocation | user lists and revokes their own; signing out with `ota logout` revokes it | admin or owner revokes; revocation takes effect on the next request |
 
-**Device flow (CLI login):**
-1. The CLI calls `POST /api/auth/device/code` and gets a user code and verification URL.
-2. The user opens the URL, signs in with any method and approves.
-3. The CLI polls and receives a personal token.
+**Device flow (CLI login),** our own RFC 8628 subset:
+1. The CLI calls `POST /v1/device/code` and gets:
+   - a `device_code`
+   - a short `user_code` (8 characters, no look-alike letters)
+   - a verification URL
+   - an interval of 5 seconds
+   - an expiry of 10 minutes
+2. The user opens the URL, signs in with any method, checks the code and approves or denies. Approving needs a browser session; a token can't approve.
+3. The CLI polls `POST /v1/device/token`. Until approval it gets `authorization_pending`, then `slow_down` if it polls too fast, `access_denied` or `expired_token`. On approval it gets the `ota_pat_…` token exactly once.
+4. Device and user codes are stored hashed, used once, and rate-limited.
 
 **Token storage:**
 - Format `ota_pat_<random>` and `ota_ci_<random>`, with 32 bytes of randomness.
@@ -237,7 +263,15 @@ Two kinds, both bearer tokens.
 - `last_used_at` is updated at most once a minute.
 
 **Rules:**
-- A personal token can't create CI tokens or change members (it can read them). Those need a browser session. This limits what a stolen laptop token can do.
+- **What a personal token can do (my call):** anything the user's role allows on organizations, projects, apps, environments, channels and keys. That includes creating an organization, and registering or retiring keys (the CLI's `ota keys init` needs it). Publishing, rolling out and rolling back come in later builds, under the same role rules.
+- **What it can't do,** which needs a browser session instead:
+  - send, resend or revoke invitations
+  - change roles, remove members, transfer ownership, rename the organization
+  - create or revoke CI tokens
+  - manage sessions, passwords, two-factor, or other personal tokens (it *can* revoke itself, `ota logout`)
+  - approve a device login
+
+  This limits what a stolen laptop token can do. The credential type (browser session, personal token, CI token) is the third dimension of the permissions matrix test.
 - A CI token can never act outside its project or its listed environments, whatever role its creator had.
 
 ### 5.6 App public signing keys
@@ -274,6 +308,29 @@ Two kinds, both bearer tokens.
 - Every org-scoped route resolves the organization from the URL (`/v1/orgs/:orgSlug/...`) and then checks the caller's membership or token scope. It returns **404, not 403,** for organizations the caller isn't in, so existence isn't revealed.
 - A CI token's project fixes its organization. A CI token used on a URL for another organization or project gets 404.
 
+**Lookups before the organization is known (my call).** A few paths must read access rows before `ota.org_id` can be set, or across organizations:
+- finding a CI token by its hash
+- listing my organizations
+- resolving `:orgSlug` and checking my membership
+- creating an organization
+- accepting an invitation
+- mirroring a security event into my organizations
+
+They go through a short, fixed list of `SECURITY DEFINER` functions owned by `ota_owner`:
+- `auth_resolve_ci_token(hash)`
+- `auth_member_orgs(user_id)`
+- `auth_resolve_membership(org_slug, user_id)`
+- `auth_create_org(user_id, name, slug)`
+- `auth_accept_invitation(token_hash, user_id, verified_email)`
+- `audit_mirror_security_event(user_id, event)`
+
+Each one:
+- takes the minimum input and returns the minimum columns, never a whole table
+- has `search_path` pinned
+- is executable by `ota_app` only through `EXECUTE` grants
+
+A guard test fails if any `SECURITY DEFINER` function exists outside this allowlist. Every other tenant read and write goes through RLS.
+
 **Wall 2: Postgres RLS.**
 - Every tenant table carries `org_id`, including child tables such as channels and keys (denormalized on purpose).
 - RLS is `ENABLE`d and `FORCE`d with the policy `org_id = current_setting('ota.org_id')::uuid`, for all commands.
@@ -288,7 +345,8 @@ Two kinds, both bearer tokens.
 - Direct SQL as `ota_app`:
   - with `ota.org_id` set to org A, org B's rows aren't visible and inserts with org B's ID fail
   - with no setting, no rows are visible
-- A guard test fails if a new table in the schema has an `org_id` column without RLS enabled and forced.
+- A guard test fails if a new table in the schema has an `org_id` column without RLS enabled and forced, or if a `SECURITY DEFINER` function exists outside the allowlist.
+- Each allowlisted function is tested with another organization's or user's input, and must return nothing.
 
 ### 5.9 API shape
 
@@ -301,6 +359,7 @@ Two kinds, both bearer tokens.
   - **Projects and apps:** `POST|GET /v1/orgs/:org/projects`; `…/projects/:project/apps`; `…/apps/:app`
   - **Under an app:** `…/apps/:app/environments`; `…/environments/:env/channels`; `…/apps/:app/keys`
   - **Tokens:** `POST|GET|DELETE /v1/orgs/:org/projects/:project/ci-tokens`; `GET|DELETE /v1/me/tokens`
+  - **CLI login:** `POST /v1/device/code`; `POST /v1/device/token`; `POST /v1/device/approve`, a browser session only
   - **Logs:** `GET /v1/orgs/:org/audit-events`; `GET /v1/me/security-events`
 - An OpenAPI document is generated from the route schemas and served at `/v1/openapi.json`, so the CLI and dashboard builds have a contract.
 
@@ -334,6 +393,16 @@ The server refuses to start if `OTA_SECRET_KEY` is missing or short, or if the a
 - How the auth pages look (functional and plain).
 - Exact OpenAPI generation library.
 - Exact Better Auth configuration calls, as long as the rules in §5.1 hold.
+
+## 6a. Builder-check answers (2026-12-25)
+
+All six questions were settled as my calls and are written into the sections above:
+1. Pre-org lookups through allowlisted `SECURITY DEFINER` functions; the URL names an org, the credential proves it (§2 goal 8, §5.8).
+2. Pre-takeover guard: link, verify, delete the unverified password, revoke sessions (§5.1).
+3. The library's secrets fall under anti-goal 3: no OAuth tokens kept, values hashed where supported, exceptions listed by plan task 1. Personal tokens and the device flow are ours (§4.1, §5.1, §5.5).
+4. Production channels are admin+ (§5.2, §5.3).
+5. The personal-token allow and deny lists (§5.5).
+6. Recent sign-in within 15 minutes for sensitive browser actions (§5.1).
 
 ## 7. Open questions for later builds (not blocking this one)
 
