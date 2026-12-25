@@ -261,6 +261,20 @@ describe('polling and approval', () => {
     });
   });
 
+  test('a session whose email is unverified cannot approve: 403 email_unverified', async () => {
+    const code = await newCode();
+    const bob = await makeUser(t, 'bob@example.com');
+    await ownerDb().execute(sql`update "user" set email_verified = false where id = ${bob.userId}`);
+    const res = await decide(code.user_code, 'approve', bob);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: { code: 'email_unverified', message: expect.any(String) },
+    });
+    expect(await (await poll(code.device_code)).json()).toEqual({
+      error: 'authorization_pending',
+    });
+  });
+
   test('without a session, approving is 401', async () => {
     const code = await newCode();
     expect((await decide(code.user_code, 'approve', {})).status).toBe(401);
