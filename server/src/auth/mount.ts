@@ -23,8 +23,9 @@ function passwordField(body: Record<string, unknown>): string {
  * Mounts Better Auth on Fastify, as its Fastify guide does: one catch-all route on `/api/auth/*`
  * that turns the request into a WHATWG `Request` for `auth.handler` and copies the `Response`
  * back. On the way in, an `email` field is normalized (trimmed and lowercased) so every flow
- * treats `" User@Example.COM "` as `user@example.com`. Also enables CORS with credentials for
- * the trusted origins (the dashboard) on every route.
+ * treats `" User@Example.COM "` as `user@example.com`, and `X-Forwarded-For` is replaced by the
+ * client address Fastify resolved. Also enables CORS with credentials for the trusted origins (the
+ * dashboard) on every route.
  */
 export function mountAuth(fastify: FastifyInstance, auth: Auth): void {
   const origins = auth.options.trustedOrigins as string[];
@@ -55,6 +56,10 @@ async function handle(
     if (value === undefined || DROPPED_REQUEST_HEADERS.has(key)) continue;
     for (const v of Array.isArray(value) ? value : [value]) headers.append(key, v);
   }
+  // Better Auth reads the client IP from X-Forwarded-For. It gets the address Fastify resolved
+  // (the socket, or the client behind an OTA_TRUST_PROXY proxy), never what the client claims.
+  if (request.ip) headers.set('x-forwarded-for', request.ip);
+  else headers.delete('x-forwarded-for');
   const response = await auth.handler(
     new Request(authRequestUrl(request), {
       method: request.method,

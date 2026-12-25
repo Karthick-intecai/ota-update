@@ -1,5 +1,6 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Auth } from './auth/auth';
+import { ProvidersController } from './auth/providers.controller';
 import type { Config } from './config';
 import type { Db } from './db/client';
 import { HealthController } from './health/health.controller';
@@ -18,7 +19,7 @@ export class AppModule {
   static forRoot(deps: AppDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, MeController],
+      controllers: [HealthController, MeController, ProvidersController],
       providers: [
         { provide: CONFIG, useValue: deps.config },
         { provide: DB, useValue: deps.db },
