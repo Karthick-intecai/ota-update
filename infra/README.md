@@ -10,10 +10,13 @@ pnpm infra:down    # stop (data kept in named volumes; add -v to wipe)
 
 | Service | Image | Host port (default) | Local credentials |
 |---|---|---|---|
-| PostgreSQL | `postgres:17` | 5432 (`OTA_PG_PORT`) | `ota` / `ota`, db `ota` |
+| PostgreSQL | `postgres:17` | 5432 (`OTA_PG_PORT`) | superuser `ota` / `ota`, db `ota` (POCs); the server uses db `ota_server` as roles `ota_owner` / `ota_app` (see below) |
 | Valkey | `valkey/valkey:8` (AOF, `noeviction` for BullMQ) | 6379 (`OTA_VALKEY_PORT`) | none |
 | S3 (SeaweedFS) | `chrislusf/seaweedfs` | 8333 (`OTA_S3_PORT`) | access `otaadmin` / secret `otaadmin123`, bucket `ota-artifacts` |
 | ClickHouse | `clickhouse/clickhouse-server` | 8123 (`OTA_CH_HTTP_PORT`) | `ota` / `ota`, db `ota` |
+| Mail (Mailpit) | `axllent/mailpit` | SMTP 1025 (`OTA_MAIL_SMTP_PORT`), UI 8025 (`OTA_MAIL_UI_PORT`) | none |
+
+**Server database:** `bash scripts/setup-env.sh` creates `infra/.env` (role passwords, a generated `OTA_SECRET_KEY`, and `DATABASE_URL` / `DATABASE_OWNER_URL`). Then `pnpm --filter @ota/server db:setup` creates the roles and the database `ota_server`, owned by `ota_owner`. It is separate from `ota` because the POC 4 tables there (`apps`, `releases`, ...) would clash with the server schema.
 
 **Port already in use?** Copy `.env.example` to `.env` (git-ignored) and change the port. Compose reads `infra/.env` automatically.
 

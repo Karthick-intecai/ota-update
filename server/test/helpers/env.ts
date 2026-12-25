@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
+import { SERVER_DATABASE } from '../../src/db/setup-roles';
 
 /** Same local-only values as infra/.env.example, used when infra/.env doesn't set them. */
 const LOCAL_DEFAULTS = {
@@ -18,7 +19,8 @@ function infraEnv(): Record<string, string | undefined> {
 
 /**
  * Environment for tests: local defaults, overridden by infra/.env, overridden by the process
- * environment. DATABASE_URL (ota_app) and DATABASE_OWNER_URL (ota_owner) point at compose Postgres.
+ * environment. DATABASE_URL (ota_app) and DATABASE_OWNER_URL (ota_owner) point at the server's own
+ * database (`ota_server`) in compose Postgres, built the same way scripts/setup-env.sh builds them.
  */
 export function testEnv(): NodeJS.ProcessEnv {
   const merged: Record<string, string | undefined> = { ...LOCAL_DEFAULTS };
@@ -29,7 +31,7 @@ export function testEnv(): NodeJS.ProcessEnv {
   }
   const port = merged.OTA_PG_PORT;
   const url = (user: string, password: string | undefined) =>
-    `postgres://${user}:${encodeURIComponent(password ?? '')}@localhost:${port}/ota`;
+    `postgres://${user}:${encodeURIComponent(password ?? '')}@localhost:${port}/${SERVER_DATABASE}`;
   return {
     ...merged,
     NODE_ENV: 'test',

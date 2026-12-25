@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "dev": "node --watch -r @swc-node/register src/main.ts",
+    "dev": "node --watch --env-file-if-exists=../infra/.env -r @swc-node/register src/main.ts",
     "test": "vitest run",
     "lint": "eslint src test",
     "typecheck": "tsc -p tsconfig.json --noEmit",
