@@ -7,6 +7,8 @@ import type { Config } from './config';
 import type { Db } from './db/client';
 import { HealthController } from './health/health.controller';
 import { ErrorFilter } from './http/error.filter';
+import { KeysController } from './keys/keys.controller';
+import { KeysService } from './keys/keys.service';
 import type { Mailer } from './mail/mailer';
 import { MeController } from './me/me.controller';
 import { SecurityController } from './me/security.controller';
@@ -47,6 +49,7 @@ export class AppModule {
         ProjectsController,
         AppsController,
         ChannelsController,
+        KeysController,
         ...(deps.extraControllers ?? []),
       ],
       providers: [
@@ -60,6 +63,7 @@ export class AppModule {
         OrgsService,
         InvitationsService,
         CatalogService,
+        KeysService,
       ],
     };
   }

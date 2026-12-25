@@ -323,10 +323,10 @@ async function resolveProject(
   return row;
 }
 
-type AppRow = AppView & { internalId: string };
+export type AppRow = AppView & { internalId: string };
 
 /** The app `appSlug` of project `projectSlug` (through `resolveProject`), or 404. */
-async function resolveApp(
+export async function resolveApp(
   tx: Tx,
   ctx: RequestContext,
   projectSlug: string,
