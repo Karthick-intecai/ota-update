@@ -69,6 +69,18 @@ services:
       timeout: 3s
       retries: 30
 
+  mail:
+    # Mailpit: local mail catcher. SMTP on 1025 (SMTP_URL=smtp://localhost:1025), web UI and API on 8025.
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:${OTA_MAIL_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${OTA_MAIL_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   pg-data:
   valkey-data:

@@ -9,7 +9,7 @@ if ! docker info >/dev/null 2>&1; then
   exit 2
 fi
 
-SERVICES=(postgres valkey s3 clickhouse)
+SERVICES=(postgres valkey s3 clickhouse mail)
 failed=()
 for svc in "${SERVICES[@]}"; do
   cid=$(docker compose ps -q "$svc" 2>/dev/null)

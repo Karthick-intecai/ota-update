@@ -7,10 +7,11 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "lint": "eslint app test",
+    "lint": "eslint app lib test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "better-auth": "1.7.32",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

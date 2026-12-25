@@ -105,6 +105,8 @@ Production code, written test-first. Built in this order, so something usable ex
 6. **Dashboard (minimal):** apps, releases, rollout slider, pause/rollback button, update funnel (downloaded → installed → failed), team.
 7. **Beta operations:** pick hosting (VPS / managed Postgres / R2 or AWS), one region, backups, monitoring, status page, docs site, Stripe billing at the end of the beta.
 
+**Phase 2.1 status (2026-12-25): backend core built, awaiting review and merge.** `server/` has Google, GitHub and email + password sign-in (verification, reset, TOTP two-factor), organizations → projects → apps → environments → channels, the four roles, invitations, CLI (device flow) and CI tokens, public signing keys, an append-only audit log, and two-wall tenant isolation (a membership check, then forced row-level security), with minimal auth pages in `dashboard/`. 1518 server tests pass against real Postgres and Mailpit. Still open: the first CI run, once the branch is pushed, and a by-hand run of the dashboard smoke steps in [`server/README.md`](../server/README.md). Design: [`docs/superpowers/specs/2026-12-25-phase-2-backend-core-design.md`](superpowers/specs/2026-12-25-phase-2-backend-core-design.md).
+
 **Not in the MVP:** Capacitor, Lynx, native content, Flutter, observability, AI, SSO, multiple regions, a self-hosted option.
 
 ## Phase 3: Observability MVP (4–6 months)

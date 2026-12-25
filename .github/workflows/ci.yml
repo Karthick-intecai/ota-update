@@ -30,10 +30,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Compose static checks (pinned images, localhost-only ports)
         run: bash infra/test-compose.sh
-      - name: Start local infrastructure (POC 4 tests use Postgres + SeaweedFS)
+      - name: Start local infrastructure (Postgres, SeaweedFS, Mailpit, ...)
         run: docker compose -f infra/docker-compose.yml up -d --wait
       - name: Check infrastructure health
         run: bash infra/check.sh
+      - name: Create infra/.env (local role passwords, generated OTA_SECRET_KEY)
+        run: bash scripts/setup-env.sh
+      - name: Create database roles (ota_owner, ota_app) and databases (ota_server, ota_server_test)
+        run: pnpm --filter @ota/server db:setup
+      - name: Apply migrations to ota_server as ota_owner
+        run: pnpm --filter @ota/server db:migrate
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

@@ -1,5 +1,84 @@
-import { Module } from '@nestjs/common';
+import { Module, type DynamicModule, type Type } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, DiscoveryModule } from '@nestjs/core';
+import { AuditController } from './audit/audit.controller';
+import type { Auth } from './auth/auth';
+import { ProvidersController } from './auth/providers.controller';
+import { AuthzGuard } from './authz/authz.guard';
+import type { Config } from './config';
+import type { Db } from './db/client';
 import { HealthController } from './health/health.controller';
+import { ErrorFilter } from './http/error.filter';
+import { OpenApiController } from './http/openapi';
+import { KeysController } from './keys/keys.controller';
+import { KeysService } from './keys/keys.service';
+import type { Mailer } from './mail/mailer';
+import { MeController } from './me/me.controller';
+import { SecurityController } from './me/security.controller';
+import { InvitationsController } from './orgs/invitations.controller';
+import { InvitationsService } from './orgs/invitations.service';
+import { MembersController } from './orgs/members.controller';
+import { OrgsController } from './orgs/orgs.controller';
+import { OrgsService } from './orgs/orgs.service';
+import { AppsController } from './projects/apps.controller';
+import { CatalogService } from './projects/catalog.service';
+import { ChannelsController } from './projects/channels.controller';
+import { ProjectsController } from './projects/projects.controller';
+import { AUTH, CONFIG, DB, MAILER } from './tokens';
+import { CiTokensController } from './tokens/ci-tokens.controller';
+import { DeviceController } from './tokens/device.controller';
+import { DeviceService } from './tokens/device.service';
+import { PersonalTokensController } from './tokens/personal-tokens.controller';
 
-@Module({ controllers: [HealthController] })
-export class AppModule {}
+export interface AppDeps {
+  config: Config;
+  db: Db;
+  auth: Auth;
+  mailer: Mailer;
+  /** Test-only routes registered next to the real ones (under the same guard and filter). */
+  extraControllers?: Type[];
+}
+
+@Module({})
+export class AppModule {
+  /** The app with its shared services, built by `createApp`. */
+  static forRoot(deps: AppDeps): DynamicModule {
+    return {
+      module: AppModule,
+      // DiscoveryModule lets the OpenAPI document list the routes.
+      imports: [DiscoveryModule],
+      controllers: [
+        HealthController,
+        MeController,
+        SecurityController,
+        ProvidersController,
+        OrgsController,
+        MembersController,
+        InvitationsController,
+        ProjectsController,
+        AppsController,
+        ChannelsController,
+        KeysController,
+        CiTokensController,
+        PersonalTokensController,
+        DeviceController,
+        AuditController,
+        OpenApiController,
+        ...(deps.extraControllers ?? []),
+      ],
+      providers: [
+        // Every route passes AuthzGuard; every error leaves through ErrorFilter.
+        { provide: APP_GUARD, useClass: AuthzGuard },
+        { provide: APP_FILTER, useClass: ErrorFilter },
+        { provide: CONFIG, useValue: deps.config },
+        { provide: DB, useValue: deps.db },
+        { provide: AUTH, useValue: deps.auth },
+        { provide: MAILER, useValue: deps.mailer },
+        OrgsService,
+        InvitationsService,
+        CatalogService,
+        KeysService,
+        DeviceService,
+      ],
+    };
+  }
+}
