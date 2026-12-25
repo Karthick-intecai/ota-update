@@ -317,7 +317,7 @@
       | { kind: 'ci'; tokenId: string; orgId: string; projectId: string; scopes: CiScope[] };
     type CiScope = { env: EnvName; actions: ('read'|'publish')[] };
     ```
-  - `type Permission = 'org.read'|'org.create'|'org.rename'|'org.transfer'|'member.manage'|'member.manage_admins'|'invitation.manage'|'project.write'|'app.write'|'channel.write'|'key.write'|'ci_token.manage'|'env.act'|'user.self'|'session.manage'|'device.approve'|'account.manage'`
+  - `type Permission = 'org.read'|'member.read'|'org.create'|'org.rename'|'org.transfer'|'member.manage'|'member.manage_admins'|'invitation.manage'|'project.write'|'app.write'|'channel.write'|'key.write'|'ci_token.manage'|'env.act'|'user.self'|'session.manage'|'device.approve'|'account.manage'`
   - **Non-org permissions** need no role:
     - `user.self`: a session or PAT, never CI. Covers `GET /v1/me` and listing or revoking your own tokens; a PAT may revoke only itself, enforced in the service.
     - `session.manage`: session only. Covers listing and revoking sessions, and security events.
@@ -378,15 +378,15 @@
     - `GET /v1/orgs` → my orgs via `memberOrgs`
     - `GET /v1/orgs/:org` (`org.read`); `PATCH /v1/orgs/:org {name}` (`org.rename`)
   - **Members:**
-    - `GET /v1/orgs/:org/members` → `[{ userId, email, name, role, joinedAt }]`
+    - `GET /v1/orgs/:org/members` (`member.read`: every role, never a CI token) → `[{ userId, email, name, role, joinedAt }]`
     - `PATCH /v1/orgs/:org/members/:userId {role}`: `member.manage`, and `member.manage_admins` when the old or new role is admin or owner
-    - `DELETE /v1/orgs/:org/members/:userId`: self-leave is allowed for any role except the last owner
+    - `DELETE /v1/orgs/:org/members/:userId` (`member.read` at the route): self-leave is allowed for any role except the last owner (browser session only); removing someone else needs `member.manage`, plus `member.manage_admins` for an admin or owner target, checked in the service
     - `POST /v1/orgs/:org/transfer-ownership {userId}`: the target becomes owner; the caller stays owner unless `demoteSelf: true`
   - **Invitations:**
-    - `POST /v1/orgs/:org/invitations {email, role}`, where role ≠ owner → 201, and an email with a link to `${dashboardUrl}/invite/<token>`
+    - `POST /v1/orgs/:org/invitations {email, role}`, where role ≠ owner → 201, and an email with a link to `${dashboardUrl}/invite/<token>`. Inviting an admin also needs `member.manage_admins`. A second pending invitation to the same email is 409 (accepted extra, best effort: two parallel requests can both pass, since there is no partial unique index; resend is the way to mail again)
     - `GET` lists pending ones; `POST …/:id/resend`; `DELETE …/:id` revokes
     - `GET /v1/invitations/:token` (public) → `{ orgName, role, email }`, or 404
-    - `POST /v1/invitations/:token/accept` (session) → `acceptInvitation`
+    - `POST /v1/invitations/:token/accept` (session; declared `user.self`, a PAT is refused in the service with 403) → `acceptInvitation`
   - Last-owner protection: inside `tenantTx`, `SELECT … FROM memberships WHERE org_id=$1 AND role='owner' FOR UPDATE` before any demote or removal; if it would leave zero owners, 409.
   - Audit actions: `org.created`, `org.renamed`, `member.role_changed`, `member.removed`, `member.left`, `ownership.transferred`, `invitation.created`, `invitation.resent`, `invitation.revoked`, `invitation.accepted`.
 
@@ -410,7 +410,7 @@
     - developer invites → 403
     - `role: 'owner'` → 422
 - [ ] **Step 2: Run and watch them fail.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Invitation tokens are 32 random bytes, base64url; only the SHA-256 is stored.
+- [ ] **Step 3: Implement.** Invitation tokens are `<org UUID, base64url>.<32 random bytes, base64url>`; only the SHA-256 of the whole token is stored. (Amended in the Task 8 review: the public `GET /v1/invitations/:token` preview runs before any org is known, and spec §5.8 fixes the `SECURITY DEFINER` allowlist at six functions with no preview lookup. The org part lets the preview run under RLS with `ota.org_id` set from it, and the query still filters on `token_hash`; a tampered org part changes the hash and finds nothing. Cost: the internal org UUID appears in invite links. The alternative, a 7th definer function `auth_invitation_preview(token_hash)`, would change spec §5.8 and its guard test.)
 - [ ] **Step 4: Run until they pass.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(server): organizations, members and invitations`
 
@@ -562,6 +562,11 @@
     - for every route × role × credential kind (session fresh, session stale, PAT, CI token), the status equals the `decide()` expectation (2xx, 403 `forbidden`, 403 `reauth_required`, 404 for CI outside scope)
     - the table is generated from `ROLE_ALLOWS`, `SESSION_ONLY` and `NEEDS_FRESH`, so the code and the spec §5.3 table can't drift
     - one hand-written spot check per row of spec §5.3
+    - **hand-written overrides** for the rules that live in services, not in the declared permission, so the generated table can't see them (the route keeps its row; these cases replace the generated expectation):
+      - `DELETE /v1/orgs/:org/members/:userId` declares `member.read`, but removing **someone else** needs `member.manage` (viewer/developer → 403, admin → 204, stale session → 403 `reauth_required`, PAT → 403) and, for an admin or owner target, `member.manage_admins` (admin → 403, owner → 204). Removing **yourself** is allowed for every role with a session; a PAT → 403; the last owner → 409
+      - `PATCH /v1/orgs/:org/members/:userId` declares `member.manage`, but when the old or new role is admin or owner it also needs `member.manage_admins` (admin → 403, owner → 200)
+      - `POST /v1/orgs/:org/invitations` declares `invitation.manage`, but `role: 'admin'` also needs `member.manage_admins` (admin → 403, owner → 201)
+      - `POST /v1/invitations/:token/accept` declares `user.self`, but a PAT → 403 (session only)
 - [ ] **Step 2: Run and watch them fail** (meaning the suite runs, and any failure points at a real gap). Expected: the new tests run; failures, if any, show a route or rule to fix.
 - [ ] **Step 3: Fix any gaps** they reveal, test-first in the owning module.
 - [ ] **Step 4: Run the whole server suite.** Expected: PASS.

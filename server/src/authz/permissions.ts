@@ -8,6 +8,11 @@ import type { CiAction, CiScope, EnvName, Principal, Role } from './principal';
 
 export type Permission =
   | 'org.read'
+  /**
+   * See the member list, and leave. Every role has it; a CI token never does, so member names and
+   * emails stay out of CI secrets (spec 5.5: a CI token acts only within its project).
+   */
+  | 'member.read'
   | 'org.create'
   | 'org.rename'
   | 'org.transfer'
@@ -27,7 +32,7 @@ export type Permission =
   | 'device.approve'
   | 'account.manage';
 
-const VIEWER: Permission[] = ['org.read'];
+const VIEWER: Permission[] = ['org.read', 'member.read'];
 const DEVELOPER: Permission[] = [
   ...VIEWER,
   'project.write',
@@ -130,7 +135,7 @@ export function decide(input: {
 /**
  * A CI token acts only through its scopes, whatever role its creator had (spec 5.5): `org.read`
  * needs `read` (on `env` when given, else on any environment), `env.act` needs `publish` on `env`.
- * Everything else is forbidden.
+ * Everything else, `member.read` included, is forbidden.
  */
 function decideCi(scopes: CiScope[], permission: Permission, env: EnvName | undefined): Decision {
   const can = (action: CiAction) =>

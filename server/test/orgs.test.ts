@@ -8,6 +8,7 @@ import {
   ageSessions,
   auditRows,
   bearer,
+  makeCiToken,
   makeOrg,
   makePat,
   makeUser,
@@ -307,5 +308,25 @@ describe('members', () => {
     expect(roles[users.b!.userId]).toBe('owner');
     expect(roles[owner.userId]).toBe('admin');
     expect(await auditRows(orgId, 'ownership.transferred')).toHaveLength(2);
+  });
+
+  test('a CI token, even with read on every environment, cannot list or remove members', async () => {
+    const { orgId, users } = await orgWith({ dev: 'developer' });
+    const ci = await makeCiToken(orgId, users.owner!.userId, [
+      { env: 'development', actions: ['read', 'publish'] },
+      { env: 'staging', actions: ['read', 'publish'] },
+      { env: 'production', actions: ['read', 'publish'] },
+    ]);
+
+    const list = await request(t, '/v1/orgs/acme/members', { headers: bearer(ci) });
+    expect(list.status).toBe(403);
+    expect(await errorCode(list)).toBe('forbidden');
+
+    const remove = await request(t, `/v1/orgs/acme/members/${users.dev!.userId}`, {
+      method: 'DELETE',
+      headers: bearer(ci),
+    });
+    expect(remove.status).toBe(403);
+    expect(await membersOf(orgId)).toHaveLength(2);
   });
 });

@@ -175,6 +175,12 @@ const cases: Case[] = [
     { principal: ci, permission: 'org.read', env: 'production' },
     'forbidden',
   ],
+  ['CI token lists members', { principal: ci, permission: 'member.read' }, 'forbidden'],
+  [
+    'viewer lists members',
+    { principal: freshSession, role: 'viewer', permission: 'member.read' },
+    'allow',
+  ],
   ['CI token writes a project', { principal: ci, permission: 'project.write' }, 'forbidden'],
   ['CI token reads its user', { principal: ci, permission: 'user.self' }, 'forbidden'],
   ['CI token creates an org', { principal: ci, permission: 'org.create' }, 'forbidden'],
@@ -195,9 +201,16 @@ describe('decide', () => {
 
 describe('the permission table', () => {
   test('is spec 5.3: each role has what the role below has, plus its own', () => {
-    expect(ROLE_ALLOWS.viewer).toEqual(['org.read']);
+    expect(ROLE_ALLOWS.viewer).toEqual(['org.read', 'member.read']);
     expect(new Set(ROLE_ALLOWS.developer)).toEqual(
-      new Set(['org.read', 'project.write', 'app.write', 'channel.write', 'env.act']),
+      new Set([
+        'org.read',
+        'member.read',
+        'project.write',
+        'app.write',
+        'channel.write',
+        'env.act',
+      ]),
     );
     expect(new Set(ROLE_ALLOWS.admin)).toEqual(
       new Set([

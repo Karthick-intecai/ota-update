@@ -22,8 +22,9 @@ const transferBody = z.object({ userId: z.string().min(1), demoteSelf: z.boolean
 export class MembersController {
   constructor(@Inject(OrgsService) private readonly orgs: OrgsService) {}
 
+  /** `member.read`: every role, never a CI token. */
   @Get('members')
-  @Requires('org.read')
+  @Requires('member.read')
   list(@Ctx() ctx: RequestContext): Promise<MemberView[]> {
     return this.orgs.members(ctx);
   }
@@ -40,12 +41,13 @@ export class MembersController {
   }
 
   /**
-   * Any member may leave (`org.read` here); removing someone else is checked in the service
-   * against `member.manage` and, for admins and owners, `member.manage_admins`.
+   * Any member may leave (`member.read` here, which a CI token never has); removing someone else
+   * is checked in the service against `member.manage` and, for admins and owners,
+   * `member.manage_admins`.
    */
   @Delete('members/:userId')
   @HttpCode(204)
-  @Requires('org.read')
+  @Requires('member.read')
   async remove(@Ctx() ctx: RequestContext, @Param('userId') userId: string): Promise<void> {
     await this.orgs.remove(ctx, userId);
   }

@@ -1,13 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import type { Role } from '../../src/authz/principal';
+import type { CiScope, Role } from '../../src/authz/principal';
 import { withTenant } from '../../src/db/client';
 import { createOrg } from '../../src/db/definer';
 import {
   auditEvents,
+  ciTokens,
   memberships,
   organizations,
   personalTokens,
+  projects,
   session,
   user,
 } from '../../src/db/schema';
@@ -81,6 +83,33 @@ export async function makePat(userId: string): Promise<string> {
       tokenPrefix: token.slice(0, 8),
       expiresAt: new Date(Date.now() + 3_600_000),
     });
+  return token;
+}
+
+/** A CI token for a new project `mobile` in the organization, valid for a day. */
+export async function makeCiToken(
+  orgId: string,
+  createdBy: string,
+  scopes: CiScope[],
+): Promise<string> {
+  const token = `ota_ci_${randomBytes(32).toString('base64url')}`;
+  await withTenant(appDb(), orgId, async (tx) => {
+    const [project] = await tx
+      .insert(projects)
+      .values({ publicId: newPublicId('prj'), orgId, slug: 'mobile', name: 'Mobile' })
+      .returning({ id: projects.id });
+    await tx.insert(ciTokens).values({
+      publicId: newPublicId('cit'),
+      orgId,
+      projectId: project!.id,
+      name: 'ci',
+      tokenHash: createHash('sha256').update(token).digest('hex'),
+      tokenPrefix: token.slice(0, 8),
+      scopes,
+      createdBy,
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+  });
   return token;
 }
 
