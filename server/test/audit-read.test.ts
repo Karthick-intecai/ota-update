@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { audit } from '../src/audit/audit';
@@ -170,7 +171,8 @@ describe('GET /v1/orgs/:org/audit-events', () => {
     const orgB = await makeOrg(outsider.userId, 'org-b');
     await addMember(orgA, viewer.userId, 'viewer');
     await seed(orgA, 3, () => ({ action: 'a.event' }));
-    await seed(orgB, 4, () => ({ action: 'b.event' }));
+    // B's rows are an hour newer than all of A's, so the cursor check below is meaningful.
+    await seed(orgB, 4, () => ({ action: 'b.event', createdAt: new Date(Date.now() + 3_600_000) }));
 
     const a = await list('/v1/orgs/org-a/audit-events', { cookie: viewer.cookie });
     expect(a.status).toBe(200);
@@ -179,14 +181,48 @@ describe('GET /v1/orgs/:org/audit-events', () => {
     const b = await list('/v1/orgs/org-b/audit-events', { cookie: outsider.cookie });
     expect(b.body.items.map((e) => e.action)).toEqual(['b.event', 'b.event', 'b.event', 'b.event']);
 
-    // A foreign organization is 404, and a cursor from it shows nothing of it.
+    // A foreign organization is 404.
     const foreign = await request(t, '/v1/orgs/org-b/audit-events', { cookie: viewer.cookie });
     expect(foreign.status).toBe(404);
-    const viaCursor = await list(
-      `/v1/orgs/org-a/audit-events?cursor=${b.body.items[0]!.id}&action=b.event`,
-      { cookie: viewer.cookie },
-    );
-    expect(viaCursor.body.items).toEqual([]);
+
+    // A cursor from org B shows nothing. Every org A row is older than B's newest row, so a cursor
+    // subquery that read B's row past RLS would return all three a.event rows.
+    const bCursor = b.body.items[0]!.id;
+    const bTime = new Date(b.body.items[0]!.createdAt).getTime();
+    expect(a.body.items.every((e) => new Date(e.createdAt).getTime() < bTime)).toBe(true);
+    const viaCursor = await list(`/v1/orgs/org-a/audit-events?cursor=${bCursor}`, {
+      cookie: viewer.cookie,
+    });
+    expect(viaCursor.status).toBe(200);
+    expect(viaCursor.body).toEqual({ items: [], nextCursor: null });
+
+    // A well-formed cursor that names no event is an empty page, not 422.
+    const unknown = await list(`/v1/orgs/org-a/audit-events?cursor=${randomUUID()}`, {
+      cookie: viewer.cookie,
+    });
+    expect(unknown.status).toBe(200);
+    expect(unknown.body).toEqual({ items: [], nextCursor: null });
+  });
+
+  test('a CI token is refused and sees no events, even with read scope (spec 5.5)', async () => {
+    const { userId, cookie } = await makeUser(t, 'owner@example.com');
+    const orgId = await makeOrg(userId, 'acme');
+    await seed(orgId, 3, () => ({ action: 'member.role_changed' }));
+    const ci = await makeCiToken(orgId, userId, [
+      { env: 'development', actions: ['read', 'publish'] },
+      { env: 'staging', actions: ['read'] },
+      { env: 'production', actions: ['read'] },
+    ]);
+
+    const res = await request(t, '/v1/orgs/acme/audit-events', { headers: bearer(ci) });
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: { code: string }; items?: unknown };
+    expect(body.error.code).toBe('forbidden');
+    expect(body.items).toBeUndefined();
+
+    // The same events are there for a member.
+    const member = await list('/v1/orgs/acme/audit-events', { cookie });
+    expect(member.body.items).toHaveLength(3);
   });
 
   test('events carry actor.kind session, pat or ci, with public token IDs and prefixes', async () => {

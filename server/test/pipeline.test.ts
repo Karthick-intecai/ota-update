@@ -491,4 +491,18 @@ describe('the real routes', () => {
     const ci = await makeCiToken(orgId, userId, [{ env: 'staging', actions: ['read'] }]);
     expect((await request(t, '/v1/me', { headers: bearer(ci) })).status).toBe(403);
   });
+
+  test('the audit log answers a session and a personal token and refuses a CI token', async () => {
+    const { userId, cookie } = await makeUser('me@example.com');
+    const { token } = await makePat(userId);
+    const orgId = await makeOrg(userId, 'acme');
+    const ci = await makeCiToken(orgId, userId, [{ env: 'staging', actions: ['read'] }]);
+    const path = '/v1/orgs/acme/audit-events';
+
+    expect((await request(t, path, { cookie })).status).toBe(200);
+    expect((await request(t, path, { headers: bearer(token) })).status).toBe(200);
+    const refused = await request(t, path, { headers: bearer(ci) });
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe('forbidden');
+  });
 });

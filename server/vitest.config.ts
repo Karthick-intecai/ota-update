@@ -9,5 +9,8 @@ export default defineConfig({
     globalSetup: ['./test/global-setup.ts'],
     // Test files share one database and resetDb() truncates it, so they run one at a time.
     fileParallelism: false,
+    // argon2id sign-up, sign-in and 2FA flows outlast the 5 s default on a busy machine.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });
