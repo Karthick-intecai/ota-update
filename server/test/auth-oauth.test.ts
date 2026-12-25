@@ -22,7 +22,14 @@ import {
   type FakeUser,
 } from './helpers/fake-providers';
 import { mailpit } from './helpers/mailpit';
-import { request, sessionCookieFor, signIn, signUp, signUpVerified } from './helpers/users';
+import {
+  request,
+  sessionCookieFor,
+  signIn,
+  signUp,
+  signUpVerified,
+  verifyEmail,
+} from './helpers/users';
 
 /** The pre-takeover guard's security event; sign-ins write their own events (Task 6). */
 const REMOVED = 'account.unverified_password_removed';
@@ -53,6 +60,40 @@ async function accountsOf(userId: string) {
 async function userByEmail(email: string) {
   const [row] = await ownerDb().select().from(user).where(eq(user.email, email));
   return row;
+}
+
+/**
+ * A user that an unverified Google sign-in created before such sign-ins were refused (final
+ * review, finding 1): unverified, holding only the attacker's Google account. Written directly, as
+ * no sign-in can create it any more. Returns its ID.
+ */
+async function seedUnverifiedGoogleSquatter(email: string, sub: string): Promise<string> {
+  const id = `squatter-${sub}`;
+  await ownerDb().insert(user).values({ id, name: 'Attacker', email, emailVerified: false });
+  await ownerDb()
+    .insert(account)
+    .values({ id: `account-${sub}`, accountId: sub, providerId: 'google', userId: id });
+  return id;
+}
+
+/** Asks for a reset link for `email`, follows it from Mailpit and sets `newPassword`. */
+async function resetPasswordByMail(email: string, newPassword: string): Promise<Response> {
+  const asked = await request(t, '/api/auth/request-password-reset', {
+    body: { email, redirectTo: `${t.config.dashboardUrl}/reset-password` },
+  });
+  expect(asked.status).toBe(200);
+  const link = mailpit.linkIn((await mailpit.latestTo(email)).text, '/api/auth/reset-password/');
+  const landing = await fetch(link, { redirect: 'manual' });
+  const token = new URL(landing.headers.get('location')!).searchParams.get('token')!;
+  return request(t, '/api/auth/reset-password', { body: { token, newPassword } });
+}
+
+/** Asks for a new verification email for `email` and follows its link from Mailpit. */
+async function verifyByMail(email: string): Promise<Response> {
+  await mailpit.clear();
+  const sent = await request(t, '/api/auth/send-verification-email', { body: { email } });
+  expect(sent.status).toBe(200);
+  return verifyEmail(t, email);
 }
 
 describe('sign-in with Google and GitHub', () => {
@@ -209,17 +250,16 @@ describe('pre-takeover guard (spec 5.1)', () => {
   });
 
   test('a verified GitHub sign-in over an unverified-Google user removes that Google account', async () => {
-    // Someone signs in with a Google account that claims the victim's email, unverified. With no
-    // user for that email, Better Auth creates one (unverified) holding that Google account.
+    // A user an unverified Google sign-in created (before those were refused), holding the
+    // attacker's Google account, with the attacker's session.
     const attacker = {
       sub: 'g-attacker',
       email: 'victim@x.com',
       emailVerified: false,
       name: 'Attacker',
     };
-    fake.setNextUser('google', attacker);
-    const attackerSignIn = await oauthSignIn(t, 'google');
-    expect(attackerSignIn.cookie).not.toBe('');
+    const squattedId = await seedUnverifiedGoogleSquatter('victim@x.com', attacker.sub);
+    const attackerSignIn = { cookie: await sessionCookieFor(t, squattedId) };
     const squatted = (await userByEmail('victim@x.com'))!;
     expect(squatted.emailVerified).toBe(false);
     expect((await accountsOf(squatted.id)).map((a) => a.providerId)).toEqual(['google']);
@@ -275,6 +315,90 @@ describe('pre-takeover guard (spec 5.1)', () => {
   });
 });
 
+describe('unverified provider emails (final review, finding 1)', () => {
+  const attacker = {
+    sub: 'g-attacker',
+    email: 'victim@x.com',
+    emailVerified: false,
+    name: 'Attacker',
+  };
+
+  test.each(['google', 'github'] as const)(
+    'a first %s sign-in whose email the provider did not verify is refused: no user, no session',
+    async (provider) => {
+      fake.setNextUser(provider, { ...attacker, sub: provider === 'github' ? '666' : 'g-666' });
+      const result = await oauthSignIn(t, provider);
+
+      expect(result.status).toBe(302);
+      expect(result.cookie).toBe('');
+      expect(new URL(result.location).searchParams.get('error')).toBe('email_not_verified');
+      expect(await userByEmail('victim@x.com')).toBeUndefined();
+      expect(await ownerDb().select().from(account)).toEqual([]);
+      expect(await ownerDb().select().from(session)).toEqual([]);
+      // No verification email lands in the victim's inbox either.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(await mailpit.countTo('victim@x.com')).toBe(0);
+    },
+  );
+
+  test('a first Google ID-token sign-in with an unverified email is refused: 403, no user', async () => {
+    const res = await request(t, '/api/auth/sign-in/social', {
+      body: { provider: 'google', idToken: { token: fake.googleIdToken(attacker) } },
+    });
+    expect(res.status).toBe(403);
+    expect(res.headers.getSetCookie().some((c) => c.includes('session_token='))).toBe(false);
+    expect(await userByEmail('victim@x.com')).toBeUndefined();
+  });
+
+  test('a squatter’s Google account stops working once the victim resets the password and verifies', async () => {
+    const squattedId = await seedUnverifiedGoogleSquatter('victim@x.com', attacker.sub);
+    const attackerSession = await sessionCookieFor(t, squattedId);
+
+    // The victim uses Forgot password, signs in (refused until verified), verifies, signs in.
+    expect((await resetPasswordByMail('victim@x.com', 'the-victims-password')).status).toBe(200);
+    expect((await signIn(t, 'victim@x.com', 'the-victims-password')).status).toBe(403);
+    expect((await verifyByMail('victim@x.com')).status).toBeLessThan(400);
+    const victim = await signIn(t, 'victim@x.com', 'the-victims-password');
+    expect(victim.status).toBe(200);
+
+    // The attacker's Google sign-in must not reach the victim's user.
+    fake.setNextUser('google', attacker);
+    const again = await oauthSignIn(t, 'google');
+    expect(again.cookie).toBe('');
+    expect(new URL(again.location).searchParams.get('error')).toBe('account_not_linked');
+    expect((await request(t, '/v1/me', { cookie: attackerSession })).status).toBe(401);
+
+    // The reset removed the Google account and the attacker's session, and recorded it once.
+    expect((await accountsOf(squattedId)).map((a) => a.providerId)).toEqual(['credential']);
+    const events = await ownerDb()
+      .select()
+      .from(securityEvents)
+      .where(and(eq(securityEvents.userId, squattedId), eq(securityEvents.action, REMOVED)));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ details: { proof: 'password.reset', removed: ['google'] } });
+  });
+
+  test('a squatter’s Google account stops working once the victim follows the verification link', async () => {
+    const squattedId = await seedUnverifiedGoogleSquatter('victim@x.com', attacker.sub);
+    const attackerSession = await sessionCookieFor(t, squattedId);
+
+    expect((await verifyByMail('victim@x.com')).status).toBeLessThan(400);
+    expect((await userByEmail('victim@x.com'))?.emailVerified).toBe(true);
+
+    fake.setNextUser('google', attacker);
+    const again = await oauthSignIn(t, 'google');
+    expect(again.cookie).toBe('');
+    expect((await request(t, '/v1/me', { cookie: attackerSession })).status).toBe(401);
+    expect(await accountsOf(squattedId)).toEqual([]);
+    const events = await ownerDb()
+      .select()
+      .from(securityEvents)
+      .where(and(eq(securityEvents.userId, squattedId), eq(securityEvents.action, REMOVED)));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ details: { proof: 'email.verified', removed: ['google'] } });
+  });
+});
+
 describe('password sign-up over a Google or GitHub user (spec 5.1)', () => {
   test('answers like a new sign-up, merges nothing, and emails how to sign in', async () => {
     fake.setNextUser('google', { sub: 'g-a', email: 'a@x.com', emailVerified: true, name: 'A' });
@@ -301,12 +425,31 @@ describe('password sign-up over a Google or GitHub user (spec 5.1)', () => {
     expect((await signIn(t, 'a@x.com')).status).toBe(401);
     expect((await request(t, '/v1/me', { cookie: google.cookie })).status).toBe(200);
 
-    // …and the owner is told how to add a password.
+    // …and the owner is told how to sign in, and how to choose a password (Forgot password, as
+    // there is no settings page for it).
     const mail = await mailpit.latestTo('a@x.com');
     expect(mail.subject).toBe('You already have an OTA account');
-    expect(mail.text).toContain('sign in with Google, then add a password from settings');
+    expect(mail.text).toContain('To sign in, use Google.');
+    expect(mail.text).toContain('choose one with Forgot password');
+    expect(mail.text).toContain(`${t.config.dashboardUrl}/forgot-password`);
+    expect(mail.text).not.toContain('settings');
     expect(mail.text).not.toContain('GitHub');
     expect(await mailpit.countTo('a@x.com')).toBe(1);
+  });
+
+  test('as the email says, Forgot password gives a Google user a password and keeps Google', async () => {
+    fake.setNextUser('google', { sub: 'g-b', email: 'b@x.com', emailVerified: true, name: 'B' });
+    const google = await oauthSignIn(t, 'google');
+
+    expect((await resetPasswordByMail('b@x.com', 'a-password-of-b')).status).toBe(200);
+    expect((await signIn(t, 'b@x.com', 'a-password-of-b')).status).toBe(200);
+    expect((await accountsOf(google.userId)).map((a) => a.providerId).sort()).toEqual([
+      'credential',
+      'google',
+    ]);
+    expect(
+      await ownerDb().select().from(securityEvents).where(eq(securityEvents.action, REMOVED)),
+    ).toHaveLength(0);
   });
 
   test('over a password user, no sign-in-method email is sent', async () => {

@@ -11,7 +11,12 @@ import { recordSecurityEvent } from '../security/security-events';
 import { accountSecurity } from './account-security';
 import { existingAccountEmail, resetPasswordEmail, verificationEmail } from './email';
 import { hashPassword, verifyPassword } from './password';
-import { mayHaveUnverifiedSignIns, removeUnverifiedSignIns } from './pre-takeover';
+import {
+  mayHaveUnverifiedSignIns,
+  refuseUnverifiedProviderSignUp,
+  removeUnprovenProviderSignIns,
+  removeUnverifiedSignIns,
+} from './pre-takeover';
 
 const DAY_SEC = 24 * 60 * 60;
 
@@ -53,11 +58,17 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
       onPasswordReset: async ({ user }, request) => {
-        await recordSecurityEvent(db, {
-          userId: user.id,
-          action: 'password.reset',
+        const client = {
           ip: request?.headers.get('x-forwarded-for') ?? undefined,
           userAgent: request?.headers.get('user-agent') ?? undefined,
+        };
+        await recordSecurityEvent(db, { userId: user.id, action: 'password.reset', ...client });
+        // The reset link proved the email: a provider account of a still unverified user is not
+        // necessarily its owner's, so it goes (finding 1, see `removeUnprovenProviderSignIns`).
+        await removeUnprovenProviderSignIns(db, {
+          userId: user.id,
+          proof: 'password.reset',
+          ...client,
         });
       },
       sendResetPassword: async ({ user, url }) => {
@@ -65,7 +76,8 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
       },
       // A password sign-up for an email that already has a user gets the same answer as a new
       // sign-up and merges nothing (Better Auth, with requireEmailVerification). When that user
-      // signs in only with Google or GitHub, it is emailed how to add a password (spec 5.1).
+      // signs in only with Google or GitHub, it is emailed how to sign in and how to choose a
+      // password with Forgot password (spec 5.1).
       // Runs after the sign-up transaction has ended.
       onExistingUserSignUp: async ({ user }) => {
         const rows = await db
@@ -86,7 +98,19 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
       sendVerificationEmail: async ({ user, url }) => {
         await mailer.send({ to: user.email, ...verificationEmail(url) });
       },
+      // Runs only for an unverified user, before Better Auth marks it verified: the link proved
+      // the email, so provider accounts that did not go (finding 1).
+      beforeEmailVerification: async (user, request) => {
+        await removeUnprovenProviderSignIns(db, {
+          userId: user.id,
+          proof: 'email.verified',
+          ip: request?.headers.get('x-forwarded-for') ?? undefined,
+          userAgent: request?.headers.get('user-agent') ?? undefined,
+        });
+      },
     },
+    // A Google or GitHub sign-in creates a user only for an email the provider verified.
+    user: { validateUserInfo: refuseUnverifiedProviderSignUp },
     socialProviders: socialProviders(config),
     plugins: [
       // TOTP with 10 single-use backup codes. The secret and the backup codes are stored
@@ -102,8 +126,8 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
         // same email only when the provider reports that email verified.
         trustedProviders: [],
         // An unverified local user is linked too: the pre-takeover guard below first removes every
-        // sign-in it had (password or provider) and its sessions, and Better Auth then marks the
-        // email verified.
+        // sign-in it had (a password, or a provider account from before unverified provider
+        // sign-ups were refused) and its sessions, and Better Auth then marks the email verified.
         requireLocalEmailVerified: false,
         allowDifferentEmails: false,
       },

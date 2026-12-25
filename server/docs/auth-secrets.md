@@ -45,6 +45,21 @@ Values are classed as **hashed**, **encrypted**, **not stored**, or an **accepte
 - No provider is trusted by name (`accountLinking.trustedProviders: []`), so Google or GitHub links
   to the user with the same email only when the provider reports the email verified. Test: an
   unverified Google email matching a user redirects with `error=account_not_linked`.
+- A Google or GitHub sign-in never creates a user for an email the provider did not verify:
+  `user.validateUserInfo` (`refuseUnverifiedProviderSignUp`, `src/auth/pre-takeover.ts`) refuses
+  it, so the redirect sign-in ends with `error=email_not_verified` and an ID-token sign-in is 403.
+  Such a user would hold an account of whoever signed in under someone else's email, and become
+  theirs once the email's owner reset its password or followed the verification link (final
+  review, finding 1). Tests: an unverified first Google, GitHub and ID-token sign-in each create
+  no user and no session.
+- Defense in depth for users created that way before: when an unverified user's email is proved
+  by a password reset (`emailAndPassword.onPasswordReset`) or the verification link
+  (`emailVerification.beforeEmailVerification`), `removeUnprovenProviderSignIns` deletes every
+  provider account of the user and every session, and records
+  `account.unverified_password_removed` with `details.proof` (`password.reset` or
+  `email.verified`) and `details.removed`, in one transaction; the password stays. Tests: a
+  squatter's Google account stops working after the victim resets the password and verifies, and
+  after the victim only follows the verification link.
 - `requireLocalEmailVerified: false` lets a verified provider link to an unverified user: one
   made by a password sign-up, or by a Google or GitHub sign-in whose email the provider did not
   verify. Before the account is written, `databaseHooks.account.create.before` calls
@@ -54,8 +69,8 @@ Values are classed as **hashed**, **encrypted**, **not stored**, or an **accepte
   `details.removed` (the removed providers) through `recordSecurityEvent`, which also mirrors it
   into the user's organizations. Better Auth then marks the email verified and creates the new
   session. Tests: a verified Google sign-in over an unverified password sign-up; a verified
-  GitHub sign-in over a user an unverified Google sign-in created (the Google account and its
-  session stop working).
+  GitHub sign-in over a user an unverified Google sign-in created before those were refused
+  (seeded; the Google account and its session stop working).
 - The guard first checks, through Better Auth's current adapter (`getCurrentAdapter`), whether
   the user is unverified and has any account. On a first sign-up the user and account are
   created in one Better Auth transaction, and this check runs on that transaction's connection
@@ -64,8 +79,10 @@ Values are classed as **hashed**, **encrypted**, **not stored**, or an **accepte
   Test: 12 parallel first-time Google sign-ins against a pool of 2.
 - A password sign-up for an email that already has a user answers like a new sign-up (Better
   Auth's generic duplicate response) and attaches nothing. When that user has no password
-  (Google or GitHub only), `onExistingUserSignUp` emails "sign in with Google/GitHub, then add a
-  password from settings". Test: password sign-up over a Google user.
+  (Google or GitHub only), `onExistingUserSignUp` emails "to sign in, use Google/GitHub; to use a
+  password as well, choose one with Forgot password" with a link to the dashboard's
+  forgot-password page (there is no settings page to add one; a reset gives a verified user a
+  password). Test: password sign-up over a Google user.
 - `mountAuth` sets `X-Forwarded-For` to the address Fastify resolved (`OTA_TRUST_PROXY`), so the
   IP Better Auth records (sessions, the security event) is never one the client claims.
 
