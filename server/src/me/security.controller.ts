@@ -16,6 +16,7 @@ import { withTx, type Db } from '../db/client';
 import { securityEvents, session } from '../db/schema';
 import { notFound } from '../http/api-error';
 import { Ctx, type RequestContext } from '../http/request-context';
+import { DEFAULT_PAGE_SIZE, pageQuery } from '../http/pagination';
 import { ZodPipe } from '../http/zod.pipe';
 import { recordSecurityEvent } from '../security/security-events';
 import { DB } from '../tokens';
@@ -39,18 +40,6 @@ export interface SecurityEventItem {
   details: unknown;
   createdAt: Date;
 }
-
-/** Cursor pagination (Global Constraints): 50 per page by default, at most 200. */
-const pageQuery = z.object({
-  limit: z
-    .string()
-    .regex(/^\d+$/, 'Must be a whole number')
-    .transform(Number)
-    .pipe(z.number().int().min(1, 'Must be at least 1').max(200, 'Must be at most 200'))
-    .optional(),
-  /** The `nextCursor` of the previous page: the ID of its last event. */
-  cursor: z.uuid('Not a cursor from this list').optional(),
-});
 
 type SessionPrincipal = Extract<Principal, { kind: 'session' }>;
 
@@ -124,7 +113,7 @@ export class SecurityController {
     @Query(new ZodPipe(pageQuery)) query: z.output<typeof pageQuery>,
   ): Promise<{ items: SecurityEventItem[]; nextCursor: string | null }> {
     const { userId } = sessionOf(ctx);
-    const limit = query.limit ?? 50;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const cursor = query.cursor;
     const mine = eq(securityEvents.userId, userId);
     const rows = await this.db

@@ -8,7 +8,8 @@ import { ApiError, type FieldError } from './api-error';
  * object schema is made strict here; nested objects should be `z.strictObject`.
  */
 export class ZodPipe<S extends z.ZodType> implements PipeTransform<unknown, z.output<S>> {
-  private readonly schema: z.ZodType;
+  /** The schema requests are checked against; also read by the OpenAPI document. */
+  readonly schema: z.ZodType;
 
   constructor(schema: S) {
     this.schema = schema instanceof z.ZodObject ? schema.strict() : schema;

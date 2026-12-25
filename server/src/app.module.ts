@@ -1,5 +1,6 @@
 import { Module, type DynamicModule, type Type } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, DiscoveryModule } from '@nestjs/core';
+import { AuditController } from './audit/audit.controller';
 import type { Auth } from './auth/auth';
 import { ProvidersController } from './auth/providers.controller';
 import { AuthzGuard } from './authz/authz.guard';
@@ -7,6 +8,7 @@ import type { Config } from './config';
 import type { Db } from './db/client';
 import { HealthController } from './health/health.controller';
 import { ErrorFilter } from './http/error.filter';
+import { OpenApiController } from './http/openapi';
 import { KeysController } from './keys/keys.controller';
 import { KeysService } from './keys/keys.service';
 import type { Mailer } from './mail/mailer';
@@ -42,6 +44,8 @@ export class AppModule {
   static forRoot(deps: AppDeps): DynamicModule {
     return {
       module: AppModule,
+      // DiscoveryModule lets the OpenAPI document list the routes.
+      imports: [DiscoveryModule],
       controllers: [
         HealthController,
         MeController,
@@ -57,6 +61,8 @@ export class AppModule {
         CiTokensController,
         PersonalTokensController,
         DeviceController,
+        AuditController,
+        OpenApiController,
         ...(deps.extraControllers ?? []),
       ],
       providers: [
