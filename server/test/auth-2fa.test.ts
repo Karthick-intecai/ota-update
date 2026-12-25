@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { and, asc, eq, like, sql } from 'drizzle-orm';
+import { asc, eq, like, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { isFresh } from '../src/auth/fresh';
 import { withTenant } from '../src/db/client';
@@ -686,7 +686,7 @@ describe('/v1/me/sessions', () => {
     const revoked = await ownerDb()
       .select()
       .from(securityEvents)
-      .where(and(eq(securityEvents.action, 'session.revoked')));
+      .where(eq(securityEvents.action, 'session.revoked'));
     expect(revoked).toEqual([]);
   });
 
