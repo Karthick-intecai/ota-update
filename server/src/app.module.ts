@@ -15,6 +15,10 @@ import { InvitationsService } from './orgs/invitations.service';
 import { MembersController } from './orgs/members.controller';
 import { OrgsController } from './orgs/orgs.controller';
 import { OrgsService } from './orgs/orgs.service';
+import { AppsController } from './projects/apps.controller';
+import { CatalogService } from './projects/catalog.service';
+import { ChannelsController } from './projects/channels.controller';
+import { ProjectsController } from './projects/projects.controller';
 import { AUTH, CONFIG, DB, MAILER } from './tokens';
 
 export interface AppDeps {
@@ -40,6 +44,9 @@ export class AppModule {
         OrgsController,
         MembersController,
         InvitationsController,
+        ProjectsController,
+        AppsController,
+        ChannelsController,
         ...(deps.extraControllers ?? []),
       ],
       providers: [
@@ -52,6 +59,7 @@ export class AppModule {
         { provide: MAILER, useValue: deps.mailer },
         OrgsService,
         InvitationsService,
+        CatalogService,
       ],
     };
   }
