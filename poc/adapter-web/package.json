@@ -1,0 +1,25 @@
+{
+  "name": "@ota/poc-adapter-web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "POC 4 (throwaway): toy web-content adapter, added after the CLI core and backend to prove they need no change",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "lint": "eslint --no-error-on-unmatched-pattern src test",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@ota/poc-adapter-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "vitest": "^5.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

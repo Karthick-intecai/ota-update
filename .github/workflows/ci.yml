@@ -28,18 +28,18 @@ jobs:
       - name: Install bsdiff and brotli (POC 1 and POC 3 tests)
         run: sudo apt-get update -q && sudo apt-get install -y -q bsdiff brotli
       - run: pnpm install --frozen-lockfile
+      - name: Compose static checks (pinned images, localhost-only ports)
+        run: bash infra/test-compose.sh
+      - name: Start local infrastructure (POC 4 tests use Postgres + SeaweedFS)
+        run: docker compose -f infra/docker-compose.yml up -d --wait
+      - name: Check infrastructure health
+        run: bash infra/check.sh
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
       - name: iOS simulator picker tests
         run: bash scripts/test-ios-sim-id.sh
-      - name: Compose static checks (pinned images, localhost-only ports)
-        run: bash infra/test-compose.sh
-      - name: Start local infrastructure
-        run: docker compose -f infra/docker-compose.yml up -d --wait
-      - name: Check infrastructure health
-        run: bash infra/check.sh
 
   android:
     name: Android (SDK tests, ktlint, RN demo build)

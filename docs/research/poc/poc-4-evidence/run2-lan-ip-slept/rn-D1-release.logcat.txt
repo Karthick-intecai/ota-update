@@ -1,0 +1,6 @@
+--------- beginning of main
+12-24 18:37:25.554 25036 25036 I OTA     : OTA_LAUNCH id=be6a4a81-c1c7-406b-8f1d-4b31e86450e0 pending=PendingLaunch(id=be6a4a81-c1c7-406b-8f1d-4b31e86450e0, startedUnhealthy=1, handlerFailed=false)
+12-24 18:37:26.388 25036 25060 I OTA     : OTA_CHECK result=NoUpdate
+12-24 18:37:31.515 25036 25097 I ReactNativeJS: Running "OtaRnExample"
+12-24 18:37:32.017 25036 25098 I OTA     : OTA_RENDERED id=be6a4a81-c1c7-406b-8f1d-4b31e86450e0
+12-24 18:37:41.369 25036 25036 I OTA     : OTA_HEALTHY id=be6a4a81-c1c7-406b-8f1d-4b31e86450e0

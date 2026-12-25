@@ -1,0 +1,5 @@
+--------- beginning of main
+12-24 18:39:50.662 26386 26386 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-24 18:39:50.826 26386 26429 I OTA     : OTA_CHECK result=NoUpdate
+12-24 18:39:52.444 26386 26448 I ReactNativeJS: Running "OtaRnExample"
+12-24 18:39:53.650 26386 26449 I OTA     : OTA_RENDERED id=embedded

@@ -8,5 +8,11 @@ packages:
   - poc/expo-server
   - poc/rn-server
   - poc/measure
+  - poc/adapter-api
+  - poc/release-api
+  - poc/ota-cli
+  - poc/adapter-expo
+  - poc/adapter-react-native
+  - poc/adapter-web
 allowBuilds:
   '@swc/core': true

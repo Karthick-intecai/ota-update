@@ -13,7 +13,8 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'light',
   runtimeVersion: 'poc-1',
   updates: {
-    url: `http://${host}:4100/api/manifest`,
+    // POC 4 points the same app at the release-api's Expo facade; POC 1's server stays the default.
+    url: process.env.OTA_POC_UPDATE_URL ?? `http://${host}:4100/api/manifest`,
     enabled: true,
     checkAutomatically: 'ON_LOAD',
     fallbackToCacheTimeout: 0,

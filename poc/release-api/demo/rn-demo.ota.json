@@ -1,0 +1,7 @@
+{
+  "server": "http://127.0.0.1:4300",
+  "app": "rn-demo",
+  "projectDir": "../../../examples/rn-app",
+  "adapter": "../../adapter-react-native/src/index.ts",
+  "options": {}
+}

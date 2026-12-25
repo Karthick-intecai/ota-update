@@ -1,0 +1,9 @@
+app,experiment,result,launches,release_id,evidence
+rn,D0-embedded,PASS,1,-,docs/research/poc/poc-4-evidence/rn-D0-embedded.png
+rn,D1-release,PASS,2,5b655df1-3d52-45e9-8db5-4469ce835f10,docs/research/poc/poc-4-evidence/rn-D1-release.png
+rn,D2-rollback,PASS,2,-,docs/research/poc/poc-4-evidence/rn-D2-rollback.png
+rn,D3-rerelease,PASS,2,ad61bde3-82f9-48d3-91fb-f06c0e74b2b2,docs/research/poc/poc-4-evidence/rn-D3-rerelease.png
+expo,D0-embedded,PASS,2,-,docs/research/poc/poc-4-evidence/expo-D0-embedded.png
+expo,D1-release,PASS,2,58e7696b-f8c9-490f-bd47-5d08afe0ca59,docs/research/poc/poc-4-evidence/expo-D1-release.png
+expo,D2-rollback,PASS,2,-,docs/research/poc/poc-4-evidence/expo-D2-rollback.png
+expo,D3-rerelease,PASS,2,5ced8e6c-14e9-460d-9a82-6fdda3714cde,docs/research/poc/poc-4-evidence/expo-D3-rerelease.png

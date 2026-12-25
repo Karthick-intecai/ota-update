@@ -1,0 +1,10 @@
+
+
+
+
+
+
+
+BUNDLE: embedded
+UPDATE: b4c3c319-94db-4cf9-9ab2-9ea4ce701ce2
+EMBEDDED: true

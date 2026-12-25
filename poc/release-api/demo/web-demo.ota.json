@@ -1,0 +1,7 @@
+{
+  "server": "http://127.0.0.1:4300",
+  "app": "web-demo",
+  "projectDir": "../../adapter-web/test/fixtures/site",
+  "adapter": "../../adapter-web/src/index.ts",
+  "options": { "runtimeId": "web-1" }
+}
