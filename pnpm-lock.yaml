@@ -388,12 +388,18 @@ importers:
       '@nestjs/platform-fastify':
         specifier: ^12.7.4
         version: 12.7.4(@nestjs/common@12.7.4(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.4(@nestjs/common@12.7.4(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@swc-node/register':
         specifier: ^1.12.1
@@ -404,6 +410,9 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
       unplugin-swc:
         specifier: ^2.0.0
         version: 2.0.0(@swc/core@1.16.32(@swc/helpers@0.5.24))(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(terser@5.51.4)(yaml@2.9.1))

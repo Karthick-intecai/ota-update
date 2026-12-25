@@ -1,0 +1,169 @@
+import { randomBytes } from 'node:crypto';
+import { describe, expect, test } from 'vitest';
+import { ConfigError, loadConfig } from '../src/config';
+import { testEnv } from './helpers/env';
+
+function envWith(overrides: Record<string, string | undefined>): NodeJS.ProcessEnv {
+  return { ...testEnv(), ...overrides };
+}
+
+function configErrorOf(fn: () => unknown): ConfigError {
+  try {
+    fn();
+  } catch (err) {
+    expect(err).toBeInstanceOf(ConfigError);
+    return err as ConfigError;
+  }
+  throw new Error('expected a ConfigError');
+}
+
+describe('OTA_SECRET_KEY', () => {
+  test('missing is a ConfigError naming the variable', () => {
+    const err = configErrorOf(() => loadConfig(envWith({ OTA_SECRET_KEY: undefined })));
+    expect(err.message).toContain('OTA_SECRET_KEY');
+  });
+
+  test('empty is a ConfigError naming the variable', () => {
+    const err = configErrorOf(() => loadConfig(envWith({ OTA_SECRET_KEY: '' })));
+    expect(err.message).toContain('OTA_SECRET_KEY');
+  });
+
+  test('under 32 bytes is a ConfigError naming the variable (base64 and hex)', () => {
+    const shortBase64 = randomBytes(31).toString('base64');
+    const shortHex = randomBytes(31).toString('hex');
+    expect(
+      configErrorOf(() => loadConfig(envWith({ OTA_SECRET_KEY: shortBase64 }))).message,
+    ).toContain('OTA_SECRET_KEY');
+    expect(
+      configErrorOf(() => loadConfig(envWith({ OTA_SECRET_KEY: shortHex }))).message,
+    ).toContain('OTA_SECRET_KEY');
+  });
+
+  test('neither base64 nor hex is a ConfigError naming the variable', () => {
+    const err = configErrorOf(() =>
+      loadConfig(envWith({ OTA_SECRET_KEY: 'not a key!'.repeat(8) })),
+    );
+    expect(err.message).toContain('OTA_SECRET_KEY');
+  });
+
+  test('accepts 32-byte base64 and decodes it', () => {
+    const key = randomBytes(32);
+    const config = loadConfig(envWith({ OTA_SECRET_KEY: key.toString('base64') }));
+    expect(config.secretKey.equals(key)).toBe(true);
+  });
+
+  test('accepts 64-char hex and decodes it', () => {
+    const key = randomBytes(32);
+    const config = loadConfig(envWith({ OTA_SECRET_KEY: key.toString('hex') }));
+    expect(config.secretKey.equals(key)).toBe(true);
+  });
+
+  test('the error never echoes the key value', () => {
+    const shortKey = randomBytes(16).toString('hex');
+    const err = configErrorOf(() => loadConfig(envWith({ OTA_SECRET_KEY: shortKey })));
+    expect(err.message).not.toContain(shortKey);
+  });
+});
+
+describe('database URLs', () => {
+  test('DATABASE_URL and DATABASE_OWNER_URL are required', () => {
+    const err = configErrorOf(() =>
+      loadConfig(envWith({ DATABASE_URL: undefined, DATABASE_OWNER_URL: undefined })),
+    );
+    expect(err.message).toContain('DATABASE_URL');
+    expect(err.message).toContain('DATABASE_OWNER_URL');
+  });
+
+  test('are read from the environment', () => {
+    const config = loadConfig(
+      envWith({ DATABASE_URL: 'postgres://a@h/db', DATABASE_OWNER_URL: 'postgres://o@h/db' }),
+    );
+    expect(config.databaseUrl).toBe('postgres://a@h/db');
+    expect(config.databaseOwnerUrl).toBe('postgres://o@h/db');
+  });
+});
+
+test('URLs default to the local stack', () => {
+  const config = loadConfig(
+    envWith({ OTA_PUBLIC_URL: undefined, OTA_DASHBOARD_URL: undefined, SMTP_URL: undefined }),
+  );
+  expect(config.publicUrl).toBe('http://localhost:4000');
+  expect(config.dashboardUrl).toBe('http://localhost:3000');
+  expect(config.smtpUrl).toBe('smtp://localhost:1025');
+});
+
+test('an invalid OTA_PUBLIC_URL is a ConfigError naming the variable', () => {
+  const err = configErrorOf(() => loadConfig(envWith({ OTA_PUBLIC_URL: 'not a url' })));
+  expect(err.message).toContain('OTA_PUBLIC_URL');
+});
+
+describe('OAuth providers', () => {
+  const none = {
+    GOOGLE_CLIENT_ID: undefined,
+    GOOGLE_CLIENT_SECRET: undefined,
+    GITHUB_CLIENT_ID: undefined,
+    GITHUB_CLIENT_SECRET: undefined,
+  };
+
+  test('are undefined when unset', () => {
+    const config = loadConfig(envWith(none));
+    expect(config.google).toBeUndefined();
+    expect(config.github).toBeUndefined();
+  });
+
+  test('are undefined when only the id or only the secret is set (or a value is empty)', () => {
+    expect(loadConfig(envWith({ ...none, GOOGLE_CLIENT_ID: 'gid' })).google).toBeUndefined();
+    expect(
+      loadConfig(envWith({ ...none, GOOGLE_CLIENT_SECRET: 'gsecret' })).google,
+    ).toBeUndefined();
+    expect(loadConfig(envWith({ ...none, GITHUB_CLIENT_ID: 'hid' })).github).toBeUndefined();
+    expect(
+      loadConfig(envWith({ ...none, GITHUB_CLIENT_SECRET: 'hsecret' })).github,
+    ).toBeUndefined();
+    expect(
+      loadConfig(envWith({ ...none, GITHUB_CLIENT_ID: 'hid', GITHUB_CLIENT_SECRET: '' })).github,
+    ).toBeUndefined();
+  });
+
+  test('are set when both id and secret are set', () => {
+    const config = loadConfig(
+      envWith({
+        GOOGLE_CLIENT_ID: 'gid',
+        GOOGLE_CLIENT_SECRET: 'gsecret',
+        GITHUB_CLIENT_ID: 'hid',
+        GITHUB_CLIENT_SECRET: 'hsecret',
+      }),
+    );
+    expect(config.google).toEqual({ clientId: 'gid', clientSecret: 'gsecret' });
+    expect(config.github).toEqual({ clientId: 'hid', clientSecret: 'hsecret' });
+  });
+});
+
+describe('secureCookies', () => {
+  test('is false for http://localhost', () => {
+    expect(loadConfig(envWith({ OTA_PUBLIC_URL: 'http://localhost:4000' })).secureCookies).toBe(
+      false,
+    );
+  });
+
+  test('is true for https', () => {
+    expect(loadConfig(envWith({ OTA_PUBLIC_URL: 'https://ota.example' })).secureCookies).toBe(true);
+  });
+
+  test('is true for a host that only starts with "localhost"', () => {
+    expect(loadConfig(envWith({ OTA_PUBLIC_URL: 'http://localhost.example' })).secureCookies).toBe(
+      true,
+    );
+  });
+});
+
+test('loadConfig reads process.env by default', () => {
+  const saved = { ...process.env };
+  try {
+    Object.assign(process.env, testEnv(), { OTA_PUBLIC_URL: 'https://from-process.example' });
+    expect(loadConfig().publicUrl).toBe('https://from-process.example');
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});

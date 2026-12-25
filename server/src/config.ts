@@ -1,0 +1,131 @@
+import { Client } from 'pg';
+import { z } from 'zod';
+
+/** Thrown when the server must not start: bad environment or an unsafe database role. */
+export class ConfigError extends Error {
+  override name = 'ConfigError';
+}
+
+export interface Config {
+  /** `ota_app`: the role the server runs as (no BYPASSRLS, owns nothing). */
+  databaseUrl: string;
+  /** `ota_owner`: owns the schema and runs migrations. */
+  databaseOwnerUrl: string;
+  secretKey: Buffer;
+  publicUrl: string;
+  dashboardUrl: string;
+  smtpUrl: string;
+  google?: { clientId: string; clientSecret: string };
+  github?: { clientId: string; clientSecret: string };
+  secureCookies: boolean;
+}
+
+const MIN_SECRET_KEY_BYTES = 32;
+const HEX = /^(?:[0-9a-fA-F]{2})+$/;
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+/** Hex wins over base64 when a value is valid as both, so a 64-char hex key is 32 bytes. */
+function decodeSecretKey(value: string): Buffer | undefined {
+  if (HEX.test(value)) return Buffer.from(value, 'hex');
+  if (BASE64.test(value)) return Buffer.from(value, 'base64');
+  return undefined;
+}
+
+/** Unset and empty (`KEY=` in an .env file) both mean "not configured". */
+const blankToUndefined = (v: unknown) => (v === '' ? undefined : v);
+const optional = z.preprocess(blankToUndefined, z.string().optional());
+const required = z.preprocess(blankToUndefined, z.string({ error: 'is required' }));
+const url = (fallback: string) =>
+  z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).default(fallback));
+
+const secretKey = required.transform((value, ctx) => {
+  const key = decodeSecretKey(value.trim());
+  if (!key || key.length < MIN_SECRET_KEY_BYTES) {
+    // Never echo the value: it is a secret.
+    ctx.addIssue({
+      code: 'custom',
+      message: `must be at least ${MIN_SECRET_KEY_BYTES} bytes, base64 or hex (generate one: openssl rand -base64 32)`,
+    });
+    return z.NEVER;
+  }
+  return key;
+});
+
+const schema = z.object({
+  DATABASE_URL: required,
+  DATABASE_OWNER_URL: required,
+  OTA_SECRET_KEY: secretKey,
+  OTA_PUBLIC_URL: url('http://localhost:4000'),
+  OTA_DASHBOARD_URL: url('http://localhost:3000'),
+  SMTP_URL: url('smtp://localhost:1025'),
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+  GITHUB_CLIENT_ID: optional,
+  GITHUB_CLIENT_SECRET: optional,
+});
+
+function provider(clientId?: string, clientSecret?: string) {
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
+/** Reads and validates the server configuration (spec §5.10). Throws `ConfigError`. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = schema.safeParse(env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`);
+    throw new ConfigError(`Invalid configuration: ${problems.join('; ')}`);
+  }
+  const e = parsed.data;
+  const publicUrl = new URL(e.OTA_PUBLIC_URL);
+  return {
+    databaseUrl: e.DATABASE_URL,
+    databaseOwnerUrl: e.DATABASE_OWNER_URL,
+    secretKey: e.OTA_SECRET_KEY,
+    publicUrl: e.OTA_PUBLIC_URL,
+    dashboardUrl: e.OTA_DASHBOARD_URL,
+    smtpUrl: e.SMTP_URL,
+    google: provider(e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET),
+    github: provider(e.GITHUB_CLIENT_ID, e.GITHUB_CLIENT_SECRET),
+    secureCookies: !(publicUrl.protocol === 'http:' && publicUrl.hostname === 'localhost'),
+  };
+}
+
+/**
+ * Refuses a database role that could defeat row-level security: a superuser, a role with
+ * BYPASSRLS, or one that owns a table in schema `public` (owners skip non-forced RLS and can
+ * change policies). Called once at startup with `DATABASE_URL`.
+ */
+export async function assertAppRoleIsSafe(databaseUrl: string): Promise<void> {
+  const client = new Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{
+      rolname: string;
+      rolsuper: boolean;
+      rolbypassrls: boolean;
+      owned_tables: number;
+    }>(
+      `select r.rolname, r.rolsuper, r.rolbypassrls,
+              (select count(*)::int
+                 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relowner = r.oid
+              ) as owned_tables
+         from pg_roles r where r.rolname = current_user`,
+    );
+    const role = rows[0];
+    if (!role) throw new ConfigError('Could not read the database role of DATABASE_URL');
+    const problems = [
+      role.rolsuper && 'is a superuser',
+      role.rolbypassrls && 'has BYPASSRLS',
+      role.owned_tables > 0 && `owns ${role.owned_tables} table(s) in schema public`,
+    ].filter(Boolean);
+    if (problems.length > 0) {
+      throw new ConfigError(
+        `Unsafe database role "${role.rolname}": it ${problems.join(', ')}. ` +
+          'The server must connect as ota_app (see pnpm --filter @ota/server db:setup).',
+      );
+    }
+  } finally {
+    await client.end();
+  }
+}

@@ -1,0 +1,39 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseEnv } from 'node:util';
+
+/** Same local-only values as infra/.env.example, used when infra/.env doesn't set them. */
+const LOCAL_DEFAULTS = {
+  OTA_PG_PORT: '5432',
+  OTA_OWNER_PASSWORD: 'ota_owner_local',
+  OTA_APP_PASSWORD: 'ota_app_local',
+  // Fallback 32-byte hex key for when infra/.env has none yet.
+  OTA_SECRET_KEY: '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
+};
+
+function infraEnv(): Record<string, string | undefined> {
+  const file = join(__dirname, '..', '..', '..', 'infra', '.env');
+  return existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : {};
+}
+
+/**
+ * Environment for tests: local defaults, overridden by infra/.env, overridden by the process
+ * environment. DATABASE_URL (ota_app) and DATABASE_OWNER_URL (ota_owner) point at compose Postgres.
+ */
+export function testEnv(): NodeJS.ProcessEnv {
+  const merged: Record<string, string | undefined> = { ...LOCAL_DEFAULTS };
+  for (const source of [infraEnv(), process.env]) {
+    for (const [key, value] of Object.entries(source)) {
+      if (value) merged[key] = value;
+    }
+  }
+  const port = merged.OTA_PG_PORT;
+  const url = (user: string, password: string | undefined) =>
+    `postgres://${user}:${encodeURIComponent(password ?? '')}@localhost:${port}/ota`;
+  return {
+    ...merged,
+    NODE_ENV: 'test',
+    DATABASE_URL: url('ota_app', merged.OTA_APP_PASSWORD),
+    DATABASE_OWNER_URL: url('ota_owner', merged.OTA_OWNER_PASSWORD),
+  };
+}
