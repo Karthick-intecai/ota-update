@@ -235,6 +235,16 @@ describe('accepting invitations', () => {
     expect((await preview(token)).status).toBe(404);
   });
 
+  test('an account email in mixed case accepts an invitation to its lowercase form (final review finding 7)', async () => {
+    const { token } = await invited(' MiXed@X.com ', 'viewer');
+    // A user row whose stored email is not lowercase (written directly: sign-ups lowercase it).
+    const mixed = await makeUser(t, 'Mixed@X.COM');
+    const res = await accept(token, mixed.cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ org: { slug: 'acme', name: 'acme' }, role: 'viewer' });
+    expect(await membersOf(orgId)).toContainEqual({ userId: mixed.userId, role: 'viewer' });
+  });
+
   test('a user with another email gets 404 and no membership', async () => {
     const { token } = await invited('new@x.com');
     const other = await makeUser(t, 'other@x.com');

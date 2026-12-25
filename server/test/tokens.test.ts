@@ -375,6 +375,21 @@ describe('personal tokens', () => {
     expect(mirrored).toBeDefined();
   });
 
+  test('once its expiry passes, the very next request is 401 (final review finding 6)', async () => {
+    const laptop = await makePat(admin.userId);
+    expect((await request(t, '/v1/me', { headers: bearer(laptop) })).status).toBe(200);
+    // Aged in the database: the token's 90 days (here an hour) are over.
+    await ownerDb().execute(
+      sql`update personal_tokens set expires_at = now() - interval '1 second'
+           where user_id = ${admin.userId}`,
+    );
+    const res = await request(t, '/v1/me', { headers: bearer(laptop) });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({
+      error: { code: 'unauthenticated', message: expect.any(String) },
+    });
+  });
+
   test("another user's token, or an unknown one, is 404 and stays valid", async () => {
     const theirs = await makePat(developer.userId);
     const [item] = await listPats(developer);
