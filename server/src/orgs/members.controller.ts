@@ -41,13 +41,13 @@ export class MembersController {
   }
 
   /**
-   * Any member may leave (`member.read` here, which a CI token never has); removing someone else
-   * is checked in the service against `member.manage` and, for admins and owners,
+   * Any member may leave, from a browser session (`member.leave`); removing someone else is
+   * checked in the service against `member.manage` and, for admins and owners,
    * `member.manage_admins`.
    */
   @Delete('members/:userId')
   @HttpCode(204)
-  @Requires('member.read')
+  @Requires('member.leave')
   async remove(@Ctx() ctx: RequestContext, @Param('userId') userId: string): Promise<void> {
     await this.orgs.remove(ctx, userId);
   }

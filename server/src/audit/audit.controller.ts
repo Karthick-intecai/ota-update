@@ -5,7 +5,6 @@ import { Requires } from '../authz/requires.decorator';
 import { tenantTx } from '../authz/tenant';
 import type { Db } from '../db/client';
 import { auditEvents, ciTokens, personalTokens } from '../db/schema';
-import { forbidden } from '../http/api-error';
 import { DEFAULT_PAGE_SIZE, pageQuery } from '../http/pagination';
 import { Ctx, type RequestContext } from '../http/request-context';
 import { ZodPipe } from '../http/zod.pipe';
@@ -69,9 +68,9 @@ function toActor(stored: StoredActor, tokenPublicId: string | null): AuditActor 
 }
 
 /**
- * The organization's audit log (spec 5.7): every role reads it (`org.read`). A CI token never does:
- * audit rows carry no project, so a project-scoped token would see the whole organization, its
- * members' sessions, IPs and role changes included (spec 5.5).
+ * The organization's audit log (spec 5.7): every role reads it (`audit.read`). A CI token never
+ * does: audit rows carry no project, so a project-scoped token would see the whole organization,
+ * its members' sessions, IPs and role changes included (spec 5.5).
  */
 @Controller('v1/orgs/:org/audit-events')
 export class AuditController {
@@ -79,12 +78,11 @@ export class AuditController {
 
   /** Newest first, filtered by action, actor, target and time, with cursor pagination. */
   @Get()
-  @Requires('org.read')
+  @Requires('audit.read')
   list(
     @Ctx() ctx: RequestContext,
     @Query(new ZodPipe(auditQuery)) query: z.output<typeof auditQuery>,
   ): Promise<{ items: AuditEvent[]; nextCursor: string | null }> {
-    if (ctx.principal.kind === 'ci') throw forbidden('A CI token cannot read the audit log.');
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     // Token IDs are stored as internal UUIDs; the API speaks public IDs.
     const tokenId = sql`(${auditEvents.actor} ->> 'tokenId')::uuid`;

@@ -9,10 +9,17 @@ import type { CiAction, CiScope, EnvName, Principal, Role } from './principal';
 export type Permission =
   | 'org.read'
   /**
-   * See the member list, and leave. Every role has it; a CI token never does, so member names and
-   * emails stay out of CI secrets (spec 5.5: a CI token acts only within its project).
+   * See the member list. Every role has it; a CI token never does, so member names and emails
+   * stay out of CI secrets (spec 5.5: a CI token acts only within its project).
    */
   | 'member.read'
+  /**
+   * Read the audit log. Every role has it; a CI token never does: audit rows carry no project, so
+   * a project-scoped token would see the whole organization (spec 5.5).
+   */
+  | 'audit.read'
+  /** Leave the organization: every role, from a browser session only. */
+  | 'member.leave'
   | 'org.create'
   | 'org.rename'
   | 'org.transfer'
@@ -28,11 +35,13 @@ export type Permission =
   | 'ci_token.manage'
   | 'env.act'
   | 'user.self'
+  /** Accept an invitation, as the invited user: a browser session only. */
+  | 'invitation.accept'
   | 'session.manage'
   | 'device.approve'
   | 'account.manage';
 
-const VIEWER: Permission[] = ['org.read', 'member.read'];
+const VIEWER: Permission[] = ['org.read', 'member.read', 'audit.read', 'member.leave'];
 const DEVELOPER: Permission[] = [
   ...VIEWER,
   'project.write',
@@ -67,6 +76,7 @@ export const PRODUCTION_ADMIN_ONLY: Permission[] = ['env.act', 'channel.write'];
 /** Permissions about the caller rather than an organization: they need no role. */
 export const NON_ORG: Permission[] = [
   'user.self',
+  'invitation.accept',
   'session.manage',
   'device.approve',
   'account.manage',
@@ -75,6 +85,8 @@ export const NON_ORG: Permission[] = [
 
 /** Only a browser session may do these; a personal token is forbidden (spec 5.5). */
 export const SESSION_ONLY: Permission[] = [
+  'member.leave',
+  'invitation.accept',
   'invitation.manage',
   'member.manage',
   'member.manage_admins',
@@ -135,7 +147,7 @@ export function decide(input: {
 /**
  * A CI token acts only through its scopes, whatever role its creator had (spec 5.5): `org.read`
  * needs `read` (on `env` when given, else on any environment), `env.act` needs `publish` on `env`.
- * Everything else, `member.read` included, is forbidden.
+ * Everything else, `member.read` and `audit.read` included, is forbidden.
  */
 function decideCi(scopes: CiScope[], permission: Permission, env: EnvName | undefined): Decision {
   const can = (action: CiAction) =>

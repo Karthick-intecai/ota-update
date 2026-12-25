@@ -56,10 +56,10 @@ export class InvitationsController {
     return this.invitations.preview(token);
   }
 
-  /** Needs a browser session: the service refuses tokens. */
+  /** A browser session only (`invitation.accept`). */
   @Post('invitations/:token/accept')
   @HttpCode(200)
-  @Requires('user.self')
+  @Requires('invitation.accept')
   accept(
     @Ctx() ctx: RequestContext,
     @Param('token') token: string,

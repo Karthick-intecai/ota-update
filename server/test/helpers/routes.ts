@@ -9,6 +9,8 @@ export interface DiscoveredRoute {
   /** Controller and handler paths joined, e.g. `/v1/me/sessions/:id`. */
   path: string;
   permission?: Permission;
+  /** The route parameter that names the environment, when `@Requires` gives one. */
+  envParam?: string;
   public: boolean;
 }
 
@@ -35,11 +37,12 @@ export function discoverRoutes(app: INestApplication): DiscoveredRoute[] {
       if (path === undefined) continue;
       const method = Reflect.getMetadata(METHOD_METADATA, handler) as RequestMethod;
       const targets = [handler as () => void, type];
+      const requirement = reflector.getAllAndOverride<Requirement | undefined>(REQUIRES, targets);
       routes.push({
         method: RequestMethod[method],
         path: join(base, path),
-        permission: reflector.getAllAndOverride<Requirement | undefined>(REQUIRES, targets)
-          ?.permission,
+        permission: requirement?.permission,
+        envParam: requirement?.envParam,
         public: reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, targets) ?? false,
       });
     }

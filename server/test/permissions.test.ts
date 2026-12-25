@@ -181,6 +181,39 @@ const cases: Case[] = [
     { principal: freshSession, role: 'viewer', permission: 'member.read' },
     'allow',
   ],
+  [
+    'viewer reads the audit log',
+    { principal: freshSession, role: 'viewer', permission: 'audit.read' },
+    'allow',
+  ],
+  [
+    'PAT reads the audit log',
+    { principal: pat, role: 'viewer', permission: 'audit.read' },
+    'allow',
+  ],
+  ['CI token reads the audit log', { principal: ci, permission: 'audit.read' }, 'forbidden'],
+  [
+    'stale viewer session leaves the org',
+    { principal: staleSession, role: 'viewer', permission: 'member.leave' },
+    'allow',
+  ],
+  [
+    'PAT leaves the org, even for an owner',
+    { principal: pat, role: 'owner', permission: 'member.leave' },
+    'forbidden',
+  ],
+  ['CI token leaves the org', { principal: ci, permission: 'member.leave' }, 'forbidden'],
+  [
+    'stale session accepts an invitation',
+    { principal: staleSession, permission: 'invitation.accept' },
+    'allow',
+  ],
+  ['PAT accepts an invitation', { principal: pat, permission: 'invitation.accept' }, 'forbidden'],
+  [
+    'CI token accepts an invitation',
+    { principal: ci, permission: 'invitation.accept' },
+    'forbidden',
+  ],
   ['CI token writes a project', { principal: ci, permission: 'project.write' }, 'forbidden'],
   ['CI token reads its user', { principal: ci, permission: 'user.self' }, 'forbidden'],
   ['CI token creates an org', { principal: ci, permission: 'org.create' }, 'forbidden'],
@@ -201,11 +234,13 @@ describe('decide', () => {
 
 describe('the permission table', () => {
   test('is spec 5.3: each role has what the role below has, plus its own', () => {
-    expect(ROLE_ALLOWS.viewer).toEqual(['org.read', 'member.read']);
+    expect(ROLE_ALLOWS.viewer).toEqual(['org.read', 'member.read', 'audit.read', 'member.leave']);
     expect(new Set(ROLE_ALLOWS.developer)).toEqual(
       new Set([
         'org.read',
         'member.read',
+        'audit.read',
+        'member.leave',
         'project.write',
         'app.write',
         'channel.write',
@@ -229,6 +264,8 @@ describe('the permission table', () => {
 
   test('session-only and fresh lists are exactly the brief’s', () => {
     expect(SESSION_ONLY).toEqual([
+      'member.leave',
+      'invitation.accept',
       'invitation.manage',
       'member.manage',
       'member.manage_admins',

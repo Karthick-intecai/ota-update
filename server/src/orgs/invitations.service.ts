@@ -9,7 +9,7 @@ import type { Config } from '../config';
 import { setTenant, withTenant, withTx, type Db, type Tx } from '../db/client';
 import { acceptInvitation } from '../db/definer';
 import { invitations, memberships, organizations, user } from '../db/schema';
-import { conflict, forbidden, notFound } from '../http/api-error';
+import { conflict, notFound } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
 import { newPublicId } from '../ids';
 import type { Mailer } from '../mail/mailer';
@@ -208,8 +208,7 @@ export class InvitationsService {
     ctx: RequestContext,
     token: string,
   ): Promise<{ org: { slug: string; name: string }; role: Role }> {
-    if (ctx.principal.kind !== 'session') throw forbidden('Accept invitations in the browser.');
-    const userId = ctx.principal.userId;
+    const userId = userIdOf(ctx.principal);
     return withTx(this.db, async (tx) => {
       const [me] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId));
       const tokenHash = hashToken(token);

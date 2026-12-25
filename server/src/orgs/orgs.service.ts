@@ -7,7 +7,7 @@ import { tenantTx } from '../authz/tenant';
 import { isUniqueViolation, setTenant, withTx, type Db, type Tx } from '../db/client';
 import { createOrg, memberOrgs } from '../db/definer';
 import { memberships, organizations, user } from '../db/schema';
-import { ApiError, conflict, forbidden, notFound } from '../http/api-error';
+import { ApiError, conflict, notFound } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
 import { DB } from '../tokens';
 
@@ -127,8 +127,7 @@ export class OrgsService {
    * or owner. The last owner can do neither: 409.
    */
   async remove(ctx: RequestContext, userId: string): Promise<void> {
-    const self = ctx.principal.kind !== 'ci' && ctx.principal.userId === userId;
-    if (self && ctx.principal.kind !== 'session') throw forbidden();
+    const self = userIdOf(ctx.principal) === userId;
     if (!self) assertAllowed(ctx, 'member.manage');
     await tenantTx(this.db, ctx, async (tx) => {
       const owners = await lockOwners(tx, ctx);
