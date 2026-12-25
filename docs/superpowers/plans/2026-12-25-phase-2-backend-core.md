@@ -317,9 +317,10 @@
       | { kind: 'ci'; tokenId: string; orgId: string; projectId: string; scopes: CiScope[] };
     type CiScope = { env: EnvName; actions: ('read'|'publish')[] };
     ```
-  - `type Permission = 'org.read'|'member.read'|'org.create'|'org.rename'|'org.transfer'|'member.manage'|'member.manage_admins'|'invitation.manage'|'project.write'|'app.write'|'channel.write'|'catalog.delete'|'key.write'|'ci_token.manage'|'env.act'|'user.self'|'session.manage'|'device.approve'|'account.manage'`
+  - `type Permission = 'org.read'|'member.read'|'audit.read'|'member.leave'|'org.create'|'org.rename'|'org.transfer'|'member.manage'|'member.manage_admins'|'invitation.manage'|'project.write'|'app.write'|'channel.write'|'catalog.delete'|'key.write'|'ci_token.manage'|'env.act'|'user.self'|'invitation.accept'|'session.manage'|'device.approve'|'account.manage'`
   - **Non-org permissions** need no role:
     - `user.self`: a session or PAT, never CI. Covers `GET /v1/me` and listing or revoking your own tokens; a PAT may revoke only itself, enforced in the service.
+    - `invitation.accept`: session only. Covers accepting an invitation as the invited user.
     - `session.manage`: session only. Covers listing and revoking sessions, and security events.
     - `device.approve`: session only, no fresh check.
     - `account.manage`: session only, fresh. Covers two-factor and password.
@@ -328,7 +329,8 @@
     - `env.act` and `channel.write` on production need admin or above
     - `member.manage_admins`, `org.rename` and `org.transfer` are owner only
     - `catalog.delete` (delete projects and apps) is admin and owner only (Ruling R4)
-  - `SESSION_ONLY: Permission[] = ['invitation.manage','member.manage','member.manage_admins','org.rename','org.transfer','ci_token.manage','session.manage','device.approve','account.manage']`
+    - `audit.read` (read the audit log) and `member.leave` (leave the organization) are every role, like `org.read` and `member.read`; a CI token never has them
+  - `SESSION_ONLY: Permission[] = ['member.leave','invitation.accept','invitation.manage','member.manage','member.manage_admins','org.rename','org.transfer','ci_token.manage','session.manage','device.approve','account.manage']`
   - `NEEDS_FRESH: Permission[] = ['member.manage','member.manage_admins','org.transfer','ci_token.manage','key.write','account.manage']`. `key.write` applies to sessions only; a PAT is allowed.
   - `decide(input: { principal: Principal; role?: Role; permission: Permission; env?: EnvName }): 'allow'|'forbidden'|'reauth_required'`, a pure function
   - `@Requires(permission: Permission, opts?: { envParam?: string })` and `@Public()`
@@ -381,13 +383,13 @@
   - **Members:**
     - `GET /v1/orgs/:org/members` (`member.read`: every role, never a CI token) → `[{ userId, email, name, role, joinedAt }]`
     - `PATCH /v1/orgs/:org/members/:userId {role}`: `member.manage`, and `member.manage_admins` when the old or new role is admin or owner
-    - `DELETE /v1/orgs/:org/members/:userId` (`member.read` at the route): self-leave is allowed for any role except the last owner (browser session only); removing someone else needs `member.manage`, plus `member.manage_admins` for an admin or owner target, checked in the service
+    - `DELETE /v1/orgs/:org/members/:userId` (`member.leave` at the route: every role, browser session only): self-leave is allowed for any role except the last owner (browser session only); removing someone else needs `member.manage`, plus `member.manage_admins` for an admin or owner target, checked in the service
     - `POST /v1/orgs/:org/transfer-ownership {userId}`: the target becomes owner; the caller stays owner unless `demoteSelf: true`
   - **Invitations:**
     - `POST /v1/orgs/:org/invitations {email, role}`, where role ≠ owner → 201, and an email with a link to `${dashboardUrl}/invite/<token>`. Inviting an admin also needs `member.manage_admins`. A second pending invitation to the same email is 409 (accepted extra, best effort: two parallel requests can both pass, since there is no partial unique index; resend is the way to mail again)
     - `GET` lists pending ones; `POST …/:id/resend`; `DELETE …/:id` revokes
     - `GET /v1/invitations/:token` (public) → `{ orgName, role, email }`, or 404
-    - `POST /v1/invitations/:token/accept` (session; declared `user.self`, a PAT is refused in the service with 403) → `acceptInvitation`
+    - `POST /v1/invitations/:token/accept` (`invitation.accept`: a browser session only, so a PAT gets 403 from `decide()`) → `acceptInvitation`
   - Last-owner protection: inside `tenantTx`, `SELECT … FROM memberships WHERE org_id=$1 AND role='owner' FOR UPDATE` before any demote or removal; if it would leave zero owners, 409.
   - Audit actions: `org.created`, `org.renamed`, `member.role_changed`, `member.removed`, `member.left`, `ownership.transferred`, `invitation.created`, `invitation.resent`, `invitation.revoked`, `invitation.accepted`.
 
@@ -528,7 +530,7 @@
 
 **Interfaces:**
 - Produces:
-  - `GET /v1/orgs/:org/audit-events?action=&actorId=&targetType=&targetId=&since=&until=&cursor=&limit=` (`org.read`, any role) → `{ items: AuditEvent[], nextCursor: string|null }`, newest first
+  - `GET /v1/orgs/:org/audit-events?action=&actorId=&targetType=&targetId=&since=&until=&cursor=&limit=` (`audit.read`: any role, never a CI token, because audit rows carry no project) → `{ items: AuditEvent[], nextCursor: string|null }`, newest first
   - `GET /v1/openapi.json` (public), an OpenAPI 3.1 document generated from the zod route schemas (library choice left to the builder)
 
 - [ ] **Step 1: Write the failing tests**
@@ -561,13 +563,14 @@
   - `isolation.test.ts`: for every org-scoped route in `ROUTES`, each of B's credentials (all roles, PAT, CI) against A's URLs → 404. Row counts of every tenant table for A are unchanged (snapshot before and after).
   - `matrix.test.ts`:
     - for every route × role × credential kind (session fresh, session stale, PAT, CI token), the status equals the `decide()` expectation (2xx, 403 `forbidden`, 403 `reauth_required`, 404 for CI outside scope)
+      - note: `decide()` runs first, in the guard. A CI token on its own organization's URL gets 403 `forbidden` whenever `decide()` refuses the permission, even for another project; 404 for another project of its organization comes only where `decide()` allows (for example `org.read` with `read` scope). Another organization's URL is 404 before `decide()` runs. This is intended; do not "fix" the 403s into 404s.
     - the table is generated from `ROLE_ALLOWS`, `SESSION_ONLY` and `NEEDS_FRESH`, so the code and the spec §5.3 table can't drift
     - one hand-written spot check per row of spec §5.3
     - **hand-written overrides** for the rules that live in services, not in the declared permission, so the generated table can't see them (the route keeps its row; these cases replace the generated expectation):
-      - `DELETE /v1/orgs/:org/members/:userId` declares `member.read`, but removing **someone else** needs `member.manage` (viewer/developer → 403, admin → 204, stale session → 403 `reauth_required`, PAT → 403) and, for an admin or owner target, `member.manage_admins` (admin → 403, owner → 204). Removing **yourself** is allowed for every role with a session; a PAT → 403; the last owner → 409
+      - `DELETE /v1/orgs/:org/members/:userId` declares `member.leave` (every role, session only), but removing **someone else** needs `member.manage` (viewer/developer → 403, admin → 204, stale session → 403 `reauth_required`, PAT → 403) and, for an admin or owner target, `member.manage_admins` (admin → 403, owner → 204). Removing **yourself** is allowed for every role with a session; a PAT → 403; the last owner → 409
       - `PATCH /v1/orgs/:org/members/:userId` declares `member.manage`, but when the old or new role is admin or owner it also needs `member.manage_admins` (admin → 403, owner → 200)
       - `POST /v1/orgs/:org/invitations` declares `invitation.manage`, but `role: 'admin'` also needs `member.manage_admins` (admin → 403, owner → 201)
-      - `POST /v1/invitations/:token/accept` declares `user.self`, but a PAT → 403 (session only)
+      - `POST /v1/invitations/:token/accept` declares `invitation.accept`, which is session only, so a PAT → 403 straight from the generated table (no override needed)
 - [ ] **Step 2: Run and watch them fail** (meaning the suite runs, and any failure points at a real gap). Expected: the new tests run; failures, if any, show a route or rule to fix.
 - [ ] **Step 3: Fix any gaps** they reveal, test-first in the owning module.
 - [ ] **Step 4: Run the whole server suite.** Expected: PASS.
