@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { Config } from '../config';
 import { withTx, type Db } from '../db/client';
 import { deviceCodes, personalTokens, rateLimitHits } from '../db/schema';
@@ -17,6 +17,12 @@ export const CODE_LIFETIME_SEC = 600;
 export const POLL_INTERVAL_SEC = 5;
 /** `POST /v1/device/code` per client IP per minute. */
 const CODES_PER_MINUTE = 10;
+/**
+ * Wrong user codes on `POST /v1/device/approve` per user and per client IP in a fixed 10-minute
+ * window (a code's lifetime), spec 5.5(4).
+ */
+const MISSES_PER_USER = 5;
+const MISSES_PER_IP = 10;
 /** A new user code that collides with a stored one is drawn again, at most this many times. */
 const MAX_CODE_ATTEMPTS = 5;
 const DEFAULT_CLIENT_NAME = 'ota CLI';
@@ -57,10 +63,51 @@ export class DeviceService {
    * a minute; otherwise answers the seconds until the window ends.
    */
   async allowCode(ip: string): Promise<{ allowed: boolean; retryAfterSec: number }> {
-    const expired = sql`${rateLimitHits.windowStart} <= now() - interval '1 minute'`;
+    const counted = await this.countInWindow(`device_code:ip:${ip}`, '1 minute');
+    return { allowed: counted.hits <= CODES_PER_MINUTE, retryAfterSec: counted.retryAfterSec };
+  }
+
+  /**
+   * Reserves one approval attempt for `userId` and for `ip` before the user code is checked, so
+   * parallel guesses can't get past the limit: each key (`device_approve:user:…`,
+   * `device_approve:ip:…`) counts attempts in a fixed 10-minute window in `rate_limit_hits`, and
+   * `decide` gives the attempt back when the code was right. So only wrong codes stay counted: 5
+   * per user and 10 per IP, then every attempt is refused (the seconds until the window ends).
+   */
+  async allowDecision(
+    userId: string,
+    ip: string,
+  ): Promise<{ allowed: boolean; retryAfterSec: number }> {
+    const limits = [
+      { key: `device_approve:user:${userId}`, max: MISSES_PER_USER },
+      { key: `device_approve:ip:${ip}`, max: MISSES_PER_IP },
+    ];
+    let allowed = true;
+    let retryAfterSec = 0;
+    for (const { key, max } of limits) {
+      const counted = await this.countInWindow(key, '10 minutes');
+      if (counted.hits > max) {
+        allowed = false;
+        retryAfterSec = Math.max(retryAfterSec, counted.retryAfterSec);
+      }
+    }
+    return { allowed, retryAfterSec };
+  }
+
+  /**
+   * Counts one hit for `key` in a fixed window of `window` (a Postgres interval) and returns the
+   * window's count and the seconds until it ends. Atomic (one upsert), so concurrent hits are all
+   * counted.
+   */
+  private async countInWindow(
+    key: string,
+    window: string,
+  ): Promise<{ hits: number; retryAfterSec: number }> {
+    const length = sql`${window}::interval`;
+    const expired = sql`${rateLimitHits.windowStart} <= now() - ${length}`;
     const [row] = await this.db
       .insert(rateLimitHits)
-      .values({ key: `device_code:ip:${ip}`, failures: 1 })
+      .values({ key, failures: 1 })
       .onConflictDoUpdate({
         target: rateLimitHits.key,
         set: {
@@ -71,9 +118,9 @@ export class DeviceService {
       .returning({
         hits: rateLimitHits.failures,
         retryAfterSec: sql<number>`greatest(1, ceil(extract(epoch from
-          ${rateLimitHits.windowStart} + interval '1 minute' - now())))::int`,
+          ${rateLimitHits.windowStart} + ${length} - now())))::int`,
       });
-    return { allowed: row!.hits <= CODES_PER_MINUTE, retryAfterSec: row!.retryAfterSec };
+    return row!;
   }
 
   /** A new pending code pair. `clientName` names the personal token it may lead to. */
@@ -110,9 +157,15 @@ export class DeviceService {
 
   /**
    * Records the signed-in user's decision on a pending, unexpired user code (any case, with or
-   * without the hyphen). Anything else, a code already decided included, is 404.
+   * without the hyphen). Anything else, a code already decided included, is 404. Call after
+   * `allowDecision(userId, ip)`: a right code gives that attempt back, a wrong one keeps it.
    */
-  async decide(userId: string, userCode: string, decision: 'approve' | 'deny'): Promise<void> {
+  async decide(
+    userId: string,
+    ip: string,
+    userCode: string,
+    decision: 'approve' | 'deny',
+  ): Promise<void> {
     const status: Status = decision === 'approve' ? 'approved' : 'denied';
     const rows = await this.db
       .update(deviceCodes)
@@ -126,6 +179,12 @@ export class DeviceService {
       )
       .returning({ id: deviceCodes.id });
     if (rows.length === 0) throw notFound('No such code, or it has expired or been used.');
+    await this.db
+      .update(rateLimitHits)
+      .set({ failures: sql`greatest(${rateLimitHits.failures} - 1, 0)` })
+      .where(
+        inArray(rateLimitHits.key, [`device_approve:user:${userId}`, `device_approve:ip:${ip}`]),
+      );
   }
 
   /**

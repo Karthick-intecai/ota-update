@@ -293,6 +293,67 @@ describe('polling and approval', () => {
   });
 });
 
+describe('wrong user codes are rate-limited (spec 5.5(4), final review finding 2)', () => {
+  const WRONG = ['BCDF-GHJK', 'BCDF-GHJM', 'BCDF-GHJN', 'BCDF-GHJP', 'BCDF-GHJQ', 'BCDF-GHJR'];
+
+  test('5 wrong codes per user in 10 minutes, then 429 even for the right code', async () => {
+    const code = await newCode();
+    for (const wrong of WRONG.slice(0, 5))
+      expect((await decide(wrong, 'approve')).status).toBe(404);
+
+    const limited = await decide(code.user_code, 'approve');
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(await limited.json()).toMatchObject({ error: { code: 'rate_limited' } });
+
+    // Someone else is not held back by alice's misses (same IP, below its limit).
+    const bob = await makeUser(t, 'bob@example.com');
+    expect((await decide(code.user_code, 'approve', bob)).status).toBe(204);
+
+    // Once the 10-minute window has passed (aged in the database), alice may try again.
+    await ownerDb().execute(
+      sql`update rate_limit_hits set window_start = window_start - interval '11 minutes'`,
+    );
+    expect((await decide(WRONG[5]!, 'approve')).status).toBe(404);
+  });
+
+  test('a right code does not count: approving many codes is never limited', async () => {
+    for (let i = 0; i < 6; i++) {
+      const code = await newCode();
+      expect((await decide(code.user_code, i % 2 ? 'deny' : 'approve')).status).toBe(204);
+    }
+  });
+
+  test('10 wrong codes per IP in 10 minutes, then 429 for every user from it', async () => {
+    // The test client connects over loopback, so loopback plays the proxy.
+    const proxied = await startTestApp({ OTA_TRUST_PROXY: 'loopback' });
+    try {
+      const from = (ip: string, who: { cookie: string }, userCode: string) =>
+        request(proxied, '/v1/device/approve', {
+          cookie: who.cookie,
+          headers: { 'x-forwarded-for': ip },
+          body: { user_code: userCode, decision: 'approve' },
+        }).then(async (res) => {
+          await res.arrayBuffer();
+          return res.status;
+        });
+      const users = [
+        await makeUser(proxied, 'u1@example.com'),
+        await makeUser(proxied, 'u2@example.com'),
+        await makeUser(proxied, 'u3@example.com'),
+      ];
+      for (const who of users.slice(0, 2)) {
+        for (const wrong of WRONG.slice(0, 5))
+          expect(await from('203.0.113.1', who, wrong)).toBe(404);
+      }
+      expect(await from('203.0.113.1', users[2]!, WRONG[0]!)).toBe(429);
+      expect(await from('203.0.113.2', users[2]!, WRONG[0]!)).toBe(404);
+    } finally {
+      await proxied.close();
+    }
+  });
+});
+
 describe('ota logout', () => {
   test('the personal token revokes itself; the next request with it is 401', async () => {
     const code = await newCode();

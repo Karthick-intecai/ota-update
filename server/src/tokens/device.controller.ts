@@ -60,14 +60,25 @@ export class DeviceController {
     return this.device.create(body.clientName);
   }
 
+  /**
+   * Approves or denies a user code. Wrong codes are limited to 5 per user and 10 per client IP in
+   * 10 minutes; past that, every attempt is 429 with `Retry-After` (spec 5.5(4)).
+   */
   @Post('approve')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Requires('device.approve')
-  approve(
+  async approve(
     @Ctx() ctx: RequestContext,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Body(new ZodPipe(approveBody)) body: z.infer<typeof approveBody>,
   ): Promise<void> {
-    return this.device.decide(userIdOf(ctx.principal), body.user_code, body.decision);
+    const userId = userIdOf(ctx.principal);
+    const limit = await this.device.allowDecision(userId, ctx.ip);
+    if (!limit.allowed) {
+      void reply.header('retry-after', String(limit.retryAfterSec));
+      throw new ApiError('rate_limited', 429, 'Too many wrong codes. Try again later.');
+    }
+    await this.device.decide(userId, ctx.ip, body.user_code, body.decision);
   }
 
   /**
