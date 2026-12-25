@@ -16,7 +16,7 @@ pnpm infra:down    # stop (data kept in named volumes; add -v to wipe)
 | ClickHouse | `clickhouse/clickhouse-server` | 8123 (`OTA_CH_HTTP_PORT`) | `ota` / `ota`, db `ota` |
 | Mail (Mailpit) | `axllent/mailpit` | SMTP 1025 (`OTA_MAIL_SMTP_PORT`), UI 8025 (`OTA_MAIL_UI_PORT`) | none |
 
-**Server database:** `bash scripts/setup-env.sh` creates `infra/.env` (role passwords, a generated `OTA_SECRET_KEY`, and `DATABASE_URL` / `DATABASE_OWNER_URL`). Then `pnpm --filter @ota/server db:setup` creates the roles and the database `ota_server`, owned by `ota_owner`. It is separate from `ota` because the POC 4 tables there (`apps`, `releases`, ...) would clash with the server schema.
+**Server database:** `bash scripts/setup-env.sh` creates `infra/.env` (role passwords, a generated `OTA_SECRET_KEY`, and `DATABASE_URL` / `DATABASE_OWNER_URL`). Then `pnpm --filter @ota/server db:setup` creates the roles and the databases `ota_server` (for `pnpm dev`) and `ota_server_test` (for the server tests, which empty it), both owned by `ota_owner`, and `pnpm --filter @ota/server db:migrate` applies the migrations to `ota_server` (the tests migrate `ota_server_test` themselves). They are separate from `ota` because the POC 4 tables there (`apps`, `releases`, ...) would clash with the server schema.
 
 **Port already in use?** Copy `.env.example` to `.env` (git-ignored) and change the port. Compose reads `infra/.env` automatically.
 
