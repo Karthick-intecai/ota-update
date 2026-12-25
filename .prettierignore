@@ -6,3 +6,4 @@ examples/*/ios
 examples/*/android
 docs/research
 poc/expo-apps
+server/drizzle/meta

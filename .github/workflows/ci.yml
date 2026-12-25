@@ -36,8 +36,10 @@ jobs:
         run: bash infra/check.sh
       - name: Create infra/.env (local role passwords, generated OTA_SECRET_KEY)
         run: bash scripts/setup-env.sh
-      - name: Create database roles (ota_owner, ota_app)
+      - name: Create database roles (ota_owner, ota_app) and databases (ota_server, ota_server_test)
         run: pnpm --filter @ota/server db:setup
+      - name: Apply migrations to ota_server as ota_owner
+        run: pnpm --filter @ota/server db:migrate
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

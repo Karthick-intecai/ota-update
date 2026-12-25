@@ -55,7 +55,7 @@ describe('scripts/setup-env.sh', () => {
     expect(decodeURIComponent(new URL(env.DATABASE_OWNER_URL!).password)).toBe('own:ér/pw');
   });
 
-  test('builds exactly the URLs the tests use (testEnv), which db-roles proves connect', () => {
+  test('builds the URLs the tests use (testEnv), on the dev database instead of the test one', () => {
     const t = testEnv();
     writeFileSync(
       envFile(),
@@ -63,8 +63,11 @@ describe('scripts/setup-env.sh', () => {
     );
     runSetupEnv();
     const env = readEnv();
-    expect(env.DATABASE_URL).toBe(t.DATABASE_URL);
-    expect(env.DATABASE_OWNER_URL).toBe(t.DATABASE_OWNER_URL);
+    // testEnv() targets ota_server_test; infra/.env targets ota_server (`pnpm dev`, db:migrate).
+    const onTestDb = (url: string | undefined) => url!.replace(/\/ota_server$/, '/ota_server_test');
+    expect(env.DATABASE_URL).toMatch(/\/ota_server$/);
+    expect(onTestDb(env.DATABASE_URL)).toBe(t.DATABASE_URL);
+    expect(onTestDb(env.DATABASE_OWNER_URL)).toBe(t.DATABASE_OWNER_URL);
   });
 
   test('never overwrites existing values, and a re-run changes nothing', () => {
@@ -90,7 +93,10 @@ describe('server/package.json scripts', () => {
     }
   ).scripts;
 
-  test.each(['dev', 'db:setup'])('%s loads infra/.env (real env vars still win)', (name) => {
-    expect(scripts[name]).toContain('--env-file-if-exists=../infra/.env');
-  });
+  test.each(['dev', 'db:setup', 'db:migrate'])(
+    '%s loads infra/.env (real env vars still win)',
+    (name) => {
+      expect(scripts[name]).toContain('--env-file-if-exists=../infra/.env');
+    },
+  );
 });

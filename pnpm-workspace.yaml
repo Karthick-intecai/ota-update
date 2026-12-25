@@ -16,3 +16,4 @@ packages:
   - poc/adapter-web
 allowBuilds:
   '@swc/core': true
+  esbuild: false

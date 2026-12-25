@@ -1,14 +1,19 @@
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { assertAppRoleIsSafe, ConfigError } from '../src/config';
-import { composeSuperuserUrl, SERVER_DATABASE, setupRoles } from '../src/db/setup-roles';
+import {
+  composeSuperuserUrl,
+  SERVER_DATABASE,
+  setupRoles,
+  TEST_DATABASE,
+} from '../src/db/setup-roles';
 import { testEnv } from './helpers/env';
 
 const env = testEnv();
 /** The compose superuser on the maintenance database `ota` (what db:setup connects to). */
 const superuserUrl = composeSuperuserUrl(env);
-/** The compose superuser on the server's own database. */
-const serverSuperuserUrl = composeSuperuserUrl(env, SERVER_DATABASE);
+/** The compose superuser on the test database (throwaway roles and tables live there). */
+const testDbSuperuserUrl = composeSuperuserUrl(env, TEST_DATABASE);
 const passwords = { ownerPassword: env.OTA_OWNER_PASSWORD!, appPassword: env.OTA_APP_PASSWORD! };
 
 /** Throwaway roles for the unsafe cases; dropped before and after the suite. */
@@ -27,11 +32,11 @@ async function withClient<T>(url: string, fn: (c: Client) => Promise<T>): Promis
 }
 
 function roleUrl(role: string): string {
-  return `postgres://${role}:${TEST_ROLE_PASSWORD}@localhost:${env.OTA_PG_PORT}/${SERVER_DATABASE}`;
+  return `postgres://${role}:${TEST_ROLE_PASSWORD}@localhost:${env.OTA_PG_PORT}/${TEST_DATABASE}`;
 }
 
 async function dropTestRoles(): Promise<void> {
-  await withClient(serverSuperuserUrl, async (c) => {
+  await withClient(testDbSuperuserUrl, async (c) => {
     for (const role of [BYPASS_ROLE, TABLE_OWNER_ROLE]) {
       const { rowCount } = await c.query('select 1 from pg_roles where rolname = $1', [role]);
       if (rowCount) {
@@ -62,29 +67,68 @@ describe('db:setup', () => {
     expect(user).toBe('ota_app');
   });
 
-  test('the server uses its own database, ota_server, owned by ota_owner (not the POC database ota)', async () => {
+  test('the server uses its own database, ota_server, and tests use ota_server_test; ota_owner owns both', async () => {
     expect(SERVER_DATABASE).toBe('ota_server');
+    expect(TEST_DATABASE).toBe('ota_server_test');
+    const owners = await withClient(superuserUrl, async (c) => {
+      const { rows } = await c.query<{ db: string; owner: string }>(
+        `select datname as db, pg_get_userbyid(datdba) as owner from pg_database
+          where datname in ('ota_server', 'ota_server_test') order by datname`,
+      );
+      return rows;
+    });
+    expect(owners).toEqual([
+      { db: 'ota_server', owner: 'ota_owner' },
+      { db: 'ota_server_test', owner: 'ota_owner' },
+    ]);
+    // testEnv() points both roles at the test database, so resetDb() never wipes `pnpm dev` data.
     for (const url of [env.DATABASE_URL!, env.DATABASE_OWNER_URL!]) {
-      const row = await withClient(url, async (c) => {
-        const { rows } = await c.query<{ db: string; owner: string }>(
-          `select current_database() as db, pg_get_userbyid(datdba) as owner
-             from pg_database where datname = current_database()`,
-        );
-        return rows[0];
+      const db = await withClient(url, async (c) => {
+        const { rows } = await c.query<{ db: string }>('select current_database() as db');
+        return rows[0]!.db;
       });
-      expect(row).toEqual({ db: 'ota_server', owner: 'ota_owner' });
+      expect(db).toBe('ota_server_test');
     }
   });
 
-  test('ota_owner can create a table named like a POC 4 table (apps) without a clash', async () => {
-    await withClient(env.DATABASE_OWNER_URL!, async (c) => {
-      await c.query('begin');
-      try {
-        await c.query('create table public.apps (id uuid primary key)');
-      } finally {
-        await c.query('rollback');
-      }
+  test.each([SERVER_DATABASE, TEST_DATABASE])(
+    '%s gets the same grants: CONNECT for both roles, CREATE on schema public for ota_owner only',
+    async (database) => {
+      const row = await withClient(composeSuperuserUrl(env, database), async (c) => {
+        const { rows } = await c.query(
+          `select has_database_privilege('ota_app', current_database(), 'CONNECT') as app_connect,
+                  has_database_privilege('ota_app', current_database(), 'CREATE') as app_create_db,
+                  has_schema_privilege('ota_app', 'public', 'USAGE') as app_usage,
+                  has_schema_privilege('ota_app', 'public', 'CREATE') as app_create,
+                  has_database_privilege('ota_owner', current_database(), 'CONNECT') as owner_connect,
+                  has_schema_privilege('ota_owner', 'public', 'CREATE') as owner_create`,
+        );
+        return rows[0];
+      });
+      expect(row).toEqual({
+        app_connect: true,
+        app_create_db: false,
+        app_usage: true,
+        app_create: false,
+        owner_connect: true,
+        owner_create: true,
+      });
+    },
+  );
+
+  test('the test database’s apps table is the server’s (owned by ota_owner, with org_id), not POC 4’s', async () => {
+    // The POC database `ota` has its own `apps`; a separate database means no clash.
+    const row = await withClient(env.DATABASE_OWNER_URL!, async (c) => {
+      const { rows } = await c.query<{ owner: string; has_org_id: boolean }>(
+        `select tableowner as owner,
+                exists (select 1 from information_schema.columns
+                         where table_schema = 'public' and table_name = 'apps'
+                           and column_name = 'org_id') as has_org_id
+           from pg_tables where schemaname = 'public' and tablename = 'apps'`,
+      );
+      return rows[0];
     });
+    expect(row).toEqual({ owner: 'ota_owner', has_org_id: true });
   });
 
   test('ota_owner can create a schema, as the drizzle migrator does for its journal', async () => {
@@ -119,7 +163,7 @@ describe('db:setup', () => {
   });
 
   test('neither role is a superuser, bypasses RLS, or can create roles or databases; ota_app cannot create in public or in the database', async () => {
-    const rows = await withClient(serverSuperuserUrl, async (c) => {
+    const rows = await withClient(testDbSuperuserUrl, async (c) => {
       const res = await c.query<{
         rolname: string;
         rolsuper: boolean;
@@ -171,7 +215,7 @@ describe('assertAppRoleIsSafe', () => {
   });
 
   test('rejects a role with BYPASSRLS', async () => {
-    await withClient(serverSuperuserUrl, (c) =>
+    await withClient(testDbSuperuserUrl, (c) =>
       c.query(`create role ${BYPASS_ROLE} login bypassrls password '${TEST_ROLE_PASSWORD}'`),
     );
     const err = await assertAppRoleIsSafe(roleUrl(BYPASS_ROLE)).catch((e: unknown) => e);
@@ -180,7 +224,7 @@ describe('assertAppRoleIsSafe', () => {
   });
 
   test('rejects a role that owns a table in schema public', async () => {
-    await withClient(serverSuperuserUrl, async (c) => {
+    await withClient(testDbSuperuserUrl, async (c) => {
       await c.query(`create role ${TABLE_OWNER_ROLE} login password '${TEST_ROLE_PASSWORD}'`);
       await c.query(`create table public.ota_test_owned (id int)`);
       await c.query(`alter table public.ota_test_owned owner to ${TABLE_OWNER_ROLE}`);

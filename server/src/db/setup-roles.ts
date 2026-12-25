@@ -1,8 +1,9 @@
 /**
- * `pnpm --filter @ota/server db:setup`: creates the two login roles and the server's database in
- * the local compose Postgres, connecting as its superuser. Idempotent: re-running resets role
- * attributes, passwords, database ownership and grants.
- *  - `ota_owner` owns the database `ota_server` (so also its schema `public`) and runs migrations.
+ * `pnpm --filter @ota/server db:setup`: creates the two login roles, the server's database and the
+ * test database in the local compose Postgres, connecting as its superuser. Idempotent: re-running
+ * resets role attributes, passwords, database ownership and grants.
+ *  - `ota_owner` owns the databases `ota_server` and `ota_server_test` (so also their schema
+ *    `public`) and runs migrations.
  *  - `ota_app` is what the server connects as: not a superuser, no BYPASSRLS, owns nothing.
  * The server gets its own database because the compose database `ota` holds the POC 4 tables
  * (`apps`, `releases`, ...), owned by the superuser, which would clash with the server schema.
@@ -12,6 +13,9 @@ import { Client } from 'pg';
 
 /** The server's own database. scripts/setup-env.sh builds DATABASE_URL with the same name. */
 export const SERVER_DATABASE = 'ota_server';
+
+/** The tests' database (test/helpers/env.ts), so resetting it never wipes `pnpm dev` data. */
+export const TEST_DATABASE = 'ota_server_test';
 
 /**
  * The compose superuser (local-only credentials from infra/docker-compose.yml), on the
@@ -62,12 +66,12 @@ async function upsertRoles(
 
 /**
  * Connects to `superuserUrl` (a maintenance database such as `ota`), creates or updates the roles,
- * creates `database` if missing and grants the roles what they need in it.
+ * then creates each of `databases` if missing and grants the roles the same things in each.
  */
 export async function setupRoles(
   superuserUrl: string,
   passwords: { ownerPassword: string; appPassword: string },
-  database: string = SERVER_DATABASE,
+  databases: readonly string[] = [SERVER_DATABASE, TEST_DATABASE],
 ): Promise<void> {
   await withClient(superuserUrl, async (client) => {
     // Roles and databases are cluster-wide: serialize concurrent runs. A session lock, because
@@ -75,25 +79,29 @@ export async function setupRoles(
     await client.query("select pg_advisory_lock(hashtext('ota:setup-roles'))");
     await upsertRoles(client, passwords);
 
-    const db = client.escapeIdentifier(database);
-    const { rowCount } = await client.query('select 1 from pg_database where datname = $1', [
-      database,
-    ]);
-    // ota_owner owns the database: the drizzle migrator first runs CREATE SCHEMA IF NOT EXISTS
-    // for its journal, and Postgres checks the database CREATE privilege before it checks
-    // whether the schema exists. Owning the database also makes it the owner of schema public
-    // (pg_database_owner). ota_app gets CONNECT only: it must not create schemas.
-    if (!rowCount) await client.query(`CREATE DATABASE ${db} OWNER ota_owner`);
-    else await client.query(`ALTER DATABASE ${db} OWNER TO ota_owner`);
-    await client.query(`GRANT CONNECT ON DATABASE ${db} TO ota_owner, ota_app`);
+    for (const database of databases) {
+      const db = client.escapeIdentifier(database);
+      const { rowCount } = await client.query('select 1 from pg_database where datname = $1', [
+        database,
+      ]);
+      // ota_owner owns the database: the drizzle migrator first runs CREATE SCHEMA IF NOT EXISTS
+      // for its journal, and Postgres checks the database CREATE privilege before it checks
+      // whether the schema exists. Owning the database also makes it the owner of schema public
+      // (pg_database_owner). ota_app gets CONNECT only: it must not create schemas.
+      if (!rowCount) await client.query(`CREATE DATABASE ${db} OWNER ota_owner`);
+      else await client.query(`ALTER DATABASE ${db} OWNER TO ota_owner`);
+      await client.query(`GRANT CONNECT ON DATABASE ${db} TO ota_owner, ota_app`);
+    }
   });
 
-  const serverUrl = new URL(superuserUrl);
-  serverUrl.pathname = `/${database}`;
-  await withClient(serverUrl.toString(), async (client) => {
-    await client.query('GRANT USAGE, CREATE ON SCHEMA public TO ota_owner');
-    await client.query('GRANT USAGE ON SCHEMA public TO ota_app');
-  });
+  for (const database of databases) {
+    const url = new URL(superuserUrl);
+    url.pathname = `/${database}`;
+    await withClient(url.toString(), async (client) => {
+      await client.query('GRANT USAGE, CREATE ON SCHEMA public TO ota_owner');
+      await client.query('GRANT USAGE ON SCHEMA public TO ota_app');
+    });
+  }
 }
 
 function requiredEnv(name: string): string {
@@ -109,7 +117,9 @@ async function main(): Promise<void> {
     ownerPassword: requiredEnv('OTA_OWNER_PASSWORD'),
     appPassword: requiredEnv('OTA_APP_PASSWORD'),
   });
-  console.log(`✓ roles ota_owner and ota_app and database ${SERVER_DATABASE} are ready`);
+  console.log(
+    `✓ roles ota_owner and ota_app and databases ${SERVER_DATABASE}, ${TEST_DATABASE} are ready`,
+  );
 }
 
 if (require.main === module) {
