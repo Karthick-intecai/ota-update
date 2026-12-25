@@ -70,14 +70,14 @@ export class OrgsService {
   }
 
   async get(ctx: RequestContext): Promise<OrgView> {
-    return tenantTx(this.db, ctx, (tx) => selectOrg(tx, false));
+    return tenantTx(this.db, ctx, (tx) => selectOrg(tx, ctx, false));
   }
 
   async rename(ctx: RequestContext, name: string): Promise<OrgView> {
     return tenantTx(this.db, ctx, async (tx) => {
-      const view = await selectOrg(tx, true);
+      const view = await selectOrg(tx, ctx, true);
       if (view.name === name) return view;
-      await tx.update(organizations).set({ name });
+      await tx.update(organizations).set({ name }).where(eq(organizations.id, ctx.org!.id));
       await audit(
         tx,
         ctx,
@@ -90,7 +90,7 @@ export class OrgsService {
   }
 
   async members(ctx: RequestContext): Promise<MemberView[]> {
-    return tenantTx(this.db, ctx, (tx) => selectMembers(tx));
+    return tenantTx(this.db, ctx, (tx) => selectMembers(tx, ctx));
   }
 
   /**
@@ -101,13 +101,13 @@ export class OrgsService {
   async changeRole(ctx: RequestContext, userId: string, role: Role): Promise<MemberView> {
     return tenantTx(this.db, ctx, async (tx) => {
       const owners = await lockOwners(tx, ctx);
-      const current = await lockMember(tx, userId);
+      const current = await lockMember(tx, ctx, userId);
       if (isAdminOrOwner(current) || isAdminOrOwner(role)) {
         assertAllowed(ctx, 'member.manage_admins');
       }
       if (current !== role) {
         if (current === 'owner' && owners.length <= 1) throw conflict(LAST_OWNER);
-        await tx.update(memberships).set({ role }).where(eq(memberships.userId, userId));
+        await tx.update(memberships).set({ role }).where(memberOf(ctx, userId));
         await audit(
           tx,
           ctx,
@@ -116,7 +116,7 @@ export class OrgsService {
           { role: { from: current, to: role } },
         );
       }
-      const [member] = await selectMembers(tx, userId);
+      const [member] = await selectMembers(tx, ctx, userId);
       return member!;
     });
   }
@@ -131,10 +131,10 @@ export class OrgsService {
     if (!self) assertAllowed(ctx, 'member.manage');
     await tenantTx(this.db, ctx, async (tx) => {
       const owners = await lockOwners(tx, ctx);
-      const current = await lockMember(tx, userId);
+      const current = await lockMember(tx, ctx, userId);
       if (!self && isAdminOrOwner(current)) assertAllowed(ctx, 'member.manage_admins');
       if (current === 'owner' && owners.length <= 1) throw conflict(LAST_OWNER);
-      await tx.delete(memberships).where(eq(memberships.userId, userId));
+      await tx.delete(memberships).where(memberOf(ctx, userId));
       await audit(
         tx,
         ctx,
@@ -158,9 +158,9 @@ export class OrgsService {
     }
     await tenantTx(this.db, ctx, async (tx) => {
       await lockOwners(tx, ctx);
-      const current = await lockMember(tx, userId);
+      const current = await lockMember(tx, ctx, userId);
       if (current !== 'owner') {
-        await tx.update(memberships).set({ role: 'owner' }).where(eq(memberships.userId, userId));
+        await tx.update(memberships).set({ role: 'owner' }).where(memberOf(ctx, userId));
         await audit(
           tx,
           ctx,
@@ -170,7 +170,7 @@ export class OrgsService {
         );
       }
       if (demoteSelf) {
-        await tx.update(memberships).set({ role: 'admin' }).where(eq(memberships.userId, callerId));
+        await tx.update(memberships).set({ role: 'admin' }).where(memberOf(ctx, callerId));
         await audit(
           tx,
           ctx,
@@ -183,11 +183,20 @@ export class OrgsService {
   }
 }
 
-/** The organization of the tenant transaction, optionally locked for an update. */
-async function selectOrg(tx: Tx, forUpdate: boolean): Promise<OrgView> {
+/**
+ * Every query below names the request's organization itself, though row-level security already
+ * limits the tenant transaction to it: a missing or wrong policy then still leaks nothing (threat
+ * T17, final review finding 5).
+ */
+const memberOf = (ctx: RequestContext, userId: string) =>
+  and(eq(memberships.orgId, ctx.org!.id), eq(memberships.userId, userId));
+
+/** The request's organization, optionally locked for an update. */
+async function selectOrg(tx: Tx, ctx: RequestContext, forUpdate: boolean): Promise<OrgView> {
   const query = tx
     .select({ id: organizations.publicId, slug: organizations.slug, name: organizations.name })
-    .from(organizations);
+    .from(organizations)
+    .where(eq(organizations.id, ctx.org!.id));
   const [row] = forUpdate ? await query.for('update') : await query;
   return row!;
 }
@@ -206,18 +215,18 @@ async function lockOwners(tx: Tx, ctx: RequestContext): Promise<string[]> {
 }
 
 /** The member's current role, with their row locked; 404 when they are not a member. */
-async function lockMember(tx: Tx, userId: string): Promise<Role> {
+async function lockMember(tx: Tx, ctx: RequestContext, userId: string): Promise<Role> {
   const [row] = await tx
     .select({ role: memberships.role })
     .from(memberships)
-    .where(eq(memberships.userId, userId))
+    .where(memberOf(ctx, userId))
     .for('update');
   if (!row) throw notFound('No such member.');
   return row.role as Role;
 }
 
 /** The members (or the one with `userId`), oldest first. */
-async function selectMembers(tx: Tx, userId?: string): Promise<MemberView[]> {
+async function selectMembers(tx: Tx, ctx: RequestContext, userId?: string): Promise<MemberView[]> {
   const rows = await tx
     .select({
       userId: memberships.userId,
@@ -228,7 +237,7 @@ async function selectMembers(tx: Tx, userId?: string): Promise<MemberView[]> {
     })
     .from(memberships)
     .innerJoin(user, eq(user.id, memberships.userId))
-    .where(userId === undefined ? undefined : eq(memberships.userId, userId))
+    .where(userId === undefined ? eq(memberships.orgId, ctx.org!.id) : memberOf(ctx, userId))
     .orderBy(asc(memberships.createdAt), asc(memberships.userId));
   return rows.map((r) => ({ ...r, role: r.role as Role }));
 }

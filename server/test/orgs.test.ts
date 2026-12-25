@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { createDb, withTenant } from '../src/db/client';
+import { organizations } from '../src/db/schema';
+import { TEST_DATABASE, composeSuperuserUrl } from '../src/db/setup-roles';
 import { ApiError } from '../src/http/api-error';
+import type { RequestContext } from '../src/http/request-context';
+import { OrgsService } from '../src/orgs/orgs.service';
 import { validateSlug } from '../src/orgs/slug';
 import { startTestApp, type TestApp } from './helpers/app';
-import { closeDbs, resetDb } from './helpers/db';
+import { appDb, closeDbs, resetDb } from './helpers/db';
+import { testEnv } from './helpers/env';
 import {
   addMember,
   ageSessions,
@@ -328,5 +334,79 @@ describe('members', () => {
     });
     expect(remove.status).toBe(403);
     expect(await membersOf(orgId)).toHaveLength(2);
+  });
+});
+
+describe('writes name their organization in code, not only through RLS (T17, final review finding 5)', () => {
+  // OrgsService on a superuser connection, which row-level security does not apply to: what the
+  // code alone does if a policy were ever missing or wrong. Every write must still touch only the
+  // request's organization.
+  const superuser = createDb(composeSuperuserUrl(testEnv(), TEST_DATABASE), { max: 2 });
+  const orgs = new OrgsService(superuser.db);
+  afterAll(() => superuser.pool.end());
+
+  let alice: { userId: string };
+  let bob: { userId: string };
+  let carol: { userId: string };
+  let dave: { userId: string };
+  let a: string;
+  let b: string;
+  const ctxA = (): RequestContext => ({
+    principal: { kind: 'session', userId: alice.userId, sessionId: 's', createdAt: new Date() },
+    org: { id: a, slug: 'org-a', role: 'owner' },
+    requestId: 'req',
+    ip: '127.0.0.1',
+    userAgent: null,
+  });
+  const nameOf = async (orgId: string) =>
+    (await withTenant(appDb(), orgId, (tx) => tx.select().from(organizations)))[0]!.name;
+
+  beforeEach(async () => {
+    alice = await makeUser(t, 'alice@example.com');
+    bob = await makeUser(t, 'bob@example.com');
+    carol = await makeUser(t, 'carol@example.com');
+    dave = await makeUser(t, 'dave@example.com');
+    a = await makeOrg(alice.userId, 'org-a');
+    b = await makeOrg(alice.userId, 'org-b');
+    for (const org of [a, b]) {
+      await addMember(org, bob.userId, 'developer');
+      await addMember(org, carol.userId, 'developer');
+    }
+    await addMember(b, dave.userId, 'developer');
+  });
+
+  test('rename renames only the request’s organization', async () => {
+    await orgs.rename(ctxA(), 'Renamed A');
+    expect(await nameOf(a)).toBe('Renamed A');
+    expect(await nameOf(b)).toBe('org-b');
+  });
+
+  test('a role change, a removal and an ownership transfer leave the other organization alone', async () => {
+    await orgs.changeRole(ctxA(), bob.userId, 'viewer');
+    await orgs.remove(ctxA(), carol.userId);
+    await orgs.transferOwnership(ctxA(), bob.userId, true);
+
+    expect(await membersOf(a)).toEqual(
+      [
+        { userId: alice.userId, role: 'admin' },
+        { userId: bob.userId, role: 'owner' },
+      ].sort((x, y) => x.userId.localeCompare(y.userId)),
+    );
+    expect(await membersOf(b)).toEqual(
+      [
+        { userId: alice.userId, role: 'owner' },
+        { userId: bob.userId, role: 'developer' },
+        { userId: carol.userId, role: 'developer' },
+        { userId: dave.userId, role: 'developer' },
+      ].sort((x, y) => x.userId.localeCompare(y.userId)),
+    );
+  });
+
+  test('a member of only the other organization is 404 here, and is not changed there', async () => {
+    await expect(orgs.changeRole(ctxA(), dave.userId, 'viewer')).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(orgs.remove(ctxA(), dave.userId)).rejects.toMatchObject({ status: 404 });
+    expect((await membersOf(b)).find((m) => m.userId === dave.userId)?.role).toBe('developer');
   });
 });
