@@ -1,0 +1,5 @@
+--------- beginning of main
+12-25 09:20:26.122 28789 28789 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-25 09:20:26.910 28789 28860 I ReactNativeJS: Running "OtaRnExample"
+12-25 09:20:27.061 28789 28861 I OTA     : OTA_RENDERED id=embedded
+12-25 09:20:36.162 28789 28835 I OTA     : OTA_CHECK result=Failed(error=java.net.SocketTimeoutException: failed to connect to /10.210.19.184 (port 4300) from /10.0.2.15 (port 37712) after 10000ms)

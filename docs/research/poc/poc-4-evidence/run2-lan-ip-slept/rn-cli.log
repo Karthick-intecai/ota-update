@@ -1,0 +1,10 @@
+rolled back rn-demo android runtime poc-2 at 2026-12-24T13:03:50.018Z
+building android with adapter react-native
+react-native bundle --platform android
+hermesc -emit-binary -O
+release be6a4a81-c1c7-406b-8f1d-4b31e86450e0: 4 files (1 uploaded, 3 already on the server), runtime poc-2
+rolled back rn-demo android runtime poc-2 at 2026-12-24T13:08:26.214Z
+building android with adapter react-native
+react-native bundle --platform android
+hermesc -emit-binary -O
+release 4259c1ee-0425-45f8-a686-1d8c9f2dacd7: 4 files (1 uploaded, 3 already on the server), runtime poc-2

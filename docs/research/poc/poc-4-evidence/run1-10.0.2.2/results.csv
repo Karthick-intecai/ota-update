@@ -1,0 +1,5 @@
+app,experiment,result,launches,release_id,evidence
+rn,D0-embedded,PASS,1,-,docs/research/poc/poc-4-evidence/rn-D0-embedded.png
+rn,D1-release,FAIL,3,52013b29-1288-4003-b42d-06d55c718407,docs/research/poc/poc-4-evidence/rn-D1-release.png
+rn,D2-rollback,PASS,1,-,docs/research/poc/poc-4-evidence/rn-D2-rollback.png
+rn,D3-rerelease,FAIL,3,1466dca0-5db4-4ed4-832d-cd1d5e080b95,docs/research/poc/poc-4-evidence/rn-D3-rerelease.png
