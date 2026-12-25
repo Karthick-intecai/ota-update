@@ -47,7 +47,7 @@ const OWNER: Permission[] = [...ADMIN, 'member.manage_admins', 'org.rename', 'or
 
 /**
  * Organization permissions by role, spec 5.3. `env.act` and `channel.write` on production also
- * need admin or above (`PRODUCTION_ADMIN_ONLY`).
+ * need admin or above (`PRODUCTION_ADMIN_ONLY`); so do they when the route names no environment.
  */
 export const ROLE_ALLOWS: Record<Role, Permission[]> = {
   viewer: VIEWER,
@@ -114,7 +114,10 @@ export function decide(input: {
   if (!NON_ORG.includes(permission)) {
     if (!role || !ROLE_ALLOWS[role].includes(permission)) return 'forbidden';
     const adminOrOwner = role === 'admin' || role === 'owner';
-    if (env === 'production' && PRODUCTION_ADMIN_ONLY.includes(permission) && !adminOrOwner) {
+    // Fails closed: a route that names no environment is treated as production, so a missing
+    // `envParam` can never let a developer act on production.
+    const maybeProduction = env === undefined || env === 'production';
+    if (maybeProduction && PRODUCTION_ADMIN_ONLY.includes(permission) && !adminOrOwner) {
       return 'forbidden';
     }
   }

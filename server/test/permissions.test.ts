@@ -65,8 +65,23 @@ const cases: Case[] = [
     'allow',
   ],
   [
+    'developer acts with no environment named (fails closed)',
+    { principal: freshSession, role: 'developer', permission: 'env.act' },
+    'forbidden',
+  ],
+  [
+    'developer writes a channel with no environment named (fails closed)',
+    { principal: freshSession, role: 'developer', permission: 'channel.write' },
+    'forbidden',
+  ],
+  [
     'admin acts on production',
     { principal: freshSession, role: 'admin', permission: 'env.act', env: 'production' },
+    'allow',
+  ],
+  [
+    'admin acts with no environment named',
+    { principal: freshSession, role: 'admin', permission: 'env.act' },
     'allow',
   ],
   [

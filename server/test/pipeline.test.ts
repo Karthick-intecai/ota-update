@@ -413,6 +413,23 @@ describe('input and errors', () => {
     expect(await good.json()).toEqual({ name: 'ok' });
   });
 
+  // Fastify rejects the body before the route runs; Nest's exception handler still sends the
+  // error through ErrorFilter, so the shape holds.
+  test('a malformed or empty JSON body is 400 bad_request in the error shape', async () => {
+    const { cookie } = await makeUser('badjson@example.com');
+    for (const body of ['{"name": ', '']) {
+      const res = await fetch(new URL('/test/pipeline/echo', t.url), {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json' },
+        body,
+      });
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(await res.json()).toEqual({
+        error: { code: 'bad_request', message: expect.any(String) },
+      });
+    }
+  });
+
   test('an unknown route is 404 and an unexpected error is 500, both without details', async () => {
     const missing = await request(t, '/v1/nothing-here');
     expect(missing.status).toBe(404);

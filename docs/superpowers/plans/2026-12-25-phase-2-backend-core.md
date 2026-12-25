@@ -426,9 +426,10 @@
   - **Environments:** `GET …/apps/:app/environments` → `[{ name, channels: [{ name }] }]`.
   - **Channels:**
     - `POST …/environments/:env/channels {name}` and `DELETE …/channels/:channel`
-    - permission `channel.write` with `envParam: 'env'` (production is admin or above)
+    - permission `channel.write` with `envParam: 'env'` (production is admin or above); both routes sit under `…/environments/:env/` so the env is in the URL. `decide()` fails closed (Task 7 review): a `channel.write` or `env.act` route without `envParam` is forbidden below admin
     - deleting `default` → 409
   - Audit: `project.created|renamed|deleted`, `app.created|renamed|deleted`, `channel.created|deleted`.
+  - **CI project scope (Task 7 review):** a CI token belongs to one project (`principal.projectId`), and `AuthzGuard` only checks its org. One shared project resolver, used by every `:project` route and every route below it, answers 404 when `ctx.principal.kind === 'ci'` and the resolved project id differs from `principal.projectId`. `GET /v1/orgs/:org/projects` with a CI token lists only its own project. No catalog handler may look up `:project` on its own.
 
 - [ ] **Step 1: Write the failing tests** in `catalog.test.ts`:
   - developer creates a project and an app → 3 environments × `default`
@@ -440,6 +441,7 @@
   - delete `default` → 409
   - viewer `POST` project → 403
   - a project slug from org B used under org A's URL → 404
+  - a CI token (scope staging/read) for project A: `GET …/projects/:projectA` → 200; `GET …/projects/:projectB`, `GET …/projects/:projectB/apps` and `GET …/apps/:app/environments` under project B → 404
   - every write has an audit row with actor and target
 - [ ] **Step 2: Run and watch them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -498,7 +500,7 @@
 - [ ] **Step 1: Write the failing tests**
   - `tokens.test.ts`:
     - an admin creates a CI token with scopes staging/[read, publish]; the token works on a project read route, and a test route requiring `env.act` staging allows it while production → 403
-    - the same token on another project in the same org → 404; on another org → 404
+    - the same token on another project in the same org → 404 (Task 9's project resolver, which this task must not bypass); on another org → 404
     - `expiresInDays: 0` and `366` → 422
     - **revoke, then use immediately → 401**; **expiry passes (fake clock) → 401**
     - the DB stores no token value (`ci_tokens.token_hash` ≠ token; no column contains the token)
@@ -534,7 +536,7 @@
     - `limit=500` → 422
     - `action=member.role_changed` filters
     - a viewer can read; org B's events never appear for org A
-    - events carry `actor.kind` `session|pat|ci`
+    - events carry the stored actor unchanged (ruling, Task 7 review; spec 5.7): `actor.type` `user` (`userId`, `sessionId`), `personal_token` (`userId`, `tokenId`, `prefix`) or `ci_token` (`tokenId`, `prefix`)
   - `openapi.test.ts`: every `/v1` route found by the Task 7 meta test appears in the document's `paths`.
 - [ ] **Step 2: Run and watch them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
