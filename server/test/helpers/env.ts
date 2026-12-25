@@ -24,7 +24,7 @@ function infraEnv(): Record<string, string | undefined> {
  * environment. DATABASE_URL (ota_app) and DATABASE_OWNER_URL (ota_owner) point at the test database
  * (`ota_server_test`) in compose Postgres, built the way scripts/setup-env.sh builds the URLs of the
  * dev database (`ota_server`). They always win over infra/.env, so tests never touch dev data.
- * SMTP_URL defaults to compose Mailpit (see helpers/mailpit.ts for its API).
+ * SMTP_URL defaults to compose Mailpit on 127.0.0.1 (see helpers/mailpit.ts for its API).
  */
 export function testEnv(): NodeJS.ProcessEnv {
   const merged: Record<string, string | undefined> = { ...LOCAL_DEFAULTS };
@@ -39,8 +39,11 @@ export function testEnv(): NodeJS.ProcessEnv {
   return {
     ...merged,
     NODE_ENV: 'test',
-    // Mailpit from infra/docker-compose.yml, on the port infra/.env gives it.
-    SMTP_URL: merged.SMTP_URL ?? `smtp://localhost:${merged.OTA_MAIL_SMTP_PORT}`,
+    // Mailpit from infra/docker-compose.yml, on the port infra/.env gives it. An IPv4 address,
+    // not localhost: compose publishes Mailpit on 127.0.0.1 only, and nodemailer resolves
+    // localhost itself and caches the answer for 5 minutes, so one lookup giving only ::1 made
+    // every later send in the file fail (the flaky invitations.test.ts, final review finding 3).
+    SMTP_URL: merged.SMTP_URL ?? `smtp://127.0.0.1:${merged.OTA_MAIL_SMTP_PORT}`,
     DATABASE_URL: url('ota_app', merged.OTA_APP_PASSWORD),
     DATABASE_OWNER_URL: url('ota_owner', merged.OTA_OWNER_PASSWORD),
   };

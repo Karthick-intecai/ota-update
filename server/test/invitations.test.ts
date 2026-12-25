@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:net';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { withTenant } from '../src/db/client';
@@ -79,6 +80,7 @@ describe('sending invitations', () => {
       id: expect.stringMatching(/^inv_[a-z2-7]{26}$/),
       email: 'new@x.com',
       role: 'developer',
+      mailed: true,
     });
 
     const token = await emailedToken('new@x.com');
@@ -146,6 +148,58 @@ describe('sending invitations', () => {
     expect((await preview(first)).status).toBe(404);
     expect((await preview(second)).status).toBe(200);
     expect(await auditRows(orgId, 'invitation.resent')).toHaveLength(1);
+  });
+});
+
+/** A local TCP port nothing listens on, so connecting to it is refused at once. */
+function closedPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+describe('when the invitation email cannot be sent (final review, finding 3)', () => {
+  test('create is 201 with mailed: false and keeps the invitation; resend mails it later', async () => {
+    const noMail = await startTestApp({
+      ...FAKE_PROVIDER_ENV,
+      SMTP_URL: `smtp://127.0.0.1:${await closedPort()}`,
+    });
+    let id: string;
+    try {
+      const res = await request(noMail, '/v1/orgs/acme/invitations', {
+        cookie: admin.cookie,
+        body: { email: 'new@x.com', role: 'developer' },
+      });
+      expect(res.status).toBe(201);
+      const body = (await res.json()) as { id: string; mailed: boolean };
+      expect(body).toMatchObject({ email: 'new@x.com', role: 'developer', mailed: false });
+      id = body.id;
+      expect(await auditRows(orgId, 'invitation.created')).toHaveLength(1);
+
+      const resent = await request(noMail, `/v1/orgs/acme/invitations/${id}/resend`, {
+        method: 'POST',
+        cookie: admin.cookie,
+      });
+      expect(resent.status).toBe(200);
+      expect(await resent.json()).toMatchObject({ id, mailed: false });
+    } finally {
+      await noMail.close();
+    }
+
+    // With the mail server reachable again, resend mails a link that works.
+    const resent = await request(t, `/v1/orgs/acme/invitations/${id}/resend`, {
+      method: 'POST',
+      cookie: admin.cookie,
+    });
+    expect(resent.status).toBe(200);
+    expect(await resent.json()).toMatchObject({ id, mailed: true });
+    expect((await preview(await emailedToken('new@x.com'))).status).toBe(200);
   });
 });
 

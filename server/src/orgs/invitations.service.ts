@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { audit } from '../audit/audit';
 import { assertAllowed } from '../authz/enforce';
@@ -85,14 +85,25 @@ const view = {
   createdAt: invitations.createdAt,
 };
 
+/**
+ * What create and resend answer: the invitation, and whether its email was handed to the mail
+ * server. `mailed: false` means the invitation stands but nobody was told: resend it.
+ */
+export type SentInvitationView = InvitationView & { mailed: boolean };
+
 const asView = (row: { role: string } & Omit<InvitationView, 'role'>): InvitationView => ({
   ...row,
   role: row.role as InvitedRole,
 });
 
-/** Invitations by email (spec 5.4). Emails are mailed after the change commits. */
+/**
+ * Invitations by email (spec 5.4). Emails are mailed after the change commits; a mail failure is
+ * logged and answered as `mailed: false`, never as an error, since the change has committed.
+ */
 @Injectable()
 export class InvitationsService {
+  private readonly logger = new Logger('InvitationsService');
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(CONFIG) private readonly config: Config,
@@ -103,7 +114,7 @@ export class InvitationsService {
    * Invites `email` (already normalized) with `role`. Inviting as admin also needs
    * `member.manage_admins`. A member with that email, or a pending invitation to it, is 409.
    */
-  async create(ctx: RequestContext, email: string, role: InvitedRole): Promise<InvitationView> {
+  async create(ctx: RequestContext, email: string, role: InvitedRole): Promise<SentInvitationView> {
     if (role === 'admin') assertAllowed(ctx, 'member.manage_admins');
     const token = newToken(ctx.org!.id);
     const { invitation, orgName } = await tenantTx(this.db, ctx, async (tx) => {
@@ -140,8 +151,7 @@ export class InvitationsService {
       );
       return { invitation: asView(row!), orgName: await nameOfOrg(tx) };
     });
-    await this.mail(invitation, orgName, token);
-    return invitation;
+    return { ...invitation, mailed: await this.mail(invitation, orgName, token) };
   }
 
   /** Pending invitations, newest first. */
@@ -156,7 +166,7 @@ export class InvitationsService {
    * Mails a pending invitation again with a new link, valid for another 7 days. Only token hashes
    * are stored, so the old link can't be sent again; it stops working.
    */
-  async resend(ctx: RequestContext, publicId: string): Promise<InvitationView> {
+  async resend(ctx: RequestContext, publicId: string): Promise<SentInvitationView> {
     const token = newToken(ctx.org!.id);
     const { invitation, orgName } = await tenantTx(this.db, ctx, async (tx) => {
       const [row] = await tx
@@ -168,8 +178,7 @@ export class InvitationsService {
       await audit(tx, ctx, 'invitation.resent', { type: 'invitation', id: row.id });
       return { invitation: asView(row), orgName: await nameOfOrg(tx) };
     });
-    await this.mail(invitation, orgName, token);
-    return invitation;
+    return { ...invitation, mailed: await this.mail(invitation, orgName, token) };
   }
 
   async revoke(ctx: RequestContext, publicId: string): Promise<void> {
@@ -236,12 +245,23 @@ export class InvitationsService {
     });
   }
 
-  private async mail(invitation: InvitationView, orgName: string, token: string): Promise<void> {
+  /** Mails the invitation; whether the mail server took it (a failure is logged, not thrown). */
+  private async mail(invitation: InvitationView, orgName: string, token: string): Promise<boolean> {
     const url = `${this.config.dashboardUrl}/invite/${token}`;
-    await this.mailer.send({
-      to: invitation.email,
-      ...invitationEmail(orgName, invitation.role, url),
-    });
+    try {
+      await this.mailer.send({
+        to: invitation.email,
+        ...invitationEmail(orgName, invitation.role, url),
+      });
+      return true;
+    } catch (err) {
+      this.logger.error(
+        `Invitation ${invitation.id} was saved but its email could not be sent: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+      return false;
+    }
   }
 }
 

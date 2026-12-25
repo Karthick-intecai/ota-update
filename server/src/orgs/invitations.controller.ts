@@ -5,7 +5,12 @@ import type { Role } from '../authz/principal';
 import { Public, Requires } from '../authz/requires.decorator';
 import { Ctx, type RequestContext } from '../http/request-context';
 import { ZodPipe } from '../http/zod.pipe';
-import { InvitationsService, type InvitationView, type InvitedRole } from './invitations.service';
+import {
+  InvitationsService,
+  type InvitationView,
+  type InvitedRole,
+  type SentInvitationView,
+} from './invitations.service';
 
 /** The owner role can't be given by invitation (spec 5.4): `owner` is 422. */
 const inviteBody = z.object({
@@ -17,13 +22,14 @@ const inviteBody = z.object({
 export class InvitationsController {
   constructor(@Inject(InvitationsService) private readonly invitations: InvitationsService) {}
 
+  /** 201 once the invitation is saved; `mailed: false` when its email could not be sent. */
   @Post('orgs/:org/invitations')
   @HttpCode(201)
   @Requires('invitation.manage')
   create(
     @Ctx() ctx: RequestContext,
     @Body(new ZodPipe(inviteBody)) body: z.infer<typeof inviteBody>,
-  ): Promise<InvitationView> {
+  ): Promise<SentInvitationView> {
     return this.invitations.create(ctx, body.email, body.role satisfies InvitedRole);
   }
 
@@ -36,7 +42,7 @@ export class InvitationsController {
   @Post('orgs/:org/invitations/:id/resend')
   @HttpCode(200)
   @Requires('invitation.manage')
-  resend(@Ctx() ctx: RequestContext, @Param('id') id: string): Promise<InvitationView> {
+  resend(@Ctx() ctx: RequestContext, @Param('id') id: string): Promise<SentInvitationView> {
     return this.invitations.resend(ctx, id);
   }
 
