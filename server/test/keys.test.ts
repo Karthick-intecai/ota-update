@@ -141,6 +141,22 @@ describe('registering keys', () => {
     expect(key!.publicKey).toBe(cert);
   });
 
+  test('a certificate with anything before or after it is 422 invalid_key and not stored', async () => {
+    const cert = selfSignedRsaCertificate(rsa2048());
+    const cases = [
+      cert + 'hello world junk\n',
+      cert + ed25519().publicPem,
+      cert + selfSignedRsaCertificate(rsa2048()),
+      'junk before\n' + cert,
+    ];
+    for (const publicKey of cases) {
+      const res = await register({ algorithm: 'rsa-v1_5-sha256', publicKey });
+      expect(res.status, `case ${cases.indexOf(publicKey)}`).toBe(422);
+      expect((await errorOf(res)).code).toBe('invalid_key');
+    }
+    expect(await keyCount()).toBe(0);
+  });
+
   test('an RSA-1024 key or certificate is 422 rsa_too_small', async () => {
     for (const publicKey of [rsa1024().publicPem, selfSignedRsaCertificate(rsa1024())]) {
       const res = await register({ algorithm: 'rsa-v1_5-sha256', publicKey });
@@ -355,6 +371,11 @@ describe('parsePublicKey', () => {
     expect(parsePublicKey(`\n  ${ed25519().publicPem}  \n`, 'ed25519')).toEqual({
       pem: ed25519().publicPem,
     });
+  });
+
+  test('a certificate is returned as its single block, trimmed', () => {
+    const cert = selfSignedRsaCertificate(rsa2048());
+    expect(parsePublicKey(`\n  ${cert}\n\n`, 'rsa-v1_5-sha256')).toEqual({ pem: cert });
   });
 
   test('input over 16 KB is 422 before parsing', () => {
