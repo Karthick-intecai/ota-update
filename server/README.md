@@ -103,8 +103,8 @@ when Google says the email is verified.
    GITHUB_CLIENT_SECRET=…
    ```
 
-The server asks for the `read:user user:email` scopes and uses the account's verified primary
-email.
+The server asks for the `read:user user:email` scopes. It uses the profile's public email, or the
+primary email if none is public, and counts it verified only if GitHub marks it verified.
 
 Restart `dev` after editing `infra/.env`.
 
