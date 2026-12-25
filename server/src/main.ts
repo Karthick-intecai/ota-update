@@ -30,7 +30,7 @@ export async function createApp(
   const auth = createAuth(config, db, mailer);
 
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule.forRoot({ config, db, auth, extraControllers: options.extraControllers }),
+    AppModule.forRoot({ config, db, auth, mailer, extraControllers: options.extraControllers }),
     // No trusted proxy: the socket address is the client, and X-Forwarded-For is ignored.
     // Request IDs are UUIDs, so audit rows can be matched to logs across restarts.
     new FastifyAdapter({

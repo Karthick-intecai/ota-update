@@ -7,14 +7,21 @@ import type { Config } from './config';
 import type { Db } from './db/client';
 import { HealthController } from './health/health.controller';
 import { ErrorFilter } from './http/error.filter';
+import type { Mailer } from './mail/mailer';
 import { MeController } from './me/me.controller';
 import { SecurityController } from './me/security.controller';
-import { AUTH, CONFIG, DB } from './tokens';
+import { InvitationsController } from './orgs/invitations.controller';
+import { InvitationsService } from './orgs/invitations.service';
+import { MembersController } from './orgs/members.controller';
+import { OrgsController } from './orgs/orgs.controller';
+import { OrgsService } from './orgs/orgs.service';
+import { AUTH, CONFIG, DB, MAILER } from './tokens';
 
 export interface AppDeps {
   config: Config;
   db: Db;
   auth: Auth;
+  mailer: Mailer;
   /** Test-only routes registered next to the real ones (under the same guard and filter). */
   extraControllers?: Type[];
 }
@@ -30,6 +37,9 @@ export class AppModule {
         MeController,
         SecurityController,
         ProvidersController,
+        OrgsController,
+        MembersController,
+        InvitationsController,
         ...(deps.extraControllers ?? []),
       ],
       providers: [
@@ -39,6 +49,9 @@ export class AppModule {
         { provide: CONFIG, useValue: deps.config },
         { provide: DB, useValue: deps.db },
         { provide: AUTH, useValue: deps.auth },
+        { provide: MAILER, useValue: deps.mailer },
+        OrgsService,
+        InvitationsService,
       ],
     };
   }

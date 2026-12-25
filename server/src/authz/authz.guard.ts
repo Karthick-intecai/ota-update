@@ -9,9 +9,10 @@ import { toWebHeaders } from '../auth/mount';
 import { withTenant, type Db } from '../db/client';
 import { resolveCiToken, resolveMembership } from '../db/definer';
 import { ciTokens, organizations, personalTokens } from '../db/schema';
-import { ApiError, forbidden, notFound, unauthenticated } from '../http/api-error';
+import { ApiError, notFound, unauthenticated } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
 import { AUTH, DB } from '../tokens';
+import { enforce } from './enforce';
 import { decide } from './permissions';
 import { ENV_NAMES, type EnvName, type Principal } from './principal';
 import { IS_PUBLIC, REQUIRES, type Requirement } from './requires.decorator';
@@ -69,20 +70,7 @@ export class AuthzGuard implements CanActivate {
         : await this.resolveOrg(principal, ciOrgSlug, params.org);
     const env = requirement.envParam ? envFrom(params[requirement.envParam]) : undefined;
 
-    const decision = decide({
-      principal,
-      role: org?.role,
-      permission: requirement.permission,
-      env,
-    });
-    if (decision === 'forbidden') throw forbidden();
-    if (decision === 'reauth_required') {
-      throw new ApiError(
-        'reauth_required',
-        403,
-        'Sign in again to do this: it needs a sign-in within the last 15 minutes.',
-      );
-    }
+    enforce(decide({ principal, role: org?.role, permission: requirement.permission, env }));
     req.ctx = {
       principal,
       org,

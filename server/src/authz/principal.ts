@@ -30,3 +30,9 @@ export type Principal =
       projectId: string;
       scopes: CiScope[];
     };
+
+/** The user a session or personal token acts as. Callers have ruled out CI tokens. */
+export function userIdOf(principal: Principal): string {
+  if (principal.kind === 'ci') throw new Error('A CI token acts as no user');
+  return principal.userId;
+}

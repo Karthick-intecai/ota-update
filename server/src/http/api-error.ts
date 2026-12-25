@@ -37,3 +37,4 @@ export const unauthenticated = (message = 'Sign in first.') =>
 export const forbidden = (message = 'You are not allowed to do this.') =>
   new ApiError('forbidden', 403, message);
 export const notFound = (message = 'Not found.') => new ApiError('not_found', 404, message);
+export const conflict = (message: string) => new ApiError('conflict', 409, message);

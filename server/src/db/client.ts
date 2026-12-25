@@ -34,12 +34,26 @@ export function createDb(url: string, options: PoolOptions = {}): { db: Db; pool
  */
 export function withTenant<T>(db: Db, orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('ota.org_id', ${orgId}, true)`);
+    await setTenant(tx, orgId);
     return fn(tx);
   });
+}
+
+/**
+ * Scopes the rest of transaction `tx` to organization `orgId` (`SET LOCAL ota.org_id`), for a
+ * transaction that learns the organization part-way, from a SECURITY DEFINER function.
+ */
+export async function setTenant(tx: Tx, orgId: string): Promise<void> {
+  await tx.execute(sql`select set_config('ota.org_id', ${orgId}, true)`);
 }
 
 /** Runs `fn` in one transaction without a tenant, for writes to global tables. */
 export function withTx<T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(fn);
+}
+
+/** Whether `err` is Postgres `unique_violation` (23505), raw or wrapped by Drizzle. */
+export function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: unknown; cause?: { code?: unknown } } | null;
+  return e?.code === '23505' || e?.cause?.code === '23505';
 }
