@@ -355,8 +355,13 @@
     - extra body key → 422 with `fields`
     - `:org` the caller isn't in → 404
     - **meta test:** every route registered in the real `AppModule` (via Nest `DiscoveryService`/`Reflector`) has `@Requires` or `@Public`
+    - the existing routes keep working under `AuthzGuard`: `GET /v1/me/sessions`, `DELETE /v1/me/sessions/:id` and `GET /v1/me/security-events` answer a fresh session with 2xx and a PAT with 403 `forbidden`
 - [ ] **Step 2: Run and watch them fail.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Token lookups: PATs through a plain query on `personal_tokens` (global); CI tokens through `resolveCiToken`. `last_used_at` is updated when it's older than 60 s.
+- [ ] **Step 3: Implement.** Retrofit the routes earlier tasks built (Ruling R3):
+  - `@Public()` on `GET /health` and `GET /v1/auth/providers`
+  - `@Requires('user.self')` on `GET /v1/me`
+  - `@Requires('session.manage')` on the three routes in `server/src/me/security.controller.ts` (`GET /v1/me/sessions`, `DELETE /v1/me/sessions/:id`, `GET /v1/me/security-events`), and drop their `requireVerifiedSession` calls (Task 4's temporary check): the guard's `req.ctx.principal` gives the user and session ids
+  - Token lookups: PATs through a plain query on `personal_tokens` (global); CI tokens through `resolveCiToken`. `last_used_at` is updated when it's older than 60 s.
 - [ ] **Step 4: Run until they pass.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(server): credential resolution, permission table and request pipeline`
 
@@ -573,11 +578,13 @@
 **Interfaces:**
 - Consumes: Better Auth client at `${NEXT_PUBLIC_OTA_API_URL}/api/auth` (default `http://localhost:4000`), plus `GET /v1/auth/providers`, `GET/POST /v1/invitations/:token[/accept]`, `POST /v1/device/approve`, `POST /v1/orgs` and `GET /v1/me`.
 - Produces:
-  - `authClient` from `better-auth/react` `createAuthClient` with the two-factor client plugin
+  - `authClient` from `better-auth/react` `createAuthClient` with the two-factor client plugin and `fetchOptions: { credentials: 'include' }`, so Better Auth's signed `two_factor` cookie goes with the verify calls
+  - the `/two-factor` page: the "enter two-factor code" page. Password sign-in navigates there on `twoFactorRedirect`, and the server's Google/GitHub callback redirects there with no session (`server/src/auth/account-security.ts`). It takes a 6-digit TOTP code and calls `authClient.twoFactor.verifyTotp({ code })` (`POST /api/auth/two-factor/verify-totp`), or, through a "Use a backup code" switch, `authClient.twoFactor.verifyBackupCode({ code })` (`POST /api/auth/two-factor/verify-backup-code`). On success it navigates to `/`; on an error it shows the error text and stays.
   - `api<T>(path, init?)`: fetch with `credentials: 'include'`, which throws the error body
 
 - [ ] **Step 1: Write the failing tests** in `auth-pages.test.tsx` (Testing Library, with `authClient` and `api` mocked):
   - **Sign-in:** shows Google/GitHub buttons only when `/v1/auth/providers` says so; submitting email and password calls `signIn.email` with the normalized email; a `twoFactorRedirect` response navigates to `/two-factor`.
+  - **Two-factor:** entering a 6-digit code calls `twoFactor.verifyTotp` with that code and navigates to `/` on success; the backup-code switch calls `twoFactor.verifyBackupCode` instead; an error response shows its text and doesn't navigate; `authClient` is built with `credentials: 'include'` (assert on the `createAuthClient` options).
   - **Device:** shows `ABCD-EFGH` from `?user_code=` and sends approve or deny.
   - **Invite:** shows the org name and role, and "Accept" posts accept.
   - **Welcome:** shows the slug error text from a 422.
@@ -587,6 +594,7 @@
 - [ ] **Step 4: Run until they pass,** then a manual smoke on the Mac:
   - start the server and dashboard
   - sign up with email and password, verify through Mailpit at `http://localhost:8025`, and sign in
+  - turn on two-factor for that user (no dashboard page does this yet: `curl` `POST /api/auth/two-factor/enable` with the session cookie and the password, then confirm the first code with `POST /api/auth/two-factor/verify-totp`), sign out, sign in again, and finish on `/two-factor` with a TOTP code; repeat once with a backup code
   - create an org
   - approve a device code fetched with `curl -X POST localhost:4000/v1/device/code`
 
