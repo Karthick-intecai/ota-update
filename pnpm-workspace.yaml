@@ -13,5 +13,6 @@ packages:
   - poc/ota-cli
   - poc/adapter-expo
   - poc/adapter-react-native
+  - poc/adapter-web
 allowBuilds:
   '@swc/core': true
