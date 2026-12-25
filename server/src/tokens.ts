@@ -1,0 +1,4 @@
+/** Nest injection tokens for the app's shared services, provided by `AppModule.forRoot`. */
+export const CONFIG = Symbol('CONFIG');
+export const DB = Symbol('DB');
+export const AUTH = Symbol('AUTH');

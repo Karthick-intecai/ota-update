@@ -1,5 +1,29 @@
-import { Module } from '@nestjs/common';
+import { Module, type DynamicModule } from '@nestjs/common';
+import type { Auth } from './auth/auth';
+import type { Config } from './config';
+import type { Db } from './db/client';
 import { HealthController } from './health/health.controller';
+import { MeController } from './me/me.controller';
+import { AUTH, CONFIG, DB } from './tokens';
 
-@Module({ controllers: [HealthController] })
-export class AppModule {}
+export interface AppDeps {
+  config: Config;
+  db: Db;
+  auth: Auth;
+}
+
+@Module({})
+export class AppModule {
+  /** The app with its shared services, built by `createApp`. */
+  static forRoot(deps: AppDeps): DynamicModule {
+    return {
+      module: AppModule,
+      controllers: [HealthController, MeController],
+      providers: [
+        { provide: CONFIG, useValue: deps.config },
+        { provide: DB, useValue: deps.db },
+        { provide: AUTH, useValue: deps.auth },
+      ],
+    };
+  }
+}

@@ -2,20 +2,55 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module';
+import { createAuth } from './auth/auth';
+import { mountAuth } from './auth/mount';
+import { applySignInLimiter, SignInLimiter } from './auth/rate-limit';
+import { assertAppRoleIsSafe, ConfigError, loadConfig, type Config } from './config';
+import { createDb } from './db/client';
+import { createMailer } from './mail/mailer';
 
-/** Builds the app without listening, so tests can use `app.inject()`. */
-export async function createApp(): Promise<NestFastifyApplication> {
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
-    logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'],
+/**
+ * Builds the app without listening, so tests can use `app.inject()` or listen themselves. Nothing
+ * connects here: the database pool and the mail transport connect on first use, so `/health`
+ * answers without either. The database role is checked by `bootstrap`, at startup.
+ */
+export async function createApp(config: Config = loadConfig()): Promise<NestFastifyApplication> {
+  const { db, pool } = createDb(config.databaseUrl);
+  const mailer = createMailer(
+    config.smtpUrl,
+    `OTA <no-reply@${new URL(config.publicUrl).hostname}>`,
+  );
+  const auth = createAuth(config, db, mailer);
+
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule.forRoot({ config, db, auth }),
+    new FastifyAdapter(),
+    { logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
+  );
+  const fastify = app.getHttpAdapter().getInstance();
+  applySignInLimiter(fastify, new SignInLimiter(db));
+  mountAuth(fastify, auth);
+  fastify.addHook('onClose', async () => {
+    mailer.close();
+    await pool.end();
   });
   await app.init();
   return app;
 }
 
+/** Starts the server; refuses to (exit code 1) on a bad configuration or an unsafe database role. */
 async function bootstrap(): Promise<void> {
-  const app = await createApp();
-  const port = Number(process.env.OTA_SERVER_PORT ?? 4000);
-  await app.listen(port, '0.0.0.0');
+  try {
+    const config = loadConfig();
+    await assertAppRoleIsSafe(config.databaseUrl);
+    const app = await createApp(config);
+    const port = Number(process.env.OTA_SERVER_PORT ?? 4000);
+    await app.listen(port, '0.0.0.0');
+  } catch (err) {
+    // A configuration problem is explained by its message; anything else needs its stack.
+    console.error(err instanceof ConfigError ? err.message : err);
+    process.exit(1);
+  }
 }
 
 if (require.main === module) {

@@ -6,6 +6,8 @@ import { TEST_DATABASE } from '../../src/db/setup-roles';
 /** Same local-only values as infra/.env.example, used when infra/.env doesn't set them. */
 const LOCAL_DEFAULTS = {
   OTA_PG_PORT: '5432',
+  OTA_MAIL_SMTP_PORT: '1025',
+  OTA_MAIL_UI_PORT: '8025',
   OTA_OWNER_PASSWORD: 'ota_owner_local',
   OTA_APP_PASSWORD: 'ota_app_local',
   // Fallback 32-byte hex key for when infra/.env has none yet.
@@ -22,6 +24,7 @@ function infraEnv(): Record<string, string | undefined> {
  * environment. DATABASE_URL (ota_app) and DATABASE_OWNER_URL (ota_owner) point at the test database
  * (`ota_server_test`) in compose Postgres, built the way scripts/setup-env.sh builds the URLs of the
  * dev database (`ota_server`). They always win over infra/.env, so tests never touch dev data.
+ * SMTP_URL defaults to compose Mailpit (see helpers/mailpit.ts for its API).
  */
 export function testEnv(): NodeJS.ProcessEnv {
   const merged: Record<string, string | undefined> = { ...LOCAL_DEFAULTS };
@@ -36,6 +39,8 @@ export function testEnv(): NodeJS.ProcessEnv {
   return {
     ...merged,
     NODE_ENV: 'test',
+    // Mailpit from infra/docker-compose.yml, on the port infra/.env gives it.
+    SMTP_URL: merged.SMTP_URL ?? `smtp://localhost:${merged.OTA_MAIL_SMTP_PORT}`,
     DATABASE_URL: url('ota_app', merged.OTA_APP_PASSWORD),
     DATABASE_OWNER_URL: url('ota_owner', merged.OTA_OWNER_PASSWORD),
   };
