@@ -20,6 +20,27 @@ const KNOWN_TENANT_TABLES = [
 
 const APPEND_ONLY = ['audit_events', 'security_events'];
 
+/** The allowlisted SECURITY DEFINER functions (spec 5.8): the only lookups that skip ota.org_id. */
+const DEFINER_ALLOWLIST = [
+  'audit_mirror_security_event',
+  'auth_accept_invitation',
+  'auth_create_org',
+  'auth_member_orgs',
+  'auth_resolve_ci_token',
+  'auth_resolve_membership',
+];
+
+/** SECURITY DEFINER functions in every schema but Postgres's own. */
+const DEFINER_FUNCTIONS = sql`
+  select p.proname as name, pg_get_userbyid(p.proowner) as owner,
+         coalesce(p.proconfig, '{}') as config,
+         has_function_privilege('ota_app', p.oid, 'EXECUTE') as app_execute,
+         exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                  where a.grantee = 0 and a.privilege_type = 'EXECUTE') as public_execute
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where p.prosecdef and n.nspname not in ('pg_catalog', 'information_schema')
+   order by p.proname`;
+
 /** The tenant rule exactly as Postgres prints it back (pg_policies.qual and with_check). */
 const TENANT_RULE =
   "(org_id = (NULLIF(current_setting('ota.org_id'::text, true), ''::text))::uuid)";
@@ -153,5 +174,29 @@ describe('schema guard', () => {
       });
     }
     expect(grants.map((g) => g.table)).toEqual(expect.arrayContaining(APPEND_ONLY));
+  });
+
+  test('the only SECURITY DEFINER functions are the six allowlisted ones', async () => {
+    const functions = await rows<{ name: string }>(DEFINER_FUNCTIONS);
+    expect(functions.map((f) => f.name)).toEqual(DEFINER_ALLOWLIST);
+  });
+
+  test('each SECURITY DEFINER function is owned by ota_owner, pins search_path, and is executable by ota_app but not PUBLIC', async () => {
+    const functions = await rows<{
+      name: string;
+      owner: string;
+      config: string[];
+      app_execute: boolean;
+      public_execute: boolean;
+    }>(DEFINER_FUNCTIONS);
+    expect(functions.length).toBeGreaterThan(0);
+    for (const f of functions) {
+      expect(f.owner, f.name).toBe('ota_owner');
+      expect(f.config, f.name).toContain('search_path=public, pg_temp');
+      expect({ app: f.app_execute, public: f.public_execute }, f.name).toEqual({
+        app: true,
+        public: false,
+      });
+    }
   });
 });

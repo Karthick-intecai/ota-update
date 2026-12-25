@@ -202,6 +202,22 @@ describe('db:setup', () => {
       },
     ]);
   });
+
+  test('ota_owner may pin ota.org_id in a function definition (SET ON PARAMETER); ota_app has no such grant', async () => {
+    // Postgres checks this privilege when a non-superuser creates a function with
+    // `SET ota.org_id = ''` (the SECURITY DEFINER functions in drizzle/*_definer_functions.sql).
+    const rows = await withClient(testDbSuperuserUrl, async (c) => {
+      const res = await c.query<{ rolname: string; can_set: boolean }>(
+        `select rolname, has_parameter_privilege(rolname, 'ota.org_id', 'SET') as can_set
+           from pg_roles where rolname in ('ota_owner', 'ota_app') order by rolname`,
+      );
+      return res.rows;
+    });
+    expect(rows).toEqual([
+      { rolname: 'ota_app', can_set: false },
+      { rolname: 'ota_owner', can_set: true },
+    ]);
+  });
 });
 
 describe('assertAppRoleIsSafe', () => {

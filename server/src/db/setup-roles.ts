@@ -78,6 +78,11 @@ export async function setupRoles(
     // CREATE DATABASE can't run inside a transaction. Closing the connection releases it.
     await client.query("select pg_advisory_lock(hashtext('ota:setup-roles'))");
     await upsertRoles(client, passwords);
+    // The SECURITY DEFINER functions that switch tenant declare `SET ota.org_id = ''`, so the
+    // caller's value comes back when they return. ota.org_id is a custom setting (a placeholder to
+    // Postgres), and a non-superuser may only pin a placeholder in a function definition with this
+    // grant. Cluster-wide, like the roles. ota_app needs none: it sets it with set_config().
+    await client.query('GRANT SET ON PARAMETER ota.org_id TO ota_owner');
 
     for (const database of databases) {
       const db = client.escapeIdentifier(database);
