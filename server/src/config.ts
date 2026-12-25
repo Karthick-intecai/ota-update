@@ -92,8 +92,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
 /**
  * Refuses a database role that could defeat row-level security: a superuser, a role with
- * BYPASSRLS, or one that owns a table in schema `public` (owners skip non-forced RLS and can
- * change policies). Called once at startup with `DATABASE_URL`.
+ * BYPASSRLS, one that owns a table in schema `public` (owners skip non-forced RLS and can
+ * change policies), or a member of a role that owns one (it inherits the owner's rights and the
+ * policies written for the owner, which the SECURITY DEFINER functions rely on). Called once at
+ * startup with `DATABASE_URL`.
  */
 export async function assertAppRoleIsSafe(databaseUrl: string): Promise<void> {
   const client = new Client({ connectionString: databaseUrl });
@@ -104,12 +106,19 @@ export async function assertAppRoleIsSafe(databaseUrl: string): Promise<void> {
       rolsuper: boolean;
       rolbypassrls: boolean;
       owned_tables: number;
+      member_of_owners: string[];
     }>(
       `select r.rolname, r.rolsuper, r.rolbypassrls,
               (select count(*)::int
                  from pg_class c join pg_namespace n on n.oid = c.relnamespace
                 where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relowner = r.oid
-              ) as owned_tables
+              ) as owned_tables,
+              array(select distinct pg_get_userbyid(c.relowner)::text
+                      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                     where n.nspname = 'public' and c.relkind in ('r', 'p')
+                       and c.relowner <> r.oid and pg_has_role(r.oid, c.relowner, 'MEMBER')
+                     order by 1
+              ) as member_of_owners
          from pg_roles r where r.rolname = current_user`,
     );
     const role = rows[0];
@@ -118,6 +127,10 @@ export async function assertAppRoleIsSafe(databaseUrl: string): Promise<void> {
       role.rolsuper && 'is a superuser',
       role.rolbypassrls && 'has BYPASSRLS',
       role.owned_tables > 0 && `owns ${role.owned_tables} table(s) in schema public`,
+      // A member inherits the owner's privileges and any policy written for the owner role.
+      !role.rolsuper &&
+        role.member_of_owners.length > 0 &&
+        `is a member of ${role.member_of_owners.join(', ')}, which owns tables in schema public`,
     ].filter(Boolean);
     if (problems.length > 0) {
       throw new ConfigError(

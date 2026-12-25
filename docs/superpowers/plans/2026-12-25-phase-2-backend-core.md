@@ -159,6 +159,12 @@
   - `auth_accept_invitation(p_token_hash text, p_user_id text, p_verified_email text)` returns `(org_id uuid, role text, outcome text)`, where outcome is `accepted|not_found|already_member`. It requires the email to match `lower(trim())`, and the invitation not to be expired, revoked or accepted.
   - `audit_mirror_security_event(p_user_id text, p_action text, p_details jsonb)` returns `int`: it inserts one `audit_events` row per membership of the user and returns the count.
 - TS wrappers in `definer.ts` with the same names in camelCase, returning `null`, an array or a typed object.
+- **Getting past FORCE RLS (ruling from the Task 2 review).** `ota_owner` is `NOBYPASSRLS` and every tenant table forces `tenant_isolation`, so a function owned by `ota_owner` sees no tenant row until `ota.org_id` is set. Most of these lookups are keyed on something else (a token hash, a slug, a user across orgs, an invitation hash), so setting the org id first is impossible. The way through:
+  - The definer migration adds **extra policies only `TO ota_owner`**, only `FOR SELECT` or `FOR INSERT`, and only on the tables the six functions need (for example `organizations`, `memberships`, `invitations`, `ci_tokens` for SELECT; `organizations`, `memberships`, `audit_events` for INSERT). Name them `definer_select` / `definer_insert`. `ota_app` is not a member of `ota_owner`, so they never apply to the server's own queries.
+  - Any other write (for example `invitations.accepted_at` in `auth_accept_invitation`) runs under `tenant_isolation`: the function first reads the row through its owner policy, then calls `set_config('ota.org_id', <that row's org_id>, true)`. A function that calls `set_config` declares `SET ota.org_id = ''` in its definition, so Postgres restores the caller's value when it returns and the setting never leaks into the caller's transaction.
+  - Each function still filters by its own arguments (hash, slug **and** user, user, invitation hash **and** verified email): the owner policy only lets the function see rows, it never decides which rows are returned.
+  - Not allowed: any bypass switch that `ota_app` could set itself (a setting such as `current_setting('ota.bypass')` in a policy), changing `tenant_isolation`, a policy for `ota_app` or `PUBLIC`, or owner policies for UPDATE/DELETE/ALL. A dedicated `BYPASSRLS` role is out too, because the spec says the functions are owned by `ota_owner`.
+  - Already enforced by Task 2's `db-guard.test.ts`: `tenant_isolation` is exactly the spec's expression, for every role and all commands; every other policy on a tenant table is SELECT or INSERT `TO ota_owner` only; `ota_app` is not a member of `ota_owner`. `assertAppRoleIsSafe` also refuses a server role that is a member of the table owner.
 
 - [ ] **Step 1: Write the failing tests** in `db-definer.test.ts`, with two orgs, users u1 (A owner) and u2 (B developer):
   - `resolveMembership(appDb, 'org-b', u1)` is `null`; `resolveMembership(appDb, 'org-a', u1)` is `{role:'owner'}`
@@ -167,8 +173,10 @@
   - `acceptInvitation` with a wrong email gives `not_found`; with a matching email that is already a member, `already_member`
   - `createOrg` with an existing slug throws a unique violation
   - `auditMirrorSecurityEvent` writes exactly one row per membership
+  - each function, given another org's or user's input, returns nothing (spec §5.8)
+  - after calling each function inside `withTenant(appDb, A)`, `current_setting('ota.org_id')` is still A, and with no setting `ota_app` still counts 0 rows in every tenant table (the owner policies don't reach it)
 
-  In `db-guard.test.ts`: a query on `pg_proc where prosecdef` returns exactly the six names above.
+  In `db-guard.test.ts`: a query on `pg_proc where prosecdef` returns exactly the six names above. The existing policy tests stay green with the new `definer_*` policies.
 - [ ] **Step 2: Run and watch them fail.** Expected: FAIL, functions missing.
 - [ ] **Step 3: Implement** the migration and the wrappers.
 - [ ] **Step 4: Run until they pass.** Expected: PASS.
@@ -211,7 +219,7 @@
   - 5 wrong passwords, then the 6th attempt (even correct) is `429` with `retry-after` ≥ 60
   - after the lockout, a correct sign-in clears the email key
 
-  Also record Better Auth's storage of session, verification and OAuth-token values in `server/docs/auth-secrets.md`. Each entry is hashed / encrypted / not stored, or an accepted exception with its lifetime. A test asserts: no row in `verification` contains the raw token from the emailed link, if the pinned version supports hashing it. Otherwise the doc lists that exception, and the test asserts the row is deleted after use.
+  Also record Better Auth's storage of session, verification and OAuth-token values in `server/docs/auth-secrets.md`. Each entry is hashed / encrypted / not stored, or an accepted exception with its lifetime. The OAuth entries are all three `account` columns: `access_token`, `refresh_token` **and `id_token`** (the Google ID token is a signed identity JWT). All three are **not stored** (Task 5 nulls them in a database hook), and `account.storeAccountCookie` stays off so they don't land in a cookie either. A test asserts: no row in `verification` contains the raw token from the emailed link, if the pinned version supports hashing it. Otherwise the doc lists that exception, and the test asserts the row is deleted after use.
 - [ ] **Step 2: Run and watch them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
   - Better Auth options: `emailAndPassword` with `requireEmailVerification: true`, `minPasswordLength: 10`, `maxPasswordLength: 128`; `emailVerification` with `sendOnSignUp`, expiry 86400; reset expiry 3600, `revokeSessionsOnPasswordReset: true`.
@@ -246,13 +254,13 @@
     - every earlier session is revoked
     - a `security_events` row `account.unverified_password_removed`
   - with `GOOGLE_CLIENT_ID` unset, `/v1/auth/providers` says `google:false`, and the Google sign-in route is 404
-  - no `account` row holds the fake provider's access or refresh token in plain form
+  - after Google and GitHub sign-in and linking, every `account` row has `access_token`, `refresh_token` and `id_token` null. In particular no column holds the fake provider's access token, refresh token or the signed Google ID token (the JWT the fake served)
 - [ ] **Step 2: Run and watch them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
   - `socialProviders` are configured only when credentials exist.
   - Account linking is enabled for `google` and `github`, and only when the provider reports the email verified. Use Better Auth's hooks if its default linking differs.
   - The pre-takeover guard is a database hook on account linking: it deletes the `credential` account, revokes sessions and writes the security event.
-  - Configure Better Auth not to store, or to encrypt, OAuth tokens, per `server/docs/auth-secrets.md`.
+  - Don't store OAuth tokens, per `server/docs/auth-secrets.md`. `account.encryptOAuthTokens: true` is **not enough**: in better-auth 1.7.32 it encrypts only the access and refresh tokens, and `oauth2/link-account.mjs` writes `idToken` as-is on every path. Instead add `databaseHooks.account.create.before` and `databaseHooks.account.update.before` hooks that return `{ data: { accessToken: null, refreshToken: null, idToken: null } }` (Better Auth merges `data` over the row it writes). The spec says they aren't needed after sign-in. Keep `account.storeAccountCookie` off.
 - [ ] **Step 4: Run until they pass.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(server): google and github sign-in with verified-only linking`
 

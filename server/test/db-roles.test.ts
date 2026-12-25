@@ -19,6 +19,7 @@ const passwords = { ownerPassword: env.OTA_OWNER_PASSWORD!, appPassword: env.OTA
 /** Throwaway roles for the unsafe cases; dropped before and after the suite. */
 const BYPASS_ROLE = 'ota_test_bypassrls';
 const TABLE_OWNER_ROLE = 'ota_test_table_owner';
+const OWNER_MEMBER_ROLE = 'ota_test_owner_member';
 const TEST_ROLE_PASSWORD = 'ota_test_local';
 
 async function withClient<T>(url: string, fn: (c: Client) => Promise<T>): Promise<T> {
@@ -37,7 +38,7 @@ function roleUrl(role: string): string {
 
 async function dropTestRoles(): Promise<void> {
   await withClient(testDbSuperuserUrl, async (c) => {
-    for (const role of [BYPASS_ROLE, TABLE_OWNER_ROLE]) {
+    for (const role of [BYPASS_ROLE, TABLE_OWNER_ROLE, OWNER_MEMBER_ROLE]) {
       const { rowCount } = await c.query('select 1 from pg_roles where rolname = $1', [role]);
       if (rowCount) {
         await c.query(`drop owned by ${role}`);
@@ -232,6 +233,18 @@ describe('assertAppRoleIsSafe', () => {
     const err = await assertAppRoleIsSafe(roleUrl(TABLE_OWNER_ROLE)).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ConfigError);
     expect((err as Error).message).toMatch(/owns/);
+  });
+
+  test('rejects a role that is a member of the role owning the tables (ota_owner)', async () => {
+    // A member of ota_owner inherits the owner's privileges and every policy written for ota_owner
+    // (those the SECURITY DEFINER functions rely on), so it is as unsafe as the owner itself.
+    await withClient(testDbSuperuserUrl, async (c) => {
+      await c.query(`create role ${OWNER_MEMBER_ROLE} login password '${TEST_ROLE_PASSWORD}'`);
+      await c.query(`grant ota_owner to ${OWNER_MEMBER_ROLE}`);
+    });
+    const err = await assertAppRoleIsSafe(roleUrl(OWNER_MEMBER_ROLE)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ConfigError);
+    expect((err as Error).message).toMatch(/is a member of ota_owner/);
   });
 
   test('never echoes the password from the URL', async () => {

@@ -20,6 +20,10 @@ const KNOWN_TENANT_TABLES = [
 
 const APPEND_ONLY = ['audit_events', 'security_events'];
 
+/** The tenant rule exactly as Postgres prints it back (pg_policies.qual and with_check). */
+const TENANT_RULE =
+  "(org_id = (NULLIF(current_setting('ota.org_id'::text, true), ''::text))::uuid)";
+
 /**
  * Tables in schema public with an org_id column, from pg_attribute rather than
  * information_schema.columns: information_schema hides tables the querying role has no privilege
@@ -46,9 +50,17 @@ describe('schema guard', () => {
     expect(unprotected).toEqual([]);
   });
 
-  test('every table with an org_id column has the tenant_isolation policy for all commands, keyed on ota.org_id', async () => {
-    const policies = await rows<{ table: string; cmd: string; qual: string; check: string }>(sql`
-      select p.tablename as table, p.cmd, p.qual, p.with_check as check
+  test('every table with an org_id column has the tenant_isolation policy, for all commands and every role, exactly keyed on ota.org_id', async () => {
+    const policies = await rows<{
+      table: string;
+      permissive: string;
+      roles: string[];
+      cmd: string;
+      qual: string;
+      check: string;
+    }>(sql`
+      select p.tablename as table, p.permissive, p.roles::text[] as roles, p.cmd,
+             p.qual, p.with_check as check
         from pg_policies p
        where p.schemaname = 'public' and p.policyname = 'tenant_isolation'`);
     expect(policies.length).toBeGreaterThan(0);
@@ -56,12 +68,45 @@ describe('schema guard', () => {
     for (const { table } of tenantTables) {
       const policy = policies.find((p) => p.table === table);
       expect(policy, `${table} has no tenant_isolation policy`).toBeDefined();
-      expect(policy!.cmd).toBe('ALL');
-      for (const expr of [policy!.qual, policy!.check]) {
-        expect(expr).toContain('org_id');
-        expect(expr).toContain("current_setting('ota.org_id'::text, true)");
-      }
+      // The exact expression, not "mentions org_id": an extra OR (say a bypass setting that
+      // ota_app could set itself) would void the policy while still mentioning both names.
+      expect(policy, table).toEqual({
+        table,
+        permissive: 'PERMISSIVE',
+        roles: ['public'],
+        cmd: 'ALL',
+        qual: TENANT_RULE,
+        check: TENANT_RULE,
+      });
     }
+  });
+
+  test('any other policy on a tenant table only lets ota_owner select or insert', async () => {
+    // Permissive policies OR together, so an extra policy for ota_app or PUBLIC (USING (true), say)
+    // would void tenant_isolation. The SECURITY DEFINER functions (owned by ota_owner) may need
+    // extra SELECT/INSERT policies for ota_owner; ota_app is not a member of ota_owner (next test),
+    // so they never apply to the server's own queries.
+    const tenantTables = (await rows<{ table: string }>(TENANT_TABLES)).map((t) => t.table);
+    const others = await rows<{ table: string; policy: string; roles: string[]; cmd: string }>(sql`
+      select p.tablename as table, p.policyname as policy, p.roles::text[] as roles, p.cmd
+        from pg_policies p
+       where p.schemaname = 'public' and p.policyname <> 'tenant_isolation'
+       order by p.tablename, p.policyname`);
+    const ownerOnly = (p: { roles: string[] }) =>
+      p.roles.length === 1 && p.roles[0] === 'ota_owner';
+    const unsafe = others
+      .filter((p) => tenantTables.includes(p.table))
+      .filter((p) => !ownerOnly(p) || !['SELECT', 'INSERT'].includes(p.cmd))
+      .map((p) => `${p.table}.${p.policy} (${p.cmd} to ${p.roles.join(', ')})`);
+    expect(unsafe).toEqual([]);
+  });
+
+  test('ota_app is not a member of ota_owner, so policies for ota_owner never reach it', async () => {
+    const [membership] = await rows<{ member: boolean; usage: boolean; set: boolean }>(sql`
+      select pg_has_role('ota_app', 'ota_owner', 'MEMBER') as member,
+             pg_has_role('ota_app', 'ota_owner', 'USAGE') as usage,
+             pg_has_role('ota_app', 'ota_owner', 'SET') as set`);
+    expect(membership).toEqual({ member: false, usage: false, set: false });
   });
 
   test('organizations.org_id is generated from id, so the rule is the same on every tenant table', async () => {
