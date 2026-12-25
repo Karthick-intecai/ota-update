@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { and, eq, isNull, lt, or } from 'drizzle-orm';
@@ -12,6 +11,7 @@ import { ciTokens, organizations, personalTokens } from '../db/schema';
 import { ApiError, notFound, unauthenticated } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
 import { AUTH, DB } from '../tokens';
+import { hashToken } from '../tokens/tokens';
 import { enforce } from './enforce';
 import { decide } from './permissions';
 import { ENV_NAMES, type EnvName, type Principal } from './principal';
@@ -23,11 +23,6 @@ const LAST_USED_EVERY_MS = 60_000;
 const ciScopes = z.array(
   z.object({ env: z.enum(ENV_NAMES), actions: z.array(z.enum(['read', 'publish'])) }),
 );
-
-/** How tokens are stored: the SHA-256 of the full value, in hex. */
-export function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
-}
 
 const BAD_TOKEN = 'This token is unknown, expired or revoked.';
 

@@ -29,6 +29,13 @@
       "when": 1798191677426,
       "tag": "0003_rate_limit_reservations",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798198891197,
+      "tag": "0004_device_client_name",
+      "breakpoints": true
     }
   ]
 }

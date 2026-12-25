@@ -298,10 +298,10 @@ interface ProjectRow {
 
 /**
  * The project `slug` of the tenant transaction's organization, optionally locked for a change.
- * The one way catalog routes find their `:project`: 404 when there is none, and 404 when a CI
- * token asks for a project other than its own (spec 5.8).
+ * The one way `:project` routes (catalog, CI tokens) find their project: 404 when there is none,
+ * and 404 when a CI token asks for a project other than its own (spec 5.8).
  */
-async function resolveProject(
+export async function resolveProject(
   tx: Tx,
   ctx: RequestContext,
   slug: string,

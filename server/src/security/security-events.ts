@@ -12,7 +12,9 @@ export type SecurityAction =
   | 'two_factor.disabled'
   | 'account.linked'
   | 'account.unverified_password_removed'
-  | 'session.revoked';
+  | 'session.revoked'
+  | 'pat.created'
+  | 'pat.revoked';
 
 export interface SecurityEvent {
   userId: string;

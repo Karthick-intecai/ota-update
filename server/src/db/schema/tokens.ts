@@ -66,6 +66,8 @@ export const deviceCodes = pgTable('device_codes', {
   userCodeHash: text('user_code_hash').notNull().unique(),
   status: text('status').notNull().default('pending'),
   userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+  /** What the CLI called itself (`clientName`), the name of the personal token it gets. */
+  clientName: text('client_name'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   lastPolledAt: timestamp('last_polled_at', { withTimezone: true }),
   createdAt: createdAt(),

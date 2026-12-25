@@ -22,6 +22,10 @@ import { CatalogService } from './projects/catalog.service';
 import { ChannelsController } from './projects/channels.controller';
 import { ProjectsController } from './projects/projects.controller';
 import { AUTH, CONFIG, DB, MAILER } from './tokens';
+import { CiTokensController } from './tokens/ci-tokens.controller';
+import { DeviceController } from './tokens/device.controller';
+import { DeviceService } from './tokens/device.service';
+import { PersonalTokensController } from './tokens/personal-tokens.controller';
 
 export interface AppDeps {
   config: Config;
@@ -50,6 +54,9 @@ export class AppModule {
         AppsController,
         ChannelsController,
         KeysController,
+        CiTokensController,
+        PersonalTokensController,
+        DeviceController,
         ...(deps.extraControllers ?? []),
       ],
       providers: [
@@ -64,6 +71,7 @@ export class AppModule {
         InvitationsService,
         CatalogService,
         KeysService,
+        DeviceService,
       ],
     };
   }
