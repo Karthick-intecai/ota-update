@@ -330,6 +330,106 @@ describe('two-factor', () => {
   });
 });
 
+// Better Auth's client answers `{ data, error }` only for an HTTP answer. A network failure, a CORS
+// refusal or a server that is down rejects instead (better-fetch does a bare `await fetch`).
+describe('a Better Auth call that rejects (server down, CORS)', () => {
+  const offline = () => new TypeError('Failed to fetch');
+
+  /** The alert shows the failure and the submit button can be pressed again. */
+  async function expectRecovered(button: string) {
+    expect((await screen.findByRole('alert')).textContent).toBe('Failed to fetch');
+    const submit = screen.getByRole('button', { name: button }) as HTMLButtonElement;
+    await waitFor(() => expect(submit.disabled).toBe(false));
+    expect(nav.push).not.toHaveBeenCalled();
+  }
+
+  test('two-factor: verifyTotp shows the error and enables Verify again', async () => {
+    auth.twoFactor.verifyTotp.mockRejectedValue(offline());
+    render(<TwoFactorPage />);
+
+    type('Authenticator code', '123456');
+    click('Verify');
+
+    await expectRecovered('Verify');
+  });
+
+  test('two-factor: verifyBackupCode shows the error and enables Verify again', async () => {
+    auth.twoFactor.verifyBackupCode.mockRejectedValue(offline());
+    render(<TwoFactorPage />);
+
+    click('Use a backup code');
+    type('Backup code', 'Ab3dE-fG7hJ');
+    click('Verify');
+
+    await expectRecovered('Verify');
+  });
+
+  test('sign-in: signIn.email shows the error and enables Sign in again', async () => {
+    api.mockResolvedValue({ google: false, github: false, emailPassword: true });
+    auth.signIn.email.mockRejectedValue(offline());
+    render(<SignInPage />);
+
+    type('Email', 'user@example.com');
+    type('Password', 'correct horse battery');
+    click('Sign in');
+
+    await expectRecovered('Sign in');
+  });
+
+  test('sign-in: signIn.social shows the error', async () => {
+    api.mockResolvedValue({ google: true, github: false, emailPassword: true });
+    auth.signIn.social.mockRejectedValue(offline());
+    render(<SignInPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue with Google' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Failed to fetch');
+  });
+
+  test('sign-up: signUp.email shows the error and enables Sign up again', async () => {
+    auth.signUp.email.mockRejectedValue(offline());
+    render(<SignUpPage />);
+
+    type('Name', 'Ada');
+    type('Email', 'ada@example.com');
+    type('Password', 'correct horse battery');
+    click('Sign up');
+
+    await expectRecovered('Sign up');
+  });
+
+  test('verify-email: sendVerificationEmail shows the error and enables the button again', async () => {
+    auth.sendVerificationEmail.mockRejectedValue(offline());
+    render(<VerifyEmailPage />);
+
+    type('Email', 'ada@example.com');
+    click('Send a new link');
+
+    await expectRecovered('Send a new link');
+  });
+
+  test('forgot-password: requestPasswordReset shows the error and enables the button again', async () => {
+    auth.requestPasswordReset.mockRejectedValue(offline());
+    render(<ForgotPasswordPage />);
+
+    type('Email', 'ada@example.com');
+    click('Send reset link');
+
+    await expectRecovered('Send reset link');
+  });
+
+  test('reset-password: resetPassword shows the error and enables the button again', async () => {
+    nav.search = new URLSearchParams('token=tok');
+    auth.resetPassword.mockRejectedValue(offline());
+    render(<ResetPasswordPage />);
+
+    type('New password', '1234567890');
+    click('Reset password');
+
+    await expectRecovered('Reset password');
+  });
+});
+
 describe('device', () => {
   test('shows the code from ?user_code= and approves it', async () => {
     nav.search = new URLSearchParams('user_code=ABCD-EFGH');

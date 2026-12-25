@@ -58,13 +58,19 @@ function ResendForm() {
     event.preventDefault();
     setError(undefined);
     setBusy(true);
-    const { error } = await authClient.sendVerificationEmail({
-      email: normalizeEmail(email),
-      callbackURL: `${window.location.origin}/verify-email?verified=1`,
-    });
-    setBusy(false);
-    if (error) setError(errorText(error));
-    else setSent(true);
+    try {
+      const { error } = await authClient.sendVerificationEmail({
+        email: normalizeEmail(email),
+        callbackURL: `${window.location.origin}/verify-email?verified=1`,
+      });
+      if (error) setError(errorText(error));
+      else setSent(true);
+    } catch (e) {
+      // No HTTP answer at all (server down, network, CORS): the client rejects.
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (sent) return <p>We sent a new link if that account still needs one. Check your inbox.</p>;

@@ -24,15 +24,21 @@ export default function SignUpPage() {
     setError(undefined);
     setBusy(true);
     const normalized = normalizeEmail(email);
-    const { error } = await authClient.signUp.email({
-      name: name.trim(),
-      email: normalized,
-      password,
-      callbackURL: `${window.location.origin}/verify-email?verified=1`,
-    });
-    setBusy(false);
-    if (error) setError(errorText(error));
-    else setSentTo(normalized);
+    try {
+      const { error } = await authClient.signUp.email({
+        name: name.trim(),
+        email: normalized,
+        password,
+        callbackURL: `${window.location.origin}/verify-email?verified=1`,
+      });
+      if (error) setError(errorText(error));
+      else setSentTo(normalized);
+    } catch (e) {
+      // No HTTP answer at all (server down, network, CORS): the client rejects.
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (sentTo) {

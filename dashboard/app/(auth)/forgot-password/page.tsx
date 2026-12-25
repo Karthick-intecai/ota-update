@@ -16,13 +16,19 @@ export default function ForgotPasswordPage() {
     event.preventDefault();
     setError(undefined);
     setBusy(true);
-    const { error } = await authClient.requestPasswordReset({
-      email: normalizeEmail(email),
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    setBusy(false);
-    if (error) setError(errorText(error));
-    else setSent(true);
+    try {
+      const { error } = await authClient.requestPasswordReset({
+        email: normalizeEmail(email),
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) setError(errorText(error));
+      else setSent(true);
+    } catch (e) {
+      // No HTTP answer at all (server down, network, CORS): the client rejects.
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

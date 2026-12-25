@@ -35,10 +35,16 @@ function ResetPassword() {
     }
     setError(undefined);
     setBusy(true);
-    const { error } = await authClient.resetPassword({ newPassword: password, token: token! });
-    setBusy(false);
-    if (error) setError(errorText(error));
-    else setDone(true);
+    try {
+      const { error } = await authClient.resetPassword({ newPassword: password, token: token! });
+      if (error) setError(errorText(error));
+      else setDone(true);
+    } catch (e) {
+      // No HTTP answer at all (server down, network, CORS): the client rejects.
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (!token) {

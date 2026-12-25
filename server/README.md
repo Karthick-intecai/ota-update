@@ -62,10 +62,19 @@ client ID and secret are set in `infra/.env`.
    The page shows the code. Click Approve: "Approved. You can go back to your terminal."
    `POST /v1/device/token` with the `device_code` then returns the `ota_pat_…` token once.
 
+9. **Deny a device code:** get a new code as in step 8, open its `verification_uri_complete` and
+   click Deny: "Denied. The terminal will not be signed in." `POST /v1/device/token` with that
+   `device_code` answers 400 `{"error":"access_denied"}`, and Approve on the same link now says
+   "No such code, or it has expired or been used."
+10. **Server down:** stop the server (leave the dashboard running). On `/two-factor` enter any
+    6-digit code and click Verify, and on `/sign-in` submit an email and password. Each page shows
+    the browser's network error ("Failed to fetch" in Chrome) and its button can be pressed again.
+
 ### Last run
 
 2026-12-25, macOS, local Docker (postgres, s3, mail), server and dashboard in dev mode. The steps
-above were run in headless Google Chrome (driven by Playwright), with curl for steps 4 and 8:
+above were run in headless Google Chrome (driven by Playwright), with curl for steps 4, 8 and 9
+(steps 9 and 10 in a second run, after the Task 14 review):
 
 | Step                                         | Result                                                                                               |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -77,7 +86,15 @@ above were run in headless Google Chrome (driven by Playwright), with curl for s
 | 6. Backup code on `/two-factor`              | `/`; `GET /v1/me` 200                                                                                |
 | 7. `/welcome`                                | slug `api`: "This slug is reserved."; then created, role `owner`                                     |
 | 8. Device code approved on `/device`         | "Approved…"; `/v1/device/token` gave an `ota_pat_…` bearer token, 7776000 s                          |
+| 9. Device code denied on `/device`           | "Denied…"; `/v1/device/token` 400 `access_denied`; Approve afterwards: "No such code…"               |
+| 10. Server stopped                           | `/two-factor` and `/sign-in`: "Failed to fetch", button enabled again, no navigation                 |
 
 The only responses of 400 or more were the expected ones: 401 for the wrong code, 422 for the
-reserved slug, and a 404 for `/favicon.ico`, which the dashboard doesn't have yet. Neither dev
-server logged an error or warning.
+reserved slug, and a 404 for `/favicon.ico`, which the dashboard doesn't have yet; in the second
+run, the 400 `access_denied` and the refused approve of step 9. Neither dev server logged an error
+or warning.
+
+**Still open: a run by a person.** No one has yet clicked through steps 1–10 in a visible browser.
+The headless runs use the same pages, cookies and CORS path, but a person still has to repeat the
+steps by hand (including the backup code in step 6 and the deny path in step 9) and record the
+result here.

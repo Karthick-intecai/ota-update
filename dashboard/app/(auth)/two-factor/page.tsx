@@ -29,12 +29,18 @@ export default function TwoFactorPage() {
     setError(undefined);
     setBusy(true);
     const body = { code: code.trim() };
-    const { error } = backup
-      ? await authClient.twoFactor.verifyBackupCode(body)
-      : await authClient.twoFactor.verifyTotp(body);
-    setBusy(false);
-    if (error) setError(errorText(error));
-    else router.push('/');
+    try {
+      const { error } = backup
+        ? await authClient.twoFactor.verifyBackupCode(body)
+        : await authClient.twoFactor.verifyTotp(body);
+      if (error) setError(errorText(error));
+      else router.push('/');
+    } catch (e) {
+      // No HTTP answer at all (server down, network, CORS): the client rejects.
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

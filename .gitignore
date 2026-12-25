@@ -17,6 +17,8 @@ coverage/
 .swiftpm/
 .build/
 next-env.d.ts
+# Written by `next dev` unless agentRules is off (dashboard/next.config.ts turns it off).
+dashboard/AGENTS.md
 *.tsbuildinfo
 
 # POC 1 runtime data and private signing key

@@ -28,29 +28,40 @@ export default function SignInPage() {
 
   async function social(provider: 'google' | 'github') {
     setError(undefined);
-    const { error } = await authClient.signIn.social({
-      provider,
-      callbackURL: `${window.location.origin}/`,
-    });
-    if (error) setError(errorText(error));
+    try {
+      const { error } = await authClient.signIn.social({
+        provider,
+        callbackURL: `${window.location.origin}/`,
+      });
+      if (error) setError(errorText(error));
+    } catch (e) {
+      // No HTTP answer at all (server down, network, CORS): the client rejects.
+      setError(errorText(e));
+    }
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(undefined);
     setBusy(true);
-    const { data, error } = await authClient.signIn.email({
-      email: normalizeEmail(email),
-      password,
-    });
-    setBusy(false);
-    if (error) {
-      setError(errorText(error));
-      return;
+    try {
+      const { data, error } = await authClient.signIn.email({
+        email: normalizeEmail(email),
+        password,
+      });
+      if (error) {
+        setError(errorText(error));
+        return;
+      }
+      // With two-factor on, there is no session yet: the code is asked on /two-factor.
+      const needsCode = !!data && 'twoFactorRedirect' in data && data.twoFactorRedirect === true;
+      router.push(needsCode ? '/two-factor' : '/');
+    } catch (e) {
+      // No HTTP answer at all (server down, network, CORS): the client rejects.
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
     }
-    // With two-factor on, there is no session yet: the code is asked on /two-factor.
-    const needsCode = !!data && 'twoFactorRedirect' in data && data.twoFactorRedirect === true;
-    router.push(needsCode ? '/two-factor' : '/');
   }
 
   return (
