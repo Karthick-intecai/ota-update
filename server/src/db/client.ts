@@ -6,9 +6,23 @@ import * as schema from './schema';
 export type Db = NodePgDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
+export interface PoolOptions {
+  /** Most connections open at once. Default 10. */
+  max?: number;
+  /**
+   * How long a query waits for a free connection before it fails, in ms. Default 10 000. pg's own
+   * default (0) waits forever, so an exhausted pool would hang every request instead of failing.
+   */
+  connectionTimeoutMillis?: number;
+}
+
 /** A connection pool and its Drizzle handle. The server passes `DATABASE_URL` (ota_app). */
-export function createDb(url: string): { db: Db; pool: Pool } {
-  const pool = new Pool({ connectionString: url });
+export function createDb(url: string, options: PoolOptions = {}): { db: Db; pool: Pool } {
+  const pool = new Pool({
+    connectionString: url,
+    max: options.max ?? 10,
+    connectionTimeoutMillis: options.connectionTimeoutMillis ?? 10_000,
+  });
   return { db: drizzle(pool, { schema }), pool };
 }
 

@@ -45,12 +45,27 @@ Values are classed as **hashed**, **encrypted**, **not stored**, or an **accepte
 - No provider is trusted by name (`accountLinking.trustedProviders: []`), so Google or GitHub links
   to the user with the same email only when the provider reports the email verified. Test: an
   unverified Google email matching a user redirects with `error=account_not_linked`.
-- `requireLocalEmailVerified: false` lets a verified provider link to an unverified password
-  user. Before the account is written, `databaseHooks.account.create.before` calls
-  `removeUnverifiedPassword` (`src/auth/pre-takeover.ts`): in one transaction it deletes the
-  `credential` account, deletes every session of the user and writes a `security_events` row
-  `account.unverified_password_removed`. Better Auth then marks the email verified and creates
-  the new session.
+- `requireLocalEmailVerified: false` lets a verified provider link to an unverified user: one
+  made by a password sign-up, or by a Google or GitHub sign-in whose email the provider did not
+  verify. Before the account is written, `databaseHooks.account.create.before` calls
+  `removeUnverifiedSignIns` (`src/auth/pre-takeover.ts`): in one transaction it deletes **every**
+  account the unverified user had (the password and any provider account), deletes every session
+  of the user and records the security event `account.unverified_password_removed` with
+  `details.removed` (the removed providers) through `recordSecurityEvent`, which also mirrors it
+  into the user's organizations. Better Auth then marks the email verified and creates the new
+  session. Tests: a verified Google sign-in over an unverified password sign-up; a verified
+  GitHub sign-in over a user an unverified Google sign-in created (the Google account and its
+  session stop working).
+- The guard first checks, through Better Auth's current adapter (`getCurrentAdapter`), whether
+  the user is unverified and has any account. On a first sign-up the user and account are
+  created in one Better Auth transaction, and this check runs on that transaction's connection
+  and says no, so a sign-up never holds two pooled connections at once. The pool itself is
+  bounded (`createDb`: 10 connections, a 10 s wait for one, then an error instead of a hang).
+  Test: 12 parallel first-time Google sign-ins against a pool of 2.
+- A password sign-up for an email that already has a user answers like a new sign-up (Better
+  Auth's generic duplicate response) and attaches nothing. When that user has no password
+  (Google or GitHub only), `onExistingUserSignUp` emails "sign in with Google/GitHub, then add a
+  password from settings". Test: password sign-up over a Google user.
 - `mountAuth` sets `X-Forwarded-For` to the address Fastify resolved (`OTA_TRUST_PROXY`), so the
   IP Better Auth records (sessions, the security event) is never one the client claims.
 

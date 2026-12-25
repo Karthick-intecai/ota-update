@@ -23,6 +23,8 @@ export const FAKE_PROVIDER_ENV = {
 export interface FakeProviders {
   /** The identity the provider returns at the next code exchange. */
   setNextUser(p: Provider, u: FakeUser): void;
+  /** The identity for this authorization `code`, ahead of `setNextUser` (parallel flows). */
+  setUserForCode(code: string, u: FakeUser): void;
   /** Every access, refresh and ID token the fake has issued, so tests can look for them. */
   issuedTokens(): string[];
   /** A Google ID token for `u`, signed with the fake's key (or `wrongKey`), as Google issues them. */
@@ -50,8 +52,9 @@ export interface FakeProviders {
  *   - `GET https://api.github.com/user/emails`: the email list; with no public profile email the
  *     primary one is used, and `verified` of the chosen email is `emailVerified`.
  *
- * The code exchange answers with the identity set by `setNextUser` (any code is accepted; the
- * state check in front of it is Better Auth's). Every issued token is unique.
+ * The code exchange answers with the identity set for its code by `setUserForCode`, else the one
+ * set by `setNextUser` (any code is accepted; the state check in front of it is Better Auth's).
+ * Every issued token is unique.
  */
 export function fakeProviders(): FakeProviders {
   const previous = getGlobalDispatcher();
@@ -60,6 +63,7 @@ export function fakeProviders(): FakeProviders {
   agent.enableNetConnect(/^localhost(:\d+)?$/);
 
   const next = new Map<Provider, FakeUser>();
+  const byCode = new Map<string, FakeUser>();
   const byAccessToken = new Map<string, FakeUser>();
   const issued: string[] = [];
   const key = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -72,7 +76,13 @@ export function fakeProviders(): FakeProviders {
     return value;
   };
 
-  const takeNext = (p: Provider): FakeUser => {
+  const takeNext = (p: Provider, body: unknown): FakeUser => {
+    const code = new URLSearchParams(typeof body === 'string' ? body : '').get('code') ?? '';
+    const forCode = byCode.get(code);
+    if (forCode) {
+      byCode.delete(code);
+      return forCode;
+    }
     const u = next.get(p);
     if (!u) throw new Error(`fakeProviders: no setNextUser('${p}', …) before the code exchange`);
     next.delete(p);
@@ -113,8 +123,8 @@ export function fakeProviders(): FakeProviders {
   const google = agent.get('https://oauth2.googleapis.com');
   google
     .intercept({ path: '/token', method: 'POST' })
-    .reply(() => {
-      const u = takeNext('google');
+    .reply((opts) => {
+      const u = takeNext('google', opts.body);
       return json({
         access_token: token('google_access'),
         refresh_token: token('google_refresh'),
@@ -139,8 +149,8 @@ export function fakeProviders(): FakeProviders {
   agent
     .get('https://github.com')
     .intercept({ path: '/login/oauth/access_token', method: 'POST' })
-    .reply(() => {
-      const u = takeNext('github');
+    .reply((opts) => {
+      const u = takeNext('github', opts.body);
       const accessToken = token('github_access');
       byAccessToken.set(accessToken, u);
       return json({
@@ -182,6 +192,7 @@ export function fakeProviders(): FakeProviders {
   setGlobalDispatcher(agent);
   return {
     setNextUser: (p, u) => void next.set(p, u),
+    setUserForCode: (code, u) => void byCode.set(code, u),
     issuedTokens: () => [...issued],
     googleIdToken,
     close() {

@@ -1,8 +1,17 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { account, securityEvents, session, user, verification } from '../src/db/schema';
+import { withTenant } from '../src/db/client';
+import { createOrg } from '../src/db/definer';
+import {
+  account,
+  auditEvents,
+  securityEvents,
+  session,
+  user,
+  verification,
+} from '../src/db/schema';
 import { startTestApp, type TestApp } from './helpers/app';
-import { closeDbs, ownerDb, resetDb } from './helpers/db';
+import { appDb, closeDbs, ownerDb, resetDb } from './helpers/db';
 import {
   completeOAuthSignIn,
   FAKE_PROVIDER_ENV,
@@ -10,6 +19,7 @@ import {
   oauthSignIn,
   startOAuthSignIn,
   type FakeProviders,
+  type FakeUser,
 } from './helpers/fake-providers';
 import { mailpit } from './helpers/mailpit';
 import { request, sessionCookieFor, signIn, signUp, signUpVerified } from './helpers/users';
@@ -129,6 +139,8 @@ describe('pre-takeover guard (spec 5.1)', () => {
       await sessionCookieFor(t, squatted.id),
       await sessionCookieFor(t, squatted.id),
     ];
+    // A membership, so the security event is mirrored into an audit log (spec 5.7).
+    const { orgId } = await createOrg(appDb(), squatted.id, 'Squat Co', 'squat-co');
 
     // …then the victim signs in with Google, which says the email is verified.
     fake.setNextUser('google', {
@@ -171,9 +183,70 @@ describe('pre-takeover guard (spec 5.1)', () => {
     expect(events[0]).toMatchObject({
       action: 'account.unverified_password_removed',
       userAgent: 'victim-browser/1.0',
-      details: { provider: 'google' },
+      details: { provider: 'google', removed: ['credential'] },
     });
     expect(['127.0.0.1', '::1', '::ffff:127.0.0.1']).toContain(events[0]!.ip);
+
+    // …and mirrored into the audit log of the user's organization.
+    const audit = await withTenant(ownerDb(), orgId, (tx) => tx.select().from(auditEvents));
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({
+      action: 'security.account.unverified_password_removed',
+      actor: { type: 'user', userId: squatted.id },
+      userAgent: 'victim-browser/1.0',
+      ip: events[0]!.ip,
+      changes: { provider: 'google', removed: ['credential'] },
+    });
+  });
+
+  test('a verified GitHub sign-in over an unverified-Google user removes that Google account', async () => {
+    // Someone signs in with a Google account that claims the victim's email, unverified. With no
+    // user for that email, Better Auth creates one (unverified) holding that Google account.
+    const attacker = {
+      sub: 'g-attacker',
+      email: 'victim@x.com',
+      emailVerified: false,
+      name: 'Attacker',
+    };
+    fake.setNextUser('google', attacker);
+    const attackerSignIn = await oauthSignIn(t, 'google');
+    expect(attackerSignIn.cookie).not.toBe('');
+    const squatted = (await userByEmail('victim@x.com'))!;
+    expect(squatted.emailVerified).toBe(false);
+    expect((await accountsOf(squatted.id)).map((a) => a.providerId)).toEqual(['google']);
+
+    // The victim then signs in with GitHub, which says the email is verified.
+    fake.setNextUser('github', {
+      sub: '5150',
+      email: 'victim@x.com',
+      emailVerified: true,
+      name: 'Victim',
+    });
+    const victim = await oauthSignIn(t, 'github');
+    expect(victim.userId).toBe(squatted.id);
+    expect((await userByEmail('victim@x.com'))?.emailVerified).toBe(true);
+
+    // The attacker's Google account is no longer linked, and their session is revoked.
+    expect((await accountsOf(squatted.id)).map((a) => a.providerId)).toEqual(['github']);
+    expect((await request(t, '/v1/me', { cookie: attackerSignIn.cookie })).status).toBe(401);
+    expect((await request(t, '/v1/me', { cookie: victim.cookie })).status).toBe(200);
+
+    // Signing in with that Google account again no longer reaches the victim's user.
+    fake.setNextUser('google', attacker);
+    const again = await oauthSignIn(t, 'google');
+    expect(again.cookie).toBe('');
+    expect(new URL(again.location).searchParams.get('error')).toBe('account_not_linked');
+    expect((await accountsOf(squatted.id)).map((a) => a.providerId)).toEqual(['github']);
+
+    const events = await ownerDb()
+      .select()
+      .from(securityEvents)
+      .where(eq(securityEvents.userId, squatted.id));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      action: 'account.unverified_password_removed',
+      details: { provider: 'github', removed: ['google'] },
+    });
   });
 
   test('a verified GitHub sign-in over a verified password user removes nothing', async () => {
@@ -189,6 +262,86 @@ describe('pre-takeover guard (spec 5.1)', () => {
     expect((await request(t, '/v1/me', { cookie: existing.cookie })).status).toBe(200);
     expect(await ownerDb().select().from(securityEvents)).toHaveLength(0);
   });
+});
+
+describe('password sign-up over a Google or GitHub user (spec 5.1)', () => {
+  test('answers like a new sign-up, merges nothing, and emails how to sign in', async () => {
+    fake.setNextUser('google', { sub: 'g-a', email: 'a@x.com', emailVerified: true, name: 'A' });
+    const google = await oauthSignIn(t, 'google');
+    expect(google.userId).not.toBe('');
+    await mailpit.clear();
+
+    const fresh = await signUp(t, 'fresh@x.com');
+    const duplicate = await signUp(t, ' A@X.com ');
+
+    // The same answer as a new sign-up, so the email's owner is not revealed…
+    expect(duplicate.status).toBe(fresh.status);
+    expect(duplicate.status).toBe(200);
+    const freshBody = (await fresh.json()) as { token: unknown; user: Record<string, unknown> };
+    const dupBody = (await duplicate.json()) as { token: unknown; user: Record<string, unknown> };
+    expect(Object.keys(dupBody).sort()).toEqual(Object.keys(freshBody).sort());
+    expect(Object.keys(dupBody.user).sort()).toEqual(Object.keys(freshBody.user).sort());
+    expect(dupBody.token).toBeNull();
+    expect(dupBody.user.id).not.toBe(google.userId);
+
+    // …nothing is merged: still one user with only its Google account, and no password works…
+    expect(await ownerDb().select().from(user).where(eq(user.email, 'a@x.com'))).toHaveLength(1);
+    expect((await accountsOf(google.userId)).map((a) => a.providerId)).toEqual(['google']);
+    expect((await signIn(t, 'a@x.com')).status).toBe(401);
+    expect((await request(t, '/v1/me', { cookie: google.cookie })).status).toBe(200);
+
+    // …and the owner is told how to add a password.
+    const mail = await mailpit.latestTo('a@x.com');
+    expect(mail.subject).toBe('You already have an OTA account');
+    expect(mail.text).toContain('sign in with Google, then add a password from settings');
+    expect(mail.text).not.toContain('GitHub');
+    expect(await mailpit.countTo('a@x.com')).toBe(1);
+  });
+
+  test('over a password user, no sign-in-method email is sent', async () => {
+    await signUpVerified(t, 'pw@x.com');
+    await mailpit.clear();
+
+    const duplicate = await signUp(t, 'pw@x.com');
+    expect(duplicate.status).toBe(200);
+    // Give a queued email the time to arrive before checking that none did.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await mailpit.countTo('pw@x.com')).toBe(0);
+  });
+});
+
+describe('connection pool', () => {
+  test('first-time sign-ins in parallel never wait on a second pooled connection', async () => {
+    // Each new-user callback runs in one Better Auth transaction. If the account hook opened a
+    // second transaction on the same pool, N parallel callbacks holding N connections would each
+    // wait for another one: with a pool of 2 they would time out instead of signing in.
+    const small = await startTestApp(FAKE_PROVIDER_ENV, {
+      pool: { max: 2, connectionTimeoutMillis: 3000 },
+    });
+    try {
+      const identities: FakeUser[] = Array.from({ length: 12 }, (_, i) => ({
+        sub: `g-par-${i}`,
+        email: `par${i}@x.com`,
+        emailVerified: true,
+        name: `Parallel ${i}`,
+      }));
+      const starts = [];
+      for (const identity of identities) {
+        const start = await startOAuthSignIn(small, 'google');
+        fake.setUserForCode(new URL(start.callbackUrl).searchParams.get('code')!, identity);
+        starts.push(start);
+      }
+      const results = await Promise.all(starts.map((s) => completeOAuthSignIn(small, s)));
+
+      for (const result of results) {
+        expect(result.location).toBe(`${small.config.dashboardUrl}/`);
+        expect(result.userId).not.toBe('');
+      }
+      expect(await ownerDb().select().from(user)).toHaveLength(12);
+    } finally {
+      await small.close();
+    }
+  }, 30_000);
 });
 
 describe('Google ID-token sign-in (verified against the JWKS)', () => {

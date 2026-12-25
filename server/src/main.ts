@@ -6,16 +6,20 @@ import { createAuth } from './auth/auth';
 import { mountAuth } from './auth/mount';
 import { applySignInLimiter, SignInLimiter } from './auth/rate-limit';
 import { assertAppRoleIsSafe, ConfigError, loadConfig, type Config } from './config';
-import { createDb } from './db/client';
+import { createDb, type PoolOptions } from './db/client';
 import { createMailer } from './mail/mailer';
 
 /**
  * Builds the app without listening, so tests can use `app.inject()` or listen themselves. Nothing
  * connects here: the database pool and the mail transport connect on first use, so `/health`
- * answers without either. The database role is checked by `bootstrap`, at startup.
+ * answers without either. The database role is checked by `bootstrap`, at startup. `options.pool`
+ * sizes the database pool (tests use a small one).
  */
-export async function createApp(config: Config = loadConfig()): Promise<NestFastifyApplication> {
-  const { db, pool } = createDb(config.databaseUrl);
+export async function createApp(
+  config: Config = loadConfig(),
+  options: { pool?: PoolOptions } = {},
+): Promise<NestFastifyApplication> {
+  const { db, pool } = createDb(config.databaseUrl, options.pool);
   const mailer = createMailer(
     config.smtpUrl,
     `OTA <no-reply@${new URL(config.publicUrl).hostname}>`,

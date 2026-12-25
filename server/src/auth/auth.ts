@@ -1,12 +1,14 @@
-import { betterAuth } from 'better-auth';
+import { betterAuth, getCurrentAdapter } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { eq } from 'drizzle-orm';
 import type { Config } from '../config';
 import type { Db } from '../db/client';
+import { account } from '../db/schema';
 import * as authSchema from '../db/schema/auth';
 import type { Mailer } from '../mail/mailer';
-import { resetPasswordEmail, verificationEmail } from './email';
+import { existingAccountEmail, resetPasswordEmail, verificationEmail } from './email';
 import { hashPassword, verifyPassword } from './password';
-import { removeUnverifiedPassword } from './pre-takeover';
+import { mayHaveUnverifiedSignIns, removeUnverifiedSignIns } from './pre-takeover';
 
 const DAY_SEC = 24 * 60 * 60;
 
@@ -49,6 +51,22 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
       sendResetPassword: async ({ user, url }) => {
         await mailer.send({ to: user.email, ...resetPasswordEmail(url) });
       },
+      // A password sign-up for an email that already has a user gets the same answer as a new
+      // sign-up and merges nothing (Better Auth, with requireEmailVerification). When that user
+      // signs in only with Google or GitHub, it is emailed how to add a password (spec 5.1).
+      // Runs after the sign-up transaction has ended.
+      onExistingUserSignUp: async ({ user }) => {
+        const rows = await db
+          .select({ providerId: account.providerId })
+          .from(account)
+          .where(eq(account.userId, user.id));
+        const providers = rows.map((r) => r.providerId);
+        if (providers.length === 0 || providers.includes('credential')) return;
+        await mailer.send({
+          to: user.email,
+          ...existingAccountEmail(providers, config.dashboardUrl),
+        });
+      },
     },
     emailVerification: {
       sendOnSignUp: true,
@@ -64,8 +82,9 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
         // No provider is trusted by name: a Google or GitHub sign-in links to the user with the
         // same email only when the provider reports that email verified.
         trustedProviders: [],
-        // An unverified local user is linked too: the pre-takeover guard below removes its
-        // password and sessions first, and Better Auth then marks the email verified.
+        // An unverified local user is linked too: the pre-takeover guard below first removes every
+        // sign-in it had (password or provider) and its sessions, and Better Auth then marks the
+        // email verified.
         requireLocalEmailVerified: false,
         allowDifferentEmails: false,
       },
@@ -74,9 +93,16 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
       account: {
         create: {
           before: async (row, ctx) => {
-            if (row.providerId !== 'credential') {
+            // The pre-check reads through Better Auth's current adapter, so a first sign-up (user
+            // and account created in one Better Auth transaction) uses only that transaction's
+            // pooled connection; see `mayHaveUnverifiedSignIns`.
+            const adapter = ctx ? await getCurrentAdapter(ctx.context.adapter) : undefined;
+            if (
+              row.providerId !== 'credential' &&
+              (!adapter || (await mayHaveUnverifiedSignIns(adapter, row.userId)))
+            ) {
               const headers = ctx?.request?.headers;
-              await removeUnverifiedPassword(db, {
+              await removeUnverifiedSignIns(db, {
                 userId: row.userId,
                 provider: row.providerId,
                 // `mountAuth` sets X-Forwarded-For to the client address Fastify resolved.

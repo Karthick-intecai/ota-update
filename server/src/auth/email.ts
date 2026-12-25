@@ -39,3 +39,27 @@ export function resetPasswordEmail(url: string): Message {
     ].join('\n'),
   };
 }
+
+const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub' };
+
+/**
+ * To the owner of an existing user that signs in only with Google or GitHub (`providers`), after
+ * someone tried to sign up with a password for its email (spec 5.1). Nothing was created or merged.
+ */
+export function existingAccountEmail(providers: string[], dashboardUrl: string): Message {
+  const names = [...new Set(providers)].sort().map((p) => PROVIDER_NAMES[p] ?? p);
+  const via = names.join(' or ');
+  return {
+    subject: 'You already have an OTA account',
+    text: [
+      `Someone tried to create an OTA account with a password for this email address. It already`,
+      `has an account, which signs in with ${via}. No new account was created and nothing changed.`,
+      '',
+      `To use a password as well, sign in with ${via}, then add a password from settings:`,
+      '',
+      dashboardUrl,
+      '',
+      'If this was not you, ignore this email.',
+    ].join('\n'),
+  };
+}
