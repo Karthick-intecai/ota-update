@@ -24,7 +24,8 @@ export async function createApp(config: Config = loadConfig()): Promise<NestFast
 
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot({ config, db, auth }),
-    new FastifyAdapter(),
+    // No trusted proxy: the socket address is the client, and X-Forwarded-For is ignored.
+    new FastifyAdapter({ trustProxy: config.trustProxy.length > 0 ? config.trustProxy : false }),
     { logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
   );
   const fastify = app.getHttpAdapter().getInstance();

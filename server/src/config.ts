@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { Client } from 'pg';
 import { z } from 'zod';
 
@@ -18,6 +19,15 @@ export interface Config {
   google?: { clientId: string; clientSecret: string };
   github?: { clientId: string; clientSecret: string };
   secureCookies: boolean;
+  /**
+   * The reverse proxies in front of the server whose `X-Forwarded-For` is believed
+   * (`OTA_TRUST_PROXY`: comma-separated IPs or CIDRs, or `loopback`, `linklocal`, `uniquelocal`;
+   * default none). The client IP is then the nearest address not on this list; the sign-in and
+   * device-code rate limits key on it. With none, the socket address is used and
+   * `X-Forwarded-For` is ignored, so behind a proxy every client would share the proxy's IP (and
+   * one IP lockout). Fastify 5.12 ignores a hop count, so proxies are named by address.
+   */
+  trustProxy: string[];
 }
 
 const MIN_SECRET_KEY_BYTES = 32;
@@ -37,6 +47,29 @@ const optional = z.preprocess(blankToUndefined, z.string().optional());
 const required = z.preprocess(blankToUndefined, z.string({ error: 'is required' }));
 const url = (fallback: string) =>
   z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).default(fallback));
+
+/** `@fastify/proxy-addr`'s names for address ranges. */
+const PROXY_RANGE_NAMES = new Set(['loopback', 'linklocal', 'uniquelocal']);
+
+function isProxyAddress(entry: string): boolean {
+  if (PROXY_RANGE_NAMES.has(entry)) return true;
+  const [address = '', prefix, ...rest] = entry.split('/');
+  const version = isIP(address);
+  if (version === 0 || rest.length > 0) return false;
+  if (prefix === undefined) return true;
+  return /^\d{1,3}$/.test(prefix) && Number(prefix) <= (version === 4 ? 32 : 128);
+}
+
+const trustProxy = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .transform((value) => value.split(',').map((entry) => entry.trim()))
+    .refine((entries) => entries.every(isProxyAddress), {
+      error: 'must list proxy IPs or CIDRs (or loopback, linklocal, uniquelocal), comma-separated',
+    })
+    .default([]),
+);
 
 const secretKey = required.transform((value, ctx) => {
   const key = decodeSecretKey(value.trim());
@@ -62,6 +95,7 @@ const schema = z.object({
   GOOGLE_CLIENT_SECRET: optional,
   GITHUB_CLIENT_ID: optional,
   GITHUB_CLIENT_SECRET: optional,
+  OTA_TRUST_PROXY: trustProxy,
 });
 
 function provider(clientId?: string, clientSecret?: string) {
@@ -87,6 +121,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     google: provider(e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET),
     github: provider(e.GITHUB_CLIENT_ID, e.GITHUB_CLIENT_SECRET),
     secureCookies: !(publicUrl.protocol === 'http:' && publicUrl.hostname === 'localhost'),
+    trustProxy: e.OTA_TRUST_PROXY,
   };
 }
 

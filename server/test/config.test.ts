@@ -157,6 +157,28 @@ describe('secureCookies', () => {
   });
 });
 
+describe('OTA_TRUST_PROXY', () => {
+  test('defaults to no trusted proxy', () => {
+    expect(loadConfig(envWith({ OTA_TRUST_PROXY: undefined })).trustProxy).toEqual([]);
+    expect(loadConfig(envWith({ OTA_TRUST_PROXY: '' })).trustProxy).toEqual([]);
+  });
+
+  test('lists the trusted proxies: IPs, CIDRs and the named ranges', () => {
+    expect(
+      loadConfig(envWith({ OTA_TRUST_PROXY: 'loopback, 10.0.0.0/8,192.0.2.7, fd00::/8' }))
+        .trustProxy,
+    ).toEqual(['loopback', '10.0.0.0/8', '192.0.2.7', 'fd00::/8']);
+  });
+
+  test('anything else, such as true (trust anyone) or a hop count, is a ConfigError naming the variable', () => {
+    for (const value of ['true', '1', '10.0.0.0/33', '10.0.0.1/8/8', 'loopback,', 'proxy.local']) {
+      expect(
+        configErrorOf(() => loadConfig(envWith({ OTA_TRUST_PROXY: value }))).message,
+      ).toContain('OTA_TRUST_PROXY');
+    }
+  });
+});
+
 test('loadConfig reads process.env by default', () => {
   const saved = { ...process.env };
   try {

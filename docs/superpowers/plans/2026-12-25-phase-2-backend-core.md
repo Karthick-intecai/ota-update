@@ -43,7 +43,7 @@
   - `ota_owner` owns schema and objects and runs migrations
   - `ota_app` is what the server uses: no `BYPASSRLS`, not the owner
   - on `audit_events` and `security_events`, `ota_app` has `INSERT`/`SELECT` only
-- Env vars (spec §5.10): `DATABASE_URL`, `DATABASE_OWNER_URL`, `OTA_SECRET_KEY` (≥32 bytes, base64 or hex), `OTA_PUBLIC_URL` (default `http://localhost:4000`), `OTA_DASHBOARD_URL` (default `http://localhost:3000`), `SMTP_URL` (default `smtp://localhost:1025`), `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET`.
+- Env vars (spec §5.10): `DATABASE_URL`, `DATABASE_OWNER_URL`, `OTA_SECRET_KEY` (≥32 bytes, base64 or hex), `OTA_PUBLIC_URL` (default `http://localhost:4000`), `OTA_DASHBOARD_URL` (default `http://localhost:3000`), `SMTP_URL` (default `smtp://localhost:1025`), `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET`. Added by the Task 4 review: `OTA_TRUST_PROXY` (default none), the comma-separated IPs/CIDRs (or `loopback`, `linklocal`, `uniquelocal`) of reverse proxies whose `X-Forwarded-For` is believed. Every per-IP rate limit keys on Fastify's `request.ip`, which honours it. Fastify 5.12 ignores a numeric hop count (it fails closed), so proxies are named by address.
 - Don't touch `poc/`, `cli/`, `sdk/`, or other projects' Docker containers.
 
 ## Review Focus
@@ -198,7 +198,7 @@
   - `mountAuth(fastify: FastifyInstance, auth: Auth): void`: a catch-all on `/api/auth/*` per Better Auth's official Fastify guide; CORS with credentials for `config.dashboardUrl`
   - `normalizeEmail(raw: string): string` (trim and lowercase)
   - `hashPassword` / `verifyPassword` (argon2id, Global Constraints params) wired into Better Auth's `emailAndPassword.password`
-  - `class SignInLimiter { check(ip: string, email: string): Promise<{allowed: boolean; retryAfterSec?: number}>; fail(ip, email): Promise<void>; succeed(email): Promise<void> }` backed by `rate_limit_hits`, applied as a Fastify `preHandler` on `POST /api/auth/sign-in/email`
+  - `class SignInLimiter { check(ip: string, email: string): Promise<{allowed: boolean; retryAfterSec?: number}>; fail(ip, email): Promise<void>; release(ip, email): Promise<void>; succeed(email): Promise<void> }` backed by `rate_limit_hits`, applied as a Fastify `preHandler` on `POST /api/auth/sign-in/email`. `check` atomically **reserves** an attempt on both keys under a row lock and refuses when a key is locked or its failures plus attempts in flight reach 5, so parallel requests can't get past the limit; `fail` confirms a reservation as a failure (401), `release` gives it back (any other answer). A `200` with `twoFactorRedirect` is not a success (added by the Task 4 review)
   - `interface Mailer { send(m: { to: string; subject: string; text: string }): Promise<void> }`
   - `GET /v1/me` → `{ user: { id, email, name, emailVerified, twoFactorEnabled }, orgs: { slug, name, role }[] }`, requiring a session
   - test helpers:
@@ -255,12 +255,14 @@
     - a `security_events` row `account.unverified_password_removed`
   - with `GOOGLE_CLIENT_ID` unset, `/v1/auth/providers` says `google:false`, and the Google sign-in route is 404
   - after Google and GitHub sign-in and linking, every `account` row has `access_token`, `refresh_token` and `id_token` null. In particular no column holds the fake provider's access token, refresh token or the signed Google ID token (the JWT the fake served)
+  - OAuth `state` and PKCE verifier (confirms the accepted exception in `server/docs/auth-secrets.md`): after `/api/auth/sign-in/social` and before the callback, the `verification` row for the flow exists, but no `verification` row's `identifier` or `value` contains the raw `state` from the authorization redirect URL (the identifier is hashed by `storeIdentifier: 'hashed'`); after the callback that row is gone, and replaying the same callback URL fails with an error redirect
 - [ ] **Step 2: Run and watch them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
   - `socialProviders` are configured only when credentials exist.
   - Account linking is enabled for `google` and `github`, and only when the provider reports the email verified. Use Better Auth's hooks if its default linking differs.
   - The pre-takeover guard is a database hook on account linking: it deletes the `credential` account, revokes sessions and writes the security event.
   - Don't store OAuth tokens, per `server/docs/auth-secrets.md`. `account.encryptOAuthTokens: true` is **not enough**: in better-auth 1.7.32 it encrypts only the access and refresh tokens, and `oauth2/link-account.mjs` writes `idToken` as-is on every path. Instead add `databaseHooks.account.create.before` and `databaseHooks.account.update.before` hooks that return `{ data: { accessToken: null, refreshToken: null, idToken: null } }` (Better Auth merges `data` over the row it writes). The spec says they aren't needed after sign-in. Keep `account.storeAccountCookie` off.
+  - Update `server/docs/auth-secrets.md`: mark the `state` / PKCE verifier entry confirmed (drop "for Task 5 to confirm") and name its test, or correct the entry if the pinned version behaves differently.
 - [ ] **Step 4: Run until they pass.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(server): google and github sign-in with verified-only linking`
 
@@ -284,10 +286,15 @@
   - after enabling, password sign-in asks for a code; a wrong code is rejected; a correct TOTP (computed from the secret) succeeds
   - a backup code works once
   - the `two_factor` row's secret is not the base32 secret in plain form
+  - the `two_factor` row's `backup_codes` contains none of the 10 backup codes returned when enabling (they are encrypted: 1.7.32 defaults to `storeBackupCodes: 'encrypted'`)
+  - rate limit and two-factor (added by the Task 4 review; Better Auth's twoFactor plugin answers a right password with `200 { twoFactorRedirect: true }` and no session):
+    - a sign-in only counts as a success once it is complete: 4 wrong passwords, then the right password (`200 twoFactorRedirect`), then one more wrong password, and the next attempt is `429`. The email key is cleared only by a completed sign-in: a `verify-totp` or `verify-backup-code` that succeeds
+    - `POST /api/auth/two-factor/verify-totp` and `/verify-backup-code` are limited like password sign-in: 5 wrong codes, then the 6th (even correct) is `429` with `retry-after` ≥ 60; wrong codes count against the IP key and the email key of the user whose sign-in is pending
   - sign-in success and failure each write a `security_events` row, mirrored into each of the user's orgs as `audit_events` with action `security.<action>`
   - the user can list and revoke their sessions; a revoked session cookie gets 401
 - [ ] **Step 2: Run and watch them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement** with Better Auth's `twoFactor` plugin (TOTP, 10 backup codes, secret encrypted with `config.secretKey`), plus the event hooks.
+  - Extend `applySignInLimiter` (`server/src/auth/rate-limit.ts`) to the two-factor verify routes: reserve in the `preHandler` with the user's email, found from the pending two-factor sign-in (the signed two-factor cookie Better Auth sets and its `verification` row), confirm a failure on `401`, release otherwise, and call `succeed` on a verify `200`. Better Auth's own two-factor limit (3 per 10 s, in memory, production only) does not replace it: it isn't shared between instances and doesn't run under test.
 - [ ] **Step 4: Run until they pass.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(server): two-factor, fresh-sign-in rule and security events`
 
@@ -478,7 +485,7 @@
     - `GET` → no token values; `DELETE …/:id` revokes
   - **Personal tokens:** `GET /v1/me/tokens`; `DELETE /v1/me/tokens/:id` (session, or the token itself for `ota logout`)
   - **Device flow:**
-    - `POST /v1/device/code {clientName?}` (public, rate-limited 10/min per IP) → `{ device_code, user_code, verification_uri: '${dashboardUrl}/device', verification_uri_complete, expires_in: 600, interval: 5 }`
+    - `POST /v1/device/code {clientName?}` (public, rate-limited 10/min per IP, keyed on `request.ip` so it honours `OTA_TRUST_PROXY`; a test like `rate-limit.test.ts`'s proxy test shows two clients behind a trusted proxy get separate limits) → `{ device_code, user_code, verification_uri: '${dashboardUrl}/device', verification_uri_complete, expires_in: 600, interval: 5 }`
     - `POST /v1/device/approve {user_code, decision: 'approve'|'deny'}` (`@Requires('device.approve')`: any verified session, no fresh check)
     - `POST /v1/device/token {device_code}` (public) → per RFC 8628: 400 `{ error: 'authorization_pending'|'slow_down'|'access_denied'|'expired_token' }`, or 200 `{ access_token: 'ota_pat_…', token_type: 'bearer', expires_in: 7776000 }`, issued exactly once
   - Audit: `ci_token.created`, `ci_token.revoked`. Security events: `pat.created`, `pat.revoked` (add these to `SecurityAction`).
@@ -589,7 +596,7 @@
 ### Task 15: Docs, roadmap note and final checks
 
 **Files:**
-- Create: `server/README.md` (setup: `scripts/setup-env.sh` → `docker compose up -d --wait` → `db:setup` → `db:migrate` → `dev`; how to create the Google and GitHub OAuth apps with exact callback URLs `${OTA_PUBLIC_URL}/api/auth/callback/google` and `/github`; Mailpit UI; a deploy note for a Postgres where `db:setup` can't run as superuser: an admin role must run `GRANT SET ON PARAMETER ota.org_id TO ota_owner` once, after creating the roles and before `db:migrate`, or the migration fails with 42501, as the Postgres note in `infra/README.md` explains)
+- Create: `server/README.md` (setup: `scripts/setup-env.sh` → `docker compose up -d --wait` → `db:setup` → `db:migrate` → `dev`; how to create the Google and GitHub OAuth apps with exact callback URLs `${OTA_PUBLIC_URL}/api/auth/callback/google` and `/github`; Mailpit UI; a deploy note for a Postgres where `db:setup` can't run as superuser: an admin role must run `GRANT SET ON PARAMETER ota.org_id TO ota_owner` once, after creating the roles and before `db:migrate`, or the migration fails with 42501, as the Postgres note in `infra/README.md` explains; and a deploy note on `OTA_TRUST_PROXY`: behind a reverse proxy or load balancer it must list the proxy's addresses (IPs or CIDRs), or every client shares the proxy's IP, so one attacker's 5 wrong passwords lock sign-in for everyone behind it for up to 15 minutes; never trust addresses a client can reach the server from directly)
 - Modify: `docs/ROADMAP.md` (add a Phase 2.1 status line under Phase 2 with a link to the spec)
 
 - [ ] **Step 1: Run the full checks.** Run: `pnpm lint && pnpm typecheck && npx turbo run test --force && pnpm build`. Expected: all pass, 0 cached.

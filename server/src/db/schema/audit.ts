@@ -56,4 +56,8 @@ export const rateLimitHits = pgTable('rate_limit_hits', {
   windowStart: timestamp('window_start', { withTimezone: true }).notNull().defaultNow(),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
   lockouts: integer('lockouts').notNull().default(0),
+  /** Attempts let through and not yet answered (reserved before the password is checked). */
+  inFlight: integer('in_flight').notNull().default(0),
+  /** When the newest reservation was made; reservations older than a minute stop counting. */
+  reservedAt: timestamp('reserved_at', { withTimezone: true }),
 });
