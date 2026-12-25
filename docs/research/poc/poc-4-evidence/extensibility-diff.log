@@ -1,0 +1,19 @@
+# POC 4 extensibility proof: adapter-web added in its own commit.
+# BEFORE=8ad1dd0652a63f3e9e8e86cb6adbf0bf81d9963b  AFTER=69decc17ba4a735e608f9a564e34390c4331c8a2
+
+$ git diff --stat BEFORE..AFTER -- poc/ota-cli/src poc/release-api/src
+(end of output; empty means no change to the CLI core or the backend)
+
+$ git diff --stat BEFORE..AFTER
+ pnpm-lock.yaml                                  | 13 +++++
+ pnpm-workspace.yaml                             |  1 +
+ poc/adapter-web/package.json                    | 25 +++++++++
+ poc/adapter-web/src/index.ts                    | 43 ++++++++++++++++
+ poc/adapter-web/test/adapter.test.ts            | 67 +++++++++++++++++++++++++
+ poc/adapter-web/test/fixtures/site/app.js.txt   |  1 +
+ poc/adapter-web/test/fixtures/site/img/logo.png |  1 +
+ poc/adapter-web/test/fixtures/site/index.html   |  2 +
+ poc/adapter-web/tsconfig.json                   | 11 ++++
+ poc/adapter-web/vitest.config.ts                |  3 ++
+ poc/release-api/demo/web-demo.ota.json          |  7 +++
+ 11 files changed, 174 insertions(+)
