@@ -17,8 +17,8 @@ export const auditEvents = pgTable(
       .notNull()
       .references(() => organizations.id),
     /**
-     * `{ type: 'user', userId, sessionId }` or
-     * `{ type: 'ci_token' | 'personal_token', tokenId, prefix }`.
+     * `{ type: 'user', userId, sessionId? }`, `{ type: 'personal_token', userId, tokenId, prefix }`
+     * or `{ type: 'ci_token', tokenId, prefix }` (src/audit/audit.ts).
      */
     actor: jsonb('actor').notNull(),
     action: text('action').notNull(),

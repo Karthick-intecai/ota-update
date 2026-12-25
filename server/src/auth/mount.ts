@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from 'node:http';
 import cors from '@fastify/cors';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth } from './auth';
@@ -44,6 +45,16 @@ export function mountAuth(fastify: FastifyInstance, auth: Auth): void {
   });
 }
 
+/** Node request headers as WHATWG `Headers`, without the ones `Request` computes itself. */
+export function toWebHeaders(raw: IncomingHttpHeaders): Headers {
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(raw)) {
+    if (value === undefined || DROPPED_REQUEST_HEADERS.has(key)) continue;
+    for (const v of Array.isArray(value) ? value : [value]) headers.append(key, v);
+  }
+  return headers;
+}
+
 /** Returns the reply, which tells Fastify the async handler has sent it (and not to send again). */
 async function handle(
   auth: Auth,
@@ -51,11 +62,7 @@ async function handle(
   reply: FastifyReply,
 ): Promise<FastifyReply> {
   const body = withNormalizedEmail(request.body);
-  const headers = new Headers();
-  for (const [key, value] of Object.entries(request.headers)) {
-    if (value === undefined || DROPPED_REQUEST_HEADERS.has(key)) continue;
-    for (const v of Array.isArray(value) ? value : [value]) headers.append(key, v);
-  }
+  const headers = toWebHeaders(request.headers);
   // Better Auth reads the client IP from X-Forwarded-For. It gets the address Fastify resolved
   // (the socket, or the client behind an OTA_TRUST_PROXY proxy), never what the client claims.
   if (request.ip) headers.set('x-forwarded-for', request.ip);

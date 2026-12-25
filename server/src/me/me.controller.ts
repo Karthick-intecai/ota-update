@@ -1,12 +1,12 @@
-import { Controller, Get, Inject, Req } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import type { FastifyRequest } from 'fastify';
-import type { Auth } from '../auth/auth';
-import { requireVerifiedSession } from '../auth/session';
+import type { Role } from '../authz/principal';
+import { Requires } from '../authz/requires.decorator';
 import type { Db } from '../db/client';
-import { memberOrgs, type Role } from '../db/definer';
+import { memberOrgs } from '../db/definer';
 import { user } from '../db/schema';
-import { AUTH, DB } from '../tokens';
+import { Ctx, type RequestContext } from '../http/request-context';
+import { DB } from '../tokens';
 
 export interface MeResponse {
   user: {
@@ -21,15 +21,17 @@ export interface MeResponse {
 
 @Controller('v1/me')
 export class MeController {
-  constructor(
-    @Inject(AUTH) private readonly auth: Auth,
-    @Inject(DB) private readonly db: Db,
-  ) {}
+  constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** The signed-in user and the organizations they belong to, with their role in each. */
+  /**
+   * The signed-in user (a session or a personal token) and the organizations they belong to, with
+   * their role in each.
+   */
   @Get()
-  async me(@Req() req: FastifyRequest): Promise<MeResponse> {
-    const session = await requireVerifiedSession(this.auth, req.headers);
+  @Requires('user.self')
+  async me(@Ctx() ctx: RequestContext): Promise<MeResponse> {
+    if (ctx.principal.kind === 'ci') throw new Error('user.self excludes CI tokens');
+    const userId = ctx.principal.userId;
     const [row] = await this.db
       .select({
         id: user.id,
@@ -39,8 +41,8 @@ export class MeController {
         twoFactorEnabled: user.twoFactorEnabled,
       })
       .from(user)
-      .where(eq(user.id, session.user.id));
-    const orgs = await memberOrgs(this.db, session.user.id);
+      .where(eq(user.id, userId));
+    const orgs = await memberOrgs(this.db, userId);
     return {
       user: { ...row!, twoFactorEnabled: row!.twoFactorEnabled ?? false },
       orgs: orgs.map(({ slug, name, role }) => ({ slug, name, role })),

@@ -1,0 +1,138 @@
+/**
+ * The permission table (spec 5.3, 5.5): what each role may do in an organization, what needs a
+ * browser session, and what needs a sign-in within the last 15 minutes. Every route declares one
+ * permission with `@Requires`; `decide` is the only place the rules are applied.
+ */
+import { isFresh } from '../auth/fresh';
+import type { CiAction, CiScope, EnvName, Principal, Role } from './principal';
+
+export type Permission =
+  | 'org.read'
+  | 'org.create'
+  | 'org.rename'
+  | 'org.transfer'
+  | 'member.manage'
+  | 'member.manage_admins'
+  | 'invitation.manage'
+  | 'project.write'
+  | 'app.write'
+  | 'channel.write'
+  /** Delete projects and apps: admin and owner only (Ruling R4). */
+  | 'catalog.delete'
+  | 'key.write'
+  | 'ci_token.manage'
+  | 'env.act'
+  | 'user.self'
+  | 'session.manage'
+  | 'device.approve'
+  | 'account.manage';
+
+const VIEWER: Permission[] = ['org.read'];
+const DEVELOPER: Permission[] = [
+  ...VIEWER,
+  'project.write',
+  'app.write',
+  'channel.write',
+  'env.act',
+];
+const ADMIN: Permission[] = [
+  ...DEVELOPER,
+  'key.write',
+  'ci_token.manage',
+  'invitation.manage',
+  'member.manage',
+  'catalog.delete',
+];
+const OWNER: Permission[] = [...ADMIN, 'member.manage_admins', 'org.rename', 'org.transfer'];
+
+/**
+ * Organization permissions by role, spec 5.3. `env.act` and `channel.write` on production also
+ * need admin or above (`PRODUCTION_ADMIN_ONLY`).
+ */
+export const ROLE_ALLOWS: Record<Role, Permission[]> = {
+  viewer: VIEWER,
+  developer: DEVELOPER,
+  admin: ADMIN,
+  owner: OWNER,
+};
+
+/** Permissions that, on the production environment, need admin or owner. */
+export const PRODUCTION_ADMIN_ONLY: Permission[] = ['env.act', 'channel.write'];
+
+/** Permissions about the caller rather than an organization: they need no role. */
+export const NON_ORG: Permission[] = [
+  'user.self',
+  'session.manage',
+  'device.approve',
+  'account.manage',
+  'org.create',
+];
+
+/** Only a browser session may do these; a personal token is forbidden (spec 5.5). */
+export const SESSION_ONLY: Permission[] = [
+  'invitation.manage',
+  'member.manage',
+  'member.manage_admins',
+  'org.rename',
+  'org.transfer',
+  'ci_token.manage',
+  'session.manage',
+  'device.approve',
+  'account.manage',
+];
+
+/**
+ * A session must have signed in within the last 15 minutes for these, or the answer is
+ * `reauth_required`. Applies to sessions only: a personal token may do `key.write`, and the
+ * others are session-only anyway.
+ */
+export const NEEDS_FRESH: Permission[] = [
+  'member.manage',
+  'member.manage_admins',
+  'org.transfer',
+  'ci_token.manage',
+  'key.write',
+  'account.manage',
+];
+
+export type Decision = 'allow' | 'forbidden' | 'reauth_required';
+
+/**
+ * Whether `principal`, with `role` in the organization (if any), may use `permission`, on
+ * environment `env` when the route names one. Forbidden wins over `reauth_required`, so signing in
+ * again is only asked for when it would help.
+ */
+export function decide(input: {
+  principal: Principal;
+  role?: Role;
+  permission: Permission;
+  env?: EnvName;
+}): Decision {
+  const { principal, role, permission, env } = input;
+  if (principal.kind === 'ci') return decideCi(principal.scopes, permission, env);
+  if (principal.kind === 'pat' && SESSION_ONLY.includes(permission)) return 'forbidden';
+  if (!NON_ORG.includes(permission)) {
+    if (!role || !ROLE_ALLOWS[role].includes(permission)) return 'forbidden';
+    const adminOrOwner = role === 'admin' || role === 'owner';
+    if (env === 'production' && PRODUCTION_ADMIN_ONLY.includes(permission) && !adminOrOwner) {
+      return 'forbidden';
+    }
+  }
+  if (principal.kind === 'session' && NEEDS_FRESH.includes(permission) && !isFresh(principal)) {
+    return 'reauth_required';
+  }
+  return 'allow';
+}
+
+/**
+ * A CI token acts only through its scopes, whatever role its creator had (spec 5.5): `org.read`
+ * needs `read` (on `env` when given, else on any environment), `env.act` needs `publish` on `env`.
+ * Everything else is forbidden.
+ */
+function decideCi(scopes: CiScope[], permission: Permission, env: EnvName | undefined): Decision {
+  const can = (action: CiAction) =>
+    scopes.some((s) => (env === undefined || s.env === env) && s.actions.includes(action));
+  if (permission === 'org.read') return can('read') ? 'allow' : 'forbidden';
+  if (permission === 'env.act') return env !== undefined && can('publish') ? 'allow' : 'forbidden';
+  return 'forbidden';
+}

@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import type { Type } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module';
@@ -14,11 +16,11 @@ import { createMailer } from './mail/mailer';
  * Builds the app without listening, so tests can use `app.inject()` or listen themselves. Nothing
  * connects here: the database pool and the mail transport connect on first use, so `/health`
  * answers without either. The database role is checked by `bootstrap`, at startup. `options.pool`
- * sizes the database pool (tests use a small one).
+ * sizes the database pool (tests use a small one); `options.extraControllers` adds test-only routes.
  */
 export async function createApp(
   config: Config = loadConfig(),
-  options: { pool?: PoolOptions } = {},
+  options: { pool?: PoolOptions; extraControllers?: Type[] } = {},
 ): Promise<NestFastifyApplication> {
   const { db, pool } = createDb(config.databaseUrl, options.pool);
   const mailer = createMailer(
@@ -28,9 +30,13 @@ export async function createApp(
   const auth = createAuth(config, db, mailer);
 
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule.forRoot({ config, db, auth }),
+    AppModule.forRoot({ config, db, auth, extraControllers: options.extraControllers }),
     // No trusted proxy: the socket address is the client, and X-Forwarded-For is ignored.
-    new FastifyAdapter({ trustProxy: config.trustProxy.length > 0 ? config.trustProxy : false }),
+    // Request IDs are UUIDs, so audit rows can be matched to logs across restarts.
+    new FastifyAdapter({
+      trustProxy: config.trustProxy.length > 0 ? config.trustProxy : false,
+      genReqId: () => randomUUID(),
+    }),
     { logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
   );
   const fastify = app.getHttpAdapter().getInstance();

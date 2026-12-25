@@ -1,13 +1,24 @@
-import { Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, Req } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Query,
+} from '@nestjs/common';
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
-import type { FastifyRequest } from 'fastify';
 import * as z from 'zod';
-import type { Auth } from '../auth/auth';
-import { apiError, requireVerifiedSession } from '../auth/session';
+import type { Principal } from '../authz/principal';
+import { Requires } from '../authz/requires.decorator';
 import { withTx, type Db } from '../db/client';
 import { securityEvents, session } from '../db/schema';
+import { notFound } from '../http/api-error';
+import { Ctx, type RequestContext } from '../http/request-context';
+import { ZodPipe } from '../http/zod.pipe';
 import { recordSecurityEvent } from '../security/security-events';
-import { AUTH, DB } from '../tokens';
+import { DB } from '../tokens';
 
 export interface SessionItem {
   id: string;
@@ -41,30 +52,27 @@ const pageQuery = z.object({
   cursor: z.uuid('Not a cursor from this list').optional(),
 });
 
-function parsePage(query: unknown): { limit: number; cursor?: string } {
-  const parsed = pageQuery.safeParse(query ?? {});
-  if (!parsed.success) {
-    const fields = parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
-    throw apiError(HttpStatus.UNPROCESSABLE_ENTITY, 'validation_failed', 'Invalid query.', fields);
-  }
-  return { limit: parsed.data.limit ?? 50, cursor: parsed.data.cursor };
+type SessionPrincipal = Extract<Principal, { kind: 'session' }>;
+
+/** The session `session.manage` guarantees. */
+function sessionOf(ctx: RequestContext): SessionPrincipal {
+  if (ctx.principal.kind !== 'session') throw new Error('session.manage is session only');
+  return ctx.principal;
 }
 
 /**
- * The signed-in user's own sessions and security events (spec 5.1, 5.7). Session only: until Task
- * 7's AuthzGuard (`session.manage`), each route checks the Better Auth session itself.
+ * The signed-in user's own sessions and security events (spec 5.1, 5.7). Session only
+ * (`session.manage`): a personal token is 403.
  */
 @Controller('v1/me')
 export class SecurityController {
-  constructor(
-    @Inject(AUTH) private readonly auth: Auth,
-    @Inject(DB) private readonly db: Db,
-  ) {}
+  constructor(@Inject(DB) private readonly db: Db) {}
 
   /** The user's unexpired sessions, newest first. Tokens are never returned. */
   @Get('sessions')
-  async sessions(@Req() req: FastifyRequest): Promise<{ items: SessionItem[] }> {
-    const current = await requireVerifiedSession(this.auth, req.headers);
+  @Requires('session.manage')
+  async sessions(@Ctx() ctx: RequestContext): Promise<{ items: SessionItem[] }> {
+    const current = sessionOf(ctx);
     const rows = await this.db
       .select({
         id: session.id,
@@ -75,9 +83,9 @@ export class SecurityController {
         userAgent: session.userAgent,
       })
       .from(session)
-      .where(and(eq(session.userId, current.user.id), gt(session.expiresAt, new Date())))
+      .where(and(eq(session.userId, current.userId), gt(session.expiresAt, new Date())))
       .orderBy(desc(session.createdAt), desc(session.id));
-    return { items: rows.map((r) => ({ ...r, current: r.id === current.session.id })) };
+    return { items: rows.map((r) => ({ ...r, current: r.id === current.sessionId })) };
   }
 
   /**
@@ -87,34 +95,38 @@ export class SecurityController {
    */
   @Delete('sessions/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async revokeSession(@Req() req: FastifyRequest, @Param('id') id: string): Promise<void> {
-    const current = await requireVerifiedSession(this.auth, req.headers);
+  @Requires('session.manage')
+  async revokeSession(@Ctx() ctx: RequestContext, @Param('id') id: string): Promise<void> {
+    const current = sessionOf(ctx);
     const revoked = await withTx(this.db, async (tx) => {
       const rows = await tx
         .delete(session)
-        .where(and(eq(session.id, id), eq(session.userId, current.user.id)))
+        .where(and(eq(session.id, id), eq(session.userId, current.userId)))
         .returning({ id: session.id });
       if (rows.length === 0) return false;
       await recordSecurityEvent(tx, {
-        userId: current.user.id,
+        userId: current.userId,
         action: 'session.revoked',
-        ip: req.ip,
-        userAgent: req.headers['user-agent'],
+        ip: ctx.ip,
+        userAgent: ctx.userAgent ?? undefined,
         details: { sessionId: id },
       });
       return true;
     });
-    if (!revoked) throw apiError(HttpStatus.NOT_FOUND, 'not_found', 'No such session.');
+    if (!revoked) throw notFound('No such session.');
   }
 
   /** The user's security events, newest first, with cursor pagination (`?limit=&cursor=`). */
   @Get('security-events')
+  @Requires('session.manage')
   async securityEvents(
-    @Req() req: FastifyRequest,
+    @Ctx() ctx: RequestContext,
+    @Query(new ZodPipe(pageQuery)) query: z.output<typeof pageQuery>,
   ): Promise<{ items: SecurityEventItem[]; nextCursor: string | null }> {
-    const current = await requireVerifiedSession(this.auth, req.headers);
-    const { limit, cursor } = parsePage(req.query);
-    const mine = eq(securityEvents.userId, current.user.id);
+    const { userId } = sessionOf(ctx);
+    const limit = query.limit ?? 50;
+    const cursor = query.cursor;
+    const mine = eq(securityEvents.userId, userId);
     const rows = await this.db
       .select({
         id: securityEvents.id,
@@ -131,7 +143,7 @@ export class SecurityController {
               mine,
               sql`(${securityEvents.createdAt}, ${securityEvents.id}) <
                   (select created_at, id from security_events
-                    where id = ${cursor} and user_id = ${current.user.id})`,
+                    where id = ${cursor} and user_id = ${userId})`,
             )
           : mine,
       )

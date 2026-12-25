@@ -5,11 +5,10 @@
  * minimum input and returns the minimum columns; callers can pass a pool or a transaction.
  */
 import { sql } from 'drizzle-orm';
+import type { Role } from '../authz/principal';
 import type { Db, Tx } from './client';
 
 type Executor = Db | Tx;
-
-export type Role = 'owner' | 'admin' | 'developer' | 'viewer';
 
 export interface CiTokenLookup {
   tokenId: string;

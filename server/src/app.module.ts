@@ -1,9 +1,12 @@
-import { Module, type DynamicModule } from '@nestjs/common';
+import { Module, type DynamicModule, type Type } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { Auth } from './auth/auth';
 import { ProvidersController } from './auth/providers.controller';
+import { AuthzGuard } from './authz/authz.guard';
 import type { Config } from './config';
 import type { Db } from './db/client';
 import { HealthController } from './health/health.controller';
+import { ErrorFilter } from './http/error.filter';
 import { MeController } from './me/me.controller';
 import { SecurityController } from './me/security.controller';
 import { AUTH, CONFIG, DB } from './tokens';
@@ -12,6 +15,8 @@ export interface AppDeps {
   config: Config;
   db: Db;
   auth: Auth;
+  /** Test-only routes registered next to the real ones (under the same guard and filter). */
+  extraControllers?: Type[];
 }
 
 @Module({})
@@ -20,8 +25,17 @@ export class AppModule {
   static forRoot(deps: AppDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, MeController, SecurityController, ProvidersController],
+      controllers: [
+        HealthController,
+        MeController,
+        SecurityController,
+        ProvidersController,
+        ...(deps.extraControllers ?? []),
+      ],
       providers: [
+        // Every route passes AuthzGuard; every error leaves through ErrorFilter.
+        { provide: APP_GUARD, useClass: AuthzGuard },
+        { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: CONFIG, useValue: deps.config },
         { provide: DB, useValue: deps.db },
         { provide: AUTH, useValue: deps.auth },
