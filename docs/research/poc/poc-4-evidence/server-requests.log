@@ -1,44 +1,28 @@
-1798171039698 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=
-1798171039801   -> native manifest {"app": "rn-demo", "id": "4259c1ee-0425-45f8-a686-1d8c9f2dacd7"}
-1798171040117 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=4259c1ee-0425-45f8-a686-1d8c9f2dacd7&platform=android&path=index.android.bundle
-1798171042676 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=4259c1ee-0425-45f8-a686-1d8c9f2dacd7&platform=android&path=drawable-mdpi%2Fsrc_assets_logoa.png
-1798171042966 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=4259c1ee-0425-45f8-a686-1d8c9f2dacd7&platform=android&path=drawable-mdpi%2Fsrc_assets_logob.png
-1798171043126 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=4259c1ee-0425-45f8-a686-1d8c9f2dacd7&platform=android&path=raw%2Fkeep.xml
-1798171783267 POST /admin/apps/rn-demo/rollback
-1798171834425 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=
-1798171964583 POST /admin/apps/rn-demo/releases
-1798172012331 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=
-1798172012346   -> native manifest {"app": "rn-demo", "id": "5b655df1-3d52-45e9-8db5-4469ce835f10"}
-1798172012630 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=5b655df1-3d52-45e9-8db5-4469ce835f10&platform=android&path=index.android.bundle
-1798172013224 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=5b655df1-3d52-45e9-8db5-4469ce835f10&platform=android&path=drawable-mdpi%2Fsrc_assets_logoa.png
-1798172013323 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=5b655df1-3d52-45e9-8db5-4469ce835f10&platform=android&path=drawable-mdpi%2Fsrc_assets_logob.png
-1798172013471 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=5b655df1-3d52-45e9-8db5-4469ce835f10&platform=android&path=raw%2Fkeep.xml
-1798172103973 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=5b655df1-3d52-45e9-8db5-4469ce835f10
-1798172160306 POST /admin/apps/rn-demo/rollback
-1798172196730 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=5b655df1-3d52-45e9-8db5-4469ce835f10
-1798172289381 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=
-1798172361944 POST /admin/apps/rn-demo/releases
-1798172397719 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=
-1798172397741   -> native manifest {"app": "rn-demo", "id": "ad61bde3-82f9-48d3-91fb-f06c0e74b2b2"}
-1798172398268 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=ad61bde3-82f9-48d3-91fb-f06c0e74b2b2&platform=android&path=index.android.bundle
-1798172399021 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=ad61bde3-82f9-48d3-91fb-f06c0e74b2b2&platform=android&path=drawable-mdpi%2Fsrc_assets_logoa.png
-1798172399171 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=ad61bde3-82f9-48d3-91fb-f06c0e74b2b2&platform=android&path=drawable-mdpi%2Fsrc_assets_logob.png
-1798172399323 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=ad61bde3-82f9-48d3-91fb-f06c0e74b2b2&platform=android&path=raw%2Fkeep.xml
-1798172513750 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=ad61bde3-82f9-48d3-91fb-f06c0e74b2b2
-1798172589230 POST /admin/apps/expo-demo/rollback
-1798172627657 GET /expo/v1/expo-demo/manifest
-1798172706239 POST /admin/apps/expo-demo/releases
-1798172793010 GET /expo/v1/expo-demo/manifest
-1798172793028   -> expo manifest {"app": "expo-demo", "id": "abcb1763-e50b-4f2a-9a43-71b2d1dfc2ba"}
-1798172795505 GET /expo/v1/expo-demo/assets?runtimeVersion=poc-1&updateId=abcb1763-e50b-4f2a-9a43-71b2d1dfc2ba&platform=android&asset=_expo%2Fstatic%2Fjs%2Fandroid%2Findex-d5949015ca3e26058861880635bcc4bf.hbc
-1798172795509   -> expo asset {"app": "expo-demo", "asset": "_expo/static/js/android/index-d5949015ca3e26058861880635bcc4bf.hbc", "bytes": 1518006}
-1798172900299 GET /expo/v1/expo-demo/manifest
-1798172961373 POST /admin/apps/expo-demo/rollback
-1798173026415 GET /expo/v1/expo-demo/manifest
-1798173135841 GET /expo/v1/expo-demo/manifest
-1798173271234 POST /admin/apps/expo-demo/releases
-1798173408577 GET /expo/v1/expo-demo/manifest
-1798173408601   -> expo manifest {"app": "expo-demo", "id": "72e51108-fa44-4440-b975-065123073fcb"}
-1798173409324 GET /expo/v1/expo-demo/assets?runtimeVersion=poc-1&updateId=72e51108-fa44-4440-b975-065123073fcb&platform=android&asset=_expo%2Fstatic%2Fjs%2Fandroid%2Findex-3ae6a420c4c7c58c0cd721f3db7f19f1.hbc
-1798173409331   -> expo asset {"app": "expo-demo", "asset": "_expo/static/js/android/index-3ae6a420c4c7c58c0cd721f3db7f19f1.hbc", "bytes": 1518008}
-1798173513826 GET /expo/v1/expo-demo/manifest
+# Server requests, POC 4 device runs. RN rows: run 3 (from 09:37). Expo rows: run 4 (from 10:55, with the badge image).
+09:40:34 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=
+09:43:32 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=
+09:43:32 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=5b655df1-3d52-45e9-8db5-4469ce835f10&platform=android&path=index.android.bundle
+09:43:33 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=5b655df1-3d52-45e9-8db5-4469ce835f10&platform=android&path=drawable-mdpi%2Fsrc_assets_logoa.png
+09:43:33 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=5b655df1-3d52-45e9-8db5-4469ce835f10&platform=android&path=drawable-mdpi%2Fsrc_assets_logob.png
+09:43:33 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=5b655df1-3d52-45e9-8db5-4469ce835f10&platform=android&path=raw%2Fkeep.xml
+09:45:03 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=5b655df1-3d52-45e9-8db5-4469ce835f10
+09:46:36 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=5b655df1-3d52-45e9-8db5-4469ce835f10
+09:48:09 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=
+09:49:57 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=
+09:49:58 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=ad61bde3-82f9-48d3-91fb-f06c0e74b2b2&platform=android&path=index.android.bundle
+09:49:59 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=ad61bde3-82f9-48d3-91fb-f06c0e74b2b2&platform=android&path=drawable-mdpi%2Fsrc_assets_logoa.png
+09:49:59 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=ad61bde3-82f9-48d3-91fb-f06c0e74b2b2&platform=android&path=drawable-mdpi%2Fsrc_assets_logob.png
+09:49:59 GET /native/v1/rn-demo/api/assets?runtimeVersion=poc-2&updateId=ad61bde3-82f9-48d3-91fb-f06c0e74b2b2&platform=android&path=raw%2Fkeep.xml
+09:51:53 GET /native/v1/rn-demo/api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=ad61bde3-82f9-48d3-91fb-f06c0e74b2b2
+10:57:59 GET /expo/v1/expo-demo/manifest
+10:59:39 GET /expo/v1/expo-demo/manifest
+11:02:24 GET /expo/v1/expo-demo/manifest
+11:02:25 GET /expo/v1/expo-demo/assets?runtimeVersion=poc-1&updateId=58e7696b-f8c9-490f-bd47-5d08afe0ca59&platform=android&asset=_expo%2Fstatic%2Fjs%2Fandroid%2Findex-1b7a0ae071d563532c207b257cb2deda.hbc
+11:02:25 GET /expo/v1/expo-demo/assets?runtimeVersion=poc-1&updateId=58e7696b-f8c9-490f-bd47-5d08afe0ca59&platform=android&asset=assets%2Fcaad38af52025a4011f2c1b042a40e61.png
+11:03:09 GET /expo/v1/expo-demo/manifest
+11:06:05 GET /expo/v1/expo-demo/manifest
+11:06:55 GET /expo/v1/expo-demo/manifest
+11:09:26 GET /expo/v1/expo-demo/manifest
+11:09:27 GET /expo/v1/expo-demo/assets?runtimeVersion=poc-1&updateId=5ced8e6c-14e9-460d-9a82-6fdda3714cde&platform=android&asset=_expo%2Fstatic%2Fjs%2Fandroid%2Findex-1cfa9ff8bd878e92c616b596a9a67665.hbc
+11:09:27 GET /expo/v1/expo-demo/assets?runtimeVersion=poc-1&updateId=5ced8e6c-14e9-460d-9a82-6fdda3714cde&platform=android&asset=assets%2F40536aea9920e865b02d3c687b1a4ddb.png
+11:10:57 GET /expo/v1/expo-demo/manifest

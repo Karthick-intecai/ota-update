@@ -6,5 +6,6 @@
 
 
 BUNDLE: embedded
-UPDATE: b4c3c319-94db-4cf9-9ab2-9ea4ce701ce2
+
+UPDATE: 1b12d504-0c80-4198-82e3-14eea8934f87
 EMBEDDED: true

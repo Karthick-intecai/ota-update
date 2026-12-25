@@ -1,0 +1,4 @@
+expo,D0-embedded,PASS,1,-,docs/research/poc/poc-4-evidence/expo-D0-embedded.png
+expo,D1-release,PASS,2,abcb1763-e50b-4f2a-9a43-71b2d1dfc2ba,docs/research/poc/poc-4-evidence/expo-D1-release.png
+expo,D2-rollback,PASS,2,-,docs/research/poc/poc-4-evidence/expo-D2-rollback.png
+expo,D3-rerelease,PASS,2,72e51108-fa44-4440-b975-065123073fcb,docs/research/poc/poc-4-evidence/expo-D3-rerelease.png

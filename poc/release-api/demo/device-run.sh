@@ -29,6 +29,8 @@ case "$WHICH" in
     CFG="$ROOT/poc/release-api/demo/expo-demo.ota.json"
     LABEL_FILE="$ROOT/poc/expo-apps/sdk-58/App.tsx"
     LABEL_SED="s/^const LABEL = '[^']*';/const LABEL = '%s';/"
+    # Each Expo release also carries a new badge image, so the client must fetch a non-bundle asset.
+    BADGE="$ROOT/poc/expo-apps/sdk-58/assets/poc4-badge.png"
     LOG_TAGS=(-s 'dev.expo.updates:*' 'ReactNativeJS:*' 'AndroidRuntime:E')
     export OTA_POC_HOST="$HOST" OTA_POC_UPDATE_URL="http://$HOST:4300/expo/v1/expo-demo/manifest"
     ;;
@@ -46,17 +48,25 @@ esac
 note() { echo "[$(date +%H:%M:%S)] $WHICH: $*" >&2; }
 
 # The label file is edited only while a release is built, and always restored.
+BADGE="${BADGE:-}"
 cp "$LABEL_FILE" "$LABEL_FILE.poc4-orig"
-restore() { [ -f "$LABEL_FILE.poc4-orig" ] && mv "$LABEL_FILE.poc4-orig" "$LABEL_FILE"; }
+[ -n "$BADGE" ] && cp "$BADGE" "$BADGE.poc4-orig"
+restore() {
+  [ -f "$LABEL_FILE.poc4-orig" ] && mv "$LABEL_FILE.poc4-orig" "$LABEL_FILE"
+  [ -n "$BADGE" ] && [ -f "$BADGE.poc4-orig" ] && mv "$BADGE.poc4-orig" "$BADGE"
+  return 0
+}
 trap restore EXIT
 
 release_with_label() {
   # shellcheck disable=SC2059
   sed -i '' "$(printf "$LABEL_SED" "$1")" "$LABEL_FILE"
   grep -q "'$1'" "$LABEL_FILE" || { note "label edit failed"; exit 1; }
+  [ -n "$BADGE" ] && python3 "$ROOT/poc/release-api/demo/make-png.py" "$BADGE" "$1"
   local id
   id="$("${CLI[@]}" release --config "$CFG" --platform android 2>>"$EVID/$WHICH-cli.log")"
   cp "$LABEL_FILE.poc4-orig" "$LABEL_FILE"
+  [ -n "$BADGE" ] && cp "$BADGE.poc4-orig" "$BADGE"
   echo "$id"
 }
 

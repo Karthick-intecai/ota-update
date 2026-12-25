@@ -37,7 +37,7 @@ Four tables, no framework fields (`poc/release-api/src/schema.sql`):
 ## What had to bend (findings)
 
 1. **The native routes carry the engine's path suffix.** The unchanged engine appends `/api/manifest`, `/api/assets` and `/api/poc/fault` to its configured URL, so the facade serves `/native/v1/:app/api/...`. That bakes the engine's path layout into the server's routes. For the MVP, version the engine's URL scheme together with the facade.
-2. **The Expo asset `key` changed from POC 1's MD5 to the SHA-256 hex.** The client accepted it (Expo device runs D1 and D3).
+2. **The Expo asset `key` changed from POC 1's MD5 to the SHA-256 hex.** The real client accepted it for the launch bundle *and* for a non-bundle asset. Each Expo release carried a new 16×16 PNG (`assets/poc4-badge.png`), and the client downloaded it from the facade for D1 and D3 ([`server-requests.log`](poc-4-evidence/server-requests.log)). That exercised `fileExtension`, `contentType`, `key` and the asset URL. A first Expo run with the launch bundle only (run 3) also passed 4/4. The final review pointed out it never touched a non-bundle asset, so it is kept in [`run3-expo-bundle-only/`](poc-4-evidence/run3-expo-bundle-only/) and run 4 replaced it.
 3. **The rollback directive's time is now the stored rollback time.** POC 1 and POC 2 used the request time. It stays the same across polls, and a later release is newer than it, so re-release after rollback works on both clients (D3).
 4. **Publishing also checks each file's claimed size against the stored blob.** The native engine checks sizes, so a wrong size would otherwise fail on the device.
 5. **`artifacts.ord` keeps the adapter's file order.** It's framework-neutral, and the spec's DDL didn't have it.
@@ -46,7 +46,7 @@ Four tables, no framework fields (`poc/release-api/src/schema.sql`):
 8. **Device networking.** These are emulator setup issues, not model issues:
    - On the API 37 emulator, app traffic to `10.0.2.2:4300` timed out, though the shell reached it (run 1, [`run1-10.0.2.2/`](poc-4-evidence/run1-10.0.2.2/)).
    - A LAN-IP build broke when the Mac slept and woke on another network (run 2, [`run2-lan-ip-slept/`](poc-4-evidence/run2-lan-ip-slept/)). Its React Native D0–D2 had passed.
-   - The run that counts (run 3) uses `adb reverse tcp:4300 tcp:4300` with `http://127.0.0.1:4300`.
+   - The runs that count use `adb reverse tcp:4300 tcp:4300` with `http://127.0.0.1:4300`: React Native from run 3, Expo from run 4 (run 3 plus the badge image).
 
 ## Parity with POC 1 and POC 2
 
@@ -74,7 +74,7 @@ Four tables, no framework fields (`poc/release-api/src/schema.sql`):
 - Expo's Base64URL hashes equal the native hex hashes re-encoded.
 - Every file downloads byte-identically from both asset routes.
 
-## Device runs (run 3, Android 17 emulator)
+## Device runs (Android 17 emulator: React Native run 3, Expo run 4)
 
 Each app was built once (release, x86_64) and pointed at the facade. Then `poc/release-api/demo/device-run.sh <rn|expo>` drove these steps through `ota-poc`:
 
@@ -88,12 +88,13 @@ The script reads the on-screen `BUNDLE:` label (and for Expo the `UPDATE:` id) f
 | App | D0 built-in | D1 release | D2 rollback | D3 re-release |
 |---|---|---|---|---|
 | React Native (`native-v1`) | PASS (1 launch) | PASS (2) | PASS (2) | PASS (2) |
-| Expo SDK 58 (`expo-updates-v1`) | PASS (1) | PASS (2) | PASS (2) | PASS (2) |
+| Expo SDK 58 (`expo-updates-v1`) | PASS (2) | PASS (2) | PASS (2) | PASS (2) |
 
-- "Launches" counts cold starts until the result showed. Two is expected: the first launch downloads in the background, and the next one applies the update.
-- **Expo:** the screen showed `UPDATE: <the release id the CLI printed>`, and `EMBEDDED: false`, for D1 and D3 ([`expo-D1-release.screen.txt`](poc-4-evidence/expo-D1-release.screen.txt)).
+- "Launches" counts cold starts until the result showed. Two is expected: the first launch downloads in the background, and the next one applies the update. Expo D0 needed 2 because the first launch was still drawing when the screen was read: a System UI "not responding" dialog was dismissed while the Mac was under load.
+- **Expo:** the screen showed `UPDATE: <the release id the CLI printed>`, and `EMBEDDED: false`, for D1 and D3 ([`expo-D1-release.screen.txt`](poc-4-evidence/expo-D1-release.screen.txt)). Each release had 2 files, the bundle and the badge image ([`expo-cli.log`](poc-4-evidence/expo-cli.log)), and the client fetched both.
 - **React Native:** the engine's log shows `OTA_LAUNCH id=<release> pending=PendingLaunch → OTA_RENDERED → OTA_HEALTHY` ([`rn-D1-release.logcat.txt`](poc-4-evidence/rn-D1-release.logcat.txt)).
-- The server's view of the same run is in [`server-requests.log`](poc-4-evidence/server-requests.log).
+- The server's view of these runs (React Native from run 3, Expo from run 4) is in [`server-requests.log`](poc-4-evidence/server-requests.log).
+- The `results.csv` files in the `run1-*`, `run2-*` and `run3-expo-bundle-only` folders point at top-level evidence paths that later runs overwrote. Their own screenshots and logs are inside each folder.
 
 ## Extensibility
 

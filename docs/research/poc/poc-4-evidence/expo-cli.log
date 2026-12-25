@@ -1,8 +1,8 @@
-rolled back expo-demo android runtime poc-1 at 2026-12-25T04:23:09.247Z
+rolled back expo-demo android runtime poc-1 at 2026-12-25T05:27:19.781Z
 building android with adapter expo
 expo export --platform android
-release abcb1763-e50b-4f2a-9a43-71b2d1dfc2ba: 1 files (1 uploaded, 0 already on the server), runtime poc-1
-rolled back expo-demo android runtime poc-1 at 2026-12-25T04:29:21.393Z
+release 58e7696b-f8c9-490f-bd47-5d08afe0ca59: 2 files (2 uploaded, 0 already on the server), runtime poc-1
+rolled back expo-demo android runtime poc-1 at 2026-12-25T05:34:55.381Z
 building android with adapter expo
 expo export --platform android
-release 72e51108-fa44-4440-b975-065123073fcb: 1 files (1 uploaded, 0 already on the server), runtime poc-1
+release 5ced8e6c-14e9-460d-9a82-6fdda3714cde: 2 files (2 uploaded, 0 already on the server), runtime poc-1

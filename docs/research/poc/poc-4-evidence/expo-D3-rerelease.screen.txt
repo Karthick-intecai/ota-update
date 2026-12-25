@@ -6,5 +6,6 @@
 
 
 BUNDLE: p4-expo-v2
-UPDATE: 72e51108-fa44-4440-b975-065123073fcb
+
+UPDATE: 5ced8e6c-14e9-460d-9a82-6fdda3714cde
 EMBEDDED: false
