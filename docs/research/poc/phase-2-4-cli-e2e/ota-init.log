@@ -1,0 +1,4 @@
+Wrote /Users/abcom/Developer/MobileProject/ota-update/poc/expo-apps/sdk-58/ota.json for expo app "sdk58" (android).
+Next: `ota keys init` creates the signing key.
+Then put this in the "expo" section of app.json (or app.config):
+After changing it, run `npx expo prebuild` and make a new build: the URL is baked into the native app.

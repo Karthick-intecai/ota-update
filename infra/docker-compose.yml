@@ -72,6 +72,10 @@ services:
   mail:
     # Mailpit: local mail catcher. SMTP on 1025 (SMTP_URL=smtp://localhost:1025), web UI and API on 8025.
     image: axllent/mailpit:v1.35.1
+    environment:
+      # Default is 500, pruned in the background: the server suite sends more than that while
+      # CLI tests (run alongside it by turbo) wait for a verification email, which then vanished.
+      MP_MAX_MESSAGES: "50000"
     ports:
       - "127.0.0.1:${OTA_MAIL_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${OTA_MAIL_UI_PORT:-8025}:8025"

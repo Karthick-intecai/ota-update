@@ -1,0 +1,3 @@
+react-native bundle --platform android
+hermesc -emit-binary -O
+android: 4 files (4 uploaded), release 0cd3487e-849e-4328-b02e-6995279ffad0 (runtime poc-2)

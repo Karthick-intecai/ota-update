@@ -1,0 +1,7 @@
+{
+  "name": "fixture-rn-app",
+  "private": true,
+  "dependencies": {
+    "react-native": "0.84.0"
+  }
+}

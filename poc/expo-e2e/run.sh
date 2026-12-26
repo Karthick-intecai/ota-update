@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Phase 2.3 device run: the stock SDK 58 Expo app against the real server (server/) on :4000.
+# Phase 2.4 device run: the stock SDK 58 Expo app against the real server (server/) on :4000, driven
+# by the `ota` CLI (login, init, keys init, release --deploy, rollback). First run in Phase 2.3.
 # Rows: D0 embedded, D1 release, D2 release as a bsdiff patch, D3 rollback, D4 release after rollback.
 # Needs: infra up (postgres, s3, mail), the server running with PATCH_WORKER=on and its log in
 # $SERVER_LOG, the Android emulator booted. Reaches the Mac through `adb reverse` (POC 4 finding).
-# Usage: poc/expo-e2e/run.sh            (BUILD=0 skips the APK build when it already has this app id)
+# Usage: poc/expo-e2e/run.sh   (build the CLI first: pnpm --filter @ota/cli build)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-EVID="$ROOT/docs/research/poc/phase-2-3-expo-e2e"
+EVID="$ROOT/docs/research/poc/phase-2-4-cli-e2e"
 CSV="$EVID/results.csv"
-PUB=(node "$ROOT/poc/expo-e2e/publish.ts")
+OTA=(node "$ROOT/cli/dist/index.js")
+SESSION=(node "$ROOT/poc/expo-e2e/session.ts")
 APP_DIR="$ROOT/poc/expo-apps/sdk-58"
 APK="$APP_DIR/android/app/build/outputs/apk/release/app-release.apk"
 PKG=dev.ota.poc.sdk58
@@ -18,23 +20,36 @@ SERVER_LOG="${SERVER_LOG:?set SERVER_LOG to the server log file}"
 LAUNCH_WAIT="${LAUNCH_WAIT:-60}"
 SETTLE="${SETTLE:-15}"
 MAX_LAUNCHES="${MAX_LAUNCHES:-3}"
-export E2E_STATE="${E2E_STATE:-${TMPDIR:-/tmp}/ota-expo-e2e.json}"  # holds a session cookie: never in the repo
+# The CLI's saved token lives in a temp config folder, never in the repo.
+export XDG_CONFIG_HOME="$(mktemp -d "${TMPDIR:-/tmp}/ota-e2e-config.XXXXXX")"
 mkdir -p "$EVID"
 echo "experiment,result,launches,release_id,evidence" >"$CSV"
 
 note() { echo "[$(date +%H:%M:%S)] $*" >&2; }
 
 cp "$LABEL_FILE" "$LABEL_FILE.e2e-orig"
-trap '[ -f "$LABEL_FILE.e2e-orig" ] && mv "$LABEL_FILE.e2e-orig" "$LABEL_FILE"' EXIT
+cp "$APP_DIR/.gitignore" "$APP_DIR/.gitignore.e2e-orig"
+# ota init / keys init write ota.json, keys/ and a .gitignore line in the app: all removed afterwards.
+cleanup() {
+  [ -f "$LABEL_FILE.e2e-orig" ] && mv "$LABEL_FILE.e2e-orig" "$LABEL_FILE"
+  [ -f "$APP_DIR/.gitignore.e2e-orig" ] && mv "$APP_DIR/.gitignore.e2e-orig" "$APP_DIR/.gitignore"
+  rm -rf "$APP_DIR/keys" "$APP_DIR/ota.json" "$XDG_CONFIG_HOME"
+}
+trap cleanup EXIT
 
 # release_with_label <label>: prints "<release id> <launch sha>".
 release_with_label() {
   sed -i '' "s/^const LABEL = '[^']*';/const LABEL = '$1';/" "$LABEL_FILE"
   grep -q "'$1'" "$LABEL_FILE" || { note "label edit failed"; exit 1; }
   local out
-  out="$("${PUB[@]}" release 2>>"$EVID/publish.log")" || { note "release $1 failed (see publish.log)"; exit 1; }
+  local id sha
+  id="$(cd "$APP_DIR" && "${OTA[@]}" release --deploy production --message "$1" 2>>"$EVID/ota.log" | awk '{print $2}')" \
+    || { note "ota release $1 failed (see ota.log)"; exit 1; }
+  [ -n "$id" ] || { note "ota release $1 printed no release id (see ota.log)"; exit 1; }
   cp "$LABEL_FILE.e2e-orig" "$LABEL_FILE"
-  echo "$out"
+  sha="$(curl -sf -H "authorization: Bearer $TOKEN" "http://localhost:4000$APP_PATH/releases/$id" \
+    | python3 -c 'import json,sys; print(next(f["sha256"] for f in json.load(sys.stdin)["files"] if f["role"]=="launch"))')"
+  echo "$id $sha"
 }
 
 ui_xml() {
@@ -92,7 +107,7 @@ expect_label() {
   if [ "$result" = PASS ] && [ "$id" != - ]; then
     grep -qix "UPDATE: $id" <<<"$text" || result=FAIL
   fi
-  echo "$exp,$result,$n,$id,docs/research/poc/phase-2-3-expo-e2e/$exp.png" >>"$CSV"
+  echo "$exp,$result,$n,$id,docs/research/poc/phase-2-4-cli-e2e/$exp.png" >>"$CSV"
   note "$exp: $result after $n launch(es) (label $label)"
 }
 
@@ -109,24 +124,40 @@ wait_patch() {
   return 1
 }
 
-# BUILD=0 reuses the app in $E2E_STATE and the APK already built for it.
-if [ "${BUILD:-1}" = 1 ]; then
-  PID="$("${PUB[@]}" setup 2>>"$EVID/publish.log")"
-else
-  PID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["publicId"])' "$E2E_STATE")"
-fi
-note "app $PID"
-# The export for each release reads the same app config as the APK build.
-export OTA_POC_HOST=localhost OTA_POC_UPDATE_URL="http://localhost:4000/v1/expo/$PID/manifest"
-if [ "${BUILD:-1}" = 1 ]; then
-  note "building the release APK for this app id (~10 min)"
-  # The update URL lives in android/app/src/main/AndroidManifest.xml, written by prebuild from
-  # the app config: Gradle alone keeps whatever URL the last prebuild wrote.
-  (cd "$APP_DIR" && npx expo prebuild --platform android --no-install >"$EVID/prebuild.log" 2>&1)
-  grep -q "/v1/expo/$PID/manifest" "$APP_DIR/android/app/src/main/AndroidManifest.xml" \
-    || { note "prebuild did not write the update URL"; exit 1; }
-  (cd "$APP_DIR/android" && ./gradlew assembleRelease -q >"$EVID/gradle.log" 2>&1)
-fi
+# A throwaway user approves `ota login` (the browser half), then everything else is the CLI.
+STAMP="$(date +%s)"
+COOKIE="$("${SESSION[@]}" signup "e2e-$STAMP@example.com")"
+"${SESSION[@]}" org "$COOKIE" "e2e-$STAMP" shop
+LOGIN_ERR="$EVID/ota-login.log"
+"${OTA[@]}" login --server http://localhost:4000 --no-browser 2>"$LOGIN_ERR" &
+LOGIN_PID=$!
+CODE=""
+for _ in $(seq 1 30); do
+  CODE="$(grep -oE '[A-Z0-9]{4}-[A-Z0-9]{4}' "$LOGIN_ERR" | head -1 || true)"
+  [ -n "$CODE" ] && break
+  sleep 1
+done
+[ -n "$CODE" ] || { note "ota login printed no code"; exit 1; }
+"${SESSION[@]}" approve "$COOKIE" "$CODE"
+wait "$LOGIN_PID" || { note "ota login failed (see ota-login.log)"; exit 1; }
+TOKEN="$(python3 -c 'import json,sys; print(next(iter(json.load(open(sys.argv[1])).values()))["token"])' "$XDG_CONFIG_HOME/ota/credentials.json")"
+
+(cd "$APP_DIR" && "${OTA[@]}" init --org "e2e-$STAMP" --project shop --app sdk58 --create --platforms android \
+  >"$EVID/ota-init.out" 2>"$EVID/ota-init.log") || { note "ota init failed"; exit 1; }
+(cd "$APP_DIR" && "${OTA[@]}" keys init 2>"$EVID/ota-keys.log") || { note "ota keys init failed"; exit 1; }
+APP_PATH="/v1/orgs/e2e-$STAMP/projects/shop/apps/sdk58"
+UPDATE_URL="$(grep -oE 'http://[^"]+/manifest' "$EVID/ota-init.out")"
+note "app $UPDATE_URL"
+# The app config reads these (the same values ota init printed); releases export with the same config.
+export OTA_POC_HOST=localhost OTA_POC_UPDATE_URL="$UPDATE_URL" OTA_POC_CERT=./keys/ota-main-certificate.pem
+note "building the release APK for this app id (~10 min)"
+# The update URL lives in android/app/src/main/AndroidManifest.xml, written by prebuild from
+# the app config: Gradle alone keeps whatever URL the last prebuild wrote.
+(cd "$APP_DIR" && npx expo prebuild --platform android --no-install >"$EVID/prebuild.log" 2>&1)
+(cd "$APP_DIR" && "${OTA[@]}" doctor >"$EVID/ota-doctor.out" 2>&1) || note "ota doctor reported problems (see ota-doctor.out)"
+grep -q "$UPDATE_URL" "$APP_DIR/android/app/src/main/AndroidManifest.xml" \
+  || { note "prebuild did not write the update URL"; exit 1; }
+(cd "$APP_DIR/android" && ./gradlew assembleRelease -q >"$EVID/gradle.log" 2>&1)
 adb reverse tcp:4000 tcp:4000 >/dev/null
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install "$APK" >/dev/null
@@ -153,7 +184,7 @@ else
   echo "D2-patch,FAIL (patch not built),0,$ID2," >>"$CSV"
 fi
 
-"${PUB[@]}" rollback 2>>"$EVID/publish.log"
+(cd "$APP_DIR" && "${OTA[@]}" rollback >>"$EVID/ota.out" 2>>"$EVID/ota.log")
 note "D3 rollback"
 expect_label D3-rollback embedded -
 

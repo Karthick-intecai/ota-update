@@ -12,3 +12,22 @@ test('`ota --version` prints the package.json version', () => {
   const out = execFileSync(process.execPath, [bin, '--version'], { encoding: 'utf8' });
   expect(out.trim()).toBe(pkg.version);
 });
+
+test('the built `ota --help` lists every command (catches import cycles the in-process tests miss)', () => {
+  const out = execFileSync(process.execPath, [bin, '--help'], { encoding: 'utf8' });
+  for (const cmd of [
+    'doctor',
+    'login',
+    'logout',
+    'init',
+    'keys',
+    'release',
+    'deploy',
+    'rollout',
+    'pause',
+    'resume',
+    'rollback',
+  ]) {
+    expect(out).toMatch(new RegExp(`^\\s+${cmd}\\b`, 'm'));
+  }
+});

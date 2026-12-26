@@ -1,0 +1,9 @@
+expo export --platform android
+android: 2 files (2 uploaded), release 498d6750-6ec5-4cd8-86c2-88d2da6af420 (runtime poc-1)
+production/default android poc-1: 498d6750-6ec5-4cd8-86c2-88d2da6af420 at 100%
+expo export --platform android
+android: 2 files (1 uploaded), release a69152ba-fb53-4b59-99be-c5c69a3caeaa (runtime poc-1)
+production/default android poc-1: a69152ba-fb53-4b59-99be-c5c69a3caeaa at 100%
+expo export --platform android
+android: 2 files (1 uploaded), release 1304d7ca-a4df-4c75-8c81-35337f38d862 (runtime poc-1)
+production/default android poc-1: 1304d7ca-a4df-4c75-8c81-35337f38d862 at 100%
