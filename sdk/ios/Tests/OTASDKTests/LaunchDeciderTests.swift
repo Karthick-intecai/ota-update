@@ -117,6 +117,15 @@ final class LaunchDeciderTests: XCTestCase {
         XCTAssertEqual(d.newState, expected)
     }
 
+    func testBinaryChangeKeepsTheDeviceId() throws {
+        // spec §6.2: deviceId survives updates, not reinstalls, so the rollout bucket stays the same.
+        var st = state(current: "u1")
+        st.deviceId = "dev-1"
+        let d = decide(st, binaryId: "2|1.1")
+        XCTAssertTrue(d.wipeUpdates)
+        XCTAssertEqual(d.newState.deviceId, "dev-1")
+    }
+
     func testBadIdIsNeverLaunched() throws {
         try install("u2")
         XCTAssertNil(decide(state(current: "u2", bad: ["u2"])).bundleURL)

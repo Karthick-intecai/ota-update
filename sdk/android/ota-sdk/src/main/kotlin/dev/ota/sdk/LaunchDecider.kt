@@ -24,7 +24,9 @@ object LaunchDecider {
         readManifest: (String) -> Manifest?,
     ): LaunchDecision {
         if (state.binaryId != null && state.binaryId != binaryId) {
-            return LaunchDecision(null, null, EngineState.EMPTY.copy(binaryId = binaryId), wipeUpdates = true)
+            // A store update wipes the updates but keeps the device id (spec §6.2: its rollout bucket stays).
+            val fresh = EngineState.EMPTY.copy(binaryId = binaryId, deviceId = state.deviceId)
+            return LaunchDecision(null, null, fresh, wipeUpdates = true)
         }
         var s = state.copy(binaryId = binaryId)
 

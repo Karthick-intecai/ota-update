@@ -130,6 +130,13 @@ class LaunchDeciderTest {
         assertEquals(EngineState.EMPTY.copy(binaryId = "2|1.1"), d.newState)
     }
 
+    @Test fun binaryChangeKeepsTheDeviceId() {
+        // spec §6.2: deviceId survives updates, not reinstalls, so the rollout bucket stays the same.
+        val d = LaunchDecider.decide(state(current = "u1").copy(deviceId = "dev-1"), "2|1.1", updatesDir) { manifests[it] }
+        assertTrue(d.wipeUpdates)
+        assertEquals("dev-1", d.newState.deviceId)
+    }
+
     @Test fun badIdIsNeverLaunched() {
         install("u2")
         val d = decide(state(current = "u2", bad = setOf("u2")))
