@@ -3,3 +3,4 @@ import './login.js';
 import './keys.js';
 import './init.js';
 import './release.js';
+import './deployments.js';
