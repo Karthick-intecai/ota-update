@@ -21,6 +21,11 @@ export const stagingKey = (orgId: string, releaseId: string, sha256: string) =>
   `server/orgs/${orgId}/uploads/${releaseId}/${sha256}`;
 export const stagingPrefix = (orgId: string, releaseId: string) =>
   `server/orgs/${orgId}/uploads/${releaseId}/`;
+/** A server-only copy of a staged file, hashed at commit: no upload link can change it. */
+export const verifyKey = (orgId: string, releaseId: string, sha256: string) =>
+  `server/orgs/${orgId}/verify/${releaseId}/${sha256}`;
+export const verifyPrefix = (orgId: string, releaseId: string) =>
+  `server/orgs/${orgId}/verify/${releaseId}/`;
 export const patchKey = (orgId: string, fromSha: string, toSha: string) =>
   `server/orgs/${orgId}/patches/${fromSha}-${toSha}`;
 

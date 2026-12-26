@@ -44,7 +44,9 @@ export async function createApp(
     }),
     // No trusted proxy: the socket address is the client, and X-Forwarded-For is ignored.
     // Request IDs are UUIDs, so audit rows can be matched to logs across restarts.
+    // 8 MiB: a 2000-file release's signed description and rollback, base64, pass 1 MiB.
     new FastifyAdapter({
+      bodyLimit: 8 * 1024 * 1024,
       trustProxy: config.trustProxy.length > 0 ? config.trustProxy : false,
       genReqId: () => randomUUID(),
     }),

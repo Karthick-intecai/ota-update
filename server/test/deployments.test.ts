@@ -153,6 +153,17 @@ describe('deployments', () => {
     });
   });
 
+  test('rollback, then a newer release, then the rolled-back release again → 409 superseded_by_rollback', async () => {
+    const r1 = await flow.publish(A);
+    await put('production', { releaseId: r1.id });
+    await rollback('production');
+    const r2 = await flow.publish(A);
+    expect((await put('production', { releaseId: r2.id })).status).toBe(200);
+    const res = await put('production', { releaseId: r1.id });
+    expect(res.status).toBe(409);
+    expect(await errorOf(res)).toBe('superseded_by_rollback');
+  });
+
   test('rollback with nothing deployed → 409 nothing_to_roll_back', async () => {
     const res = await rollback('production');
     expect(res.status).toBe(409);

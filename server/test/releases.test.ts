@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { withTenant } from '../src/db/client';
 import { expireDrafts } from '../src/releases/releases.service';
 import type { DraftFacts } from '../src/releases/protocols';
-import { BlobStore, stagingPrefix } from '../src/storage/blob-store';
+import { BlobStore, stagingPrefix, blobKey } from '../src/storage/blob-store';
 import { startTestApp, type TestApp } from './helpers/app';
 import { appDb, closeDbs, ownerDb, resetDb } from './helpers/db';
 import { addMember, auditRows, bearer, makeCiToken, makeOrg, makeUser } from './helpers/fixtures';
@@ -314,6 +314,78 @@ describe('draft', () => {
 });
 
 describe('commit', () => {
+  test('bytes re-PUT to the upload link after hashing never become the verified blob', async () => {
+    const files = [bundle()];
+    const d = await openDraft(A, 'rn', files);
+    await upload(d, files);
+    const appStore = t.app.get(BlobStore);
+    const real = appStore.hashAndSize.bind(appStore);
+    const sha = sha256Hex(files[0]!.body);
+    appStore.hashAndSize = async (key: string) => {
+      const result = await real(key);
+      // Someone holding the 15-minute link swaps the staged bytes (same length) mid-commit.
+      const swapped = Buffer.alloc(files[0]!.body.length, 0x41);
+      await fetch(d.uploads[0]!.url, {
+        method: 'PUT',
+        body: new Uint8Array(swapped),
+        headers: d.uploads[0]!.headers,
+      });
+      return result;
+    };
+    try {
+      const res = await commit(A, 'rn', d.id, signedFor(A, 'rn', factsOf(d, files)));
+      expect(res.status).toBe(200);
+    } finally {
+      appStore.hashAndSize = real;
+    }
+    const stored = await store.get(blobKey(A.id, sha));
+    expect(sha256Hex(stored)).toBe(sha);
+  });
+
+  test('a commit waits for the app’s sequence lock, so two commits of one app never interleave', async () => {
+    const files = [bundle()];
+    const d = await openDraft(A, 'rn', files);
+    await upload(d, files);
+    const signed = signedFor(A, 'rn', factsOf(d, files));
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let locked!: () => void;
+    const isLocked = new Promise<void>((r) => (locked = r));
+    const holder = withTenant(ownerDb(), A.id, async (tx) => {
+      await tx.execute(sql`select 1 from app_sequences for update`);
+      locked();
+      await held;
+    });
+    await isLocked;
+    let done = false;
+    const pending = commit(A, 'rn', d.id, signed).then((r) => {
+      done = true;
+      return r;
+    });
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(done).toBe(false);
+    release();
+    await holder;
+    expect((await pending).status).toBe(200);
+  });
+
+  test('a 2000-file release commits (the signed description is over 1 MiB as base64)', async () => {
+    const files = [
+      bundle(),
+      ...Array.from({ length: 1999 }, (_, i) =>
+        image(
+          `${'a-long-asset-name-for-size-'.repeat(8)}${String(i).padStart(4, '0')}.png`,
+          randomBytes(8),
+        ),
+      ),
+    ];
+    const d = await openDraft(A, 'rn', files);
+    await upload(d, files);
+    const signed = signedFor(A, 'rn', { ...factsOf(d, files) });
+    expect(JSON.stringify(signed).length).toBeGreaterThan(1024 * 1024);
+    const res = await commit(A, 'rn', d.id, signed);
+    expect(res.status, await res.clone().text()).toBe(200);
+  }, 120_000);
   test('upload via the returned links then commit → 200 committed; files become verified blobs; staging is empty', async () => {
     const files = [bundle(), image()];
     const { draft: d, release } = await publish(A, 'rn', files);

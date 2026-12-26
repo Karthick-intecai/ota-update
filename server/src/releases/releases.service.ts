@@ -12,7 +12,14 @@ import { DEFAULT_PAGE_SIZE } from '../http/pagination';
 import type { RequestContext } from '../http/request-context';
 import { enqueuePatchJobs } from '../patches/enqueue';
 import { resolveApp, type AppRow, type Platform } from '../projects/catalog.service';
-import { BlobStore, blobKey, stagingKey, stagingPrefix } from '../storage/blob-store';
+import {
+  BlobStore,
+  blobKey,
+  stagingKey,
+  stagingPrefix,
+  verifyKey,
+  verifyPrefix,
+} from '../storage/blob-store';
 import { CONFIG, DB } from '../tokens';
 import { checkerFor, type DraftFacts, type Mismatch, type Protocol } from './protocols';
 
@@ -198,6 +205,12 @@ export async function expireDrafts(tx: Tx, store: BlobStore, now: Date): Promise
     .returning({ id: releases.id, orgId: releases.orgId });
   for (const r of expired) await store.deletePrefix(stagingPrefix(r.orgId, r.id));
   return expired.length;
+}
+
+/** S3's "no such key" (a staged file that was never uploaded). */
+function isMissingObject(err: unknown): boolean {
+  const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
+  return e?.name === 'NoSuchKey' || e?.name === 'NotFound' || e?.$metadata?.httpStatusCode === 404;
 }
 
 const sameBytes = (a: Buffer | null, b: Buffer) => a !== null && Buffer.compare(a, b) === 0;
@@ -392,7 +405,17 @@ export class ReleasesService {
     for (const [i, f] of checked.files!.entries()) {
       if (seen.has(f.sha256)) continue;
       seen.add(f.sha256);
-      const staged = await this.store.hashAndSize(stagingKey(orgId, id, f.sha256));
+      // Copy to a key no upload link reaches, then hash that copy: bytes re-PUT to the staging link
+      // after this point can't reach the content address.
+      const verifying = verifyKey(orgId, id, f.sha256);
+      const copied = await this.store
+        .copy(stagingKey(orgId, id, f.sha256), verifying)
+        .then(() => true)
+        .catch((err: unknown) => {
+          if (isMissingObject(err)) return false;
+          throw err;
+        });
+      const staged = copied ? await this.store.hashAndSize(verifying) : null;
       if (!staged) {
         throw unprocessable('blob_missing', `${f.path} was never uploaded.`, [
           { path: `files.${i}`, message: `${f.path} was never uploaded.` },
@@ -403,13 +426,20 @@ export class ReleasesService {
           { path: `files.${i}`, message: `${f.path} does not match its hash or size.` },
         ]);
       }
-      await this.store.copy(stagingKey(orgId, id, f.sha256), blobKey(orgId, f.sha256));
+      await this.store.copy(verifying, blobKey(orgId, f.sha256));
       fresh.push({ sha256: f.sha256, size: f.size });
     }
 
     // 3. Record it, unless a concurrent commit won.
     const view = await tenantTx(this.db, ctx, async (tx) => {
       const app = await resolveApp(tx, ctx, path.project, path.app);
+      // Commits of one app take its sequence row first, so the stale-draft check below sees every
+      // commit that finished before this one (two drafts can't both pass it at once).
+      await tx
+        .select({ appId: appSequences.appId })
+        .from(appSequences)
+        .where(eq(appSequences.appId, app.internalId))
+        .for('update');
       const [release] = await tx
         .select()
         .from(releases)
@@ -454,6 +484,7 @@ export class ReleasesService {
       return toView(row!, checked.files!, checked.keyPublicId!);
     });
     await this.store.deletePrefix(stagingPrefix(orgId, id));
+    await this.store.deletePrefix(verifyPrefix(orgId, id));
     return view;
   }
 

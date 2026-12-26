@@ -146,7 +146,7 @@ export class DeploymentsService {
             rolloutPercent: input.rolloutPercent,
             paused: same ? existing.paused : false,
             rolledBackAt: null,
-            rollbackSequence: null,
+            // Kept: devices that applied that rollback ignore anything at or below it.
             updatedAt: new Date(),
           })
           .where(eq(deployments.id, existing.id))
