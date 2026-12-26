@@ -27,6 +27,8 @@ import { DeploymentsController } from './deployments/deployments.controller';
 import { DeploymentsService } from './deployments/deployments.service';
 import { ReleasesController } from './releases/releases.controller';
 import { ReleasesService } from './releases/releases.service';
+import { AssetsController } from './delivery/assets.controller';
+import { AssetsService } from './delivery/assets.service';
 import { DeviceLimiters, type DeviceLimits } from './delivery/rate-limit';
 import { ExpoController } from './expo/expo.controller';
 import { BlobStore } from './storage/blob-store';
@@ -75,6 +77,7 @@ export class AppModule {
         PersonalTokensController,
         DeviceController,
         ExpoController,
+        AssetsController,
         AuditController,
         OpenApiController,
         ...(deps.extraControllers ?? []),
@@ -96,6 +99,7 @@ export class AppModule {
         ReleasesService,
         DeploymentsService,
         DeviceService,
+        AssetsService,
       ],
     };
   }
