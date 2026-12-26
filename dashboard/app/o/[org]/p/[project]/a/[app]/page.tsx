@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { DeployDialog } from '../../../../../../../components/deploy-dialog';
+import { DeploymentCard } from '../../../../../../../components/deployment-card';
 import { ReleaseTable } from '../../../../../../../components/release-table';
 import {
   Button,
@@ -13,7 +15,7 @@ import {
 } from '../../../../../../../components/ui';
 import { api } from '../../../../../../../lib/api';
 import { FRAMEWORK_LABEL, PLATFORM_LABEL } from '../../../../../../../lib/format';
-import type { App, Release } from '../../../../../../../lib/types';
+import type { App, AppDeployment, Release } from '../../../../../../../lib/types';
 import { isNotFound, useApi } from '../../../../../../../lib/use-api';
 
 interface Page {
@@ -28,6 +30,8 @@ export default function AppPage() {
   const base = `/o/${org}/p/${project}/a/${app}`;
   const info = useApi<App>(appUrl);
   const first = useApi<Page>(`${appUrl}/releases`);
+  const deployments = useApi<AppDeployment[]>(`${appUrl}/deployments`);
+  const [deploying, setDeploying] = useState<Release>();
   const [more, setMore] = useState<Release[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [moreError, setMoreError] = useState<unknown>();
@@ -81,6 +85,33 @@ export default function AppPage() {
         </Link>
       </div>
 
+      <section aria-labelledby="deployments-h" className="flex flex-col gap-3.5">
+        <h2 id="deployments-h" className="text-[17px] font-semibold">
+          Deployments
+        </h2>
+        {deployments.loading && !deployments.data && <Loading />}
+        <ErrorText error={deployments.error} />
+        {deployments.data?.length === 0 && (
+          <p className="rounded-xl border border-zinc-200 bg-white p-5 text-zinc-600">
+            Nothing is deployed yet. Use “Deploy…” on a release below.
+          </p>
+        )}
+        {!!deployments.data?.length && (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(330px,1fr))] gap-4">
+            {deployments.data.map((d) => (
+              <DeploymentCard
+                key={`${d.environment}/${d.channel}/${d.platform}/${d.runtimeVersion}`}
+                d={d}
+                appUrl={appUrl}
+                base={base}
+                release={releases.find((r) => r.id === d.currentReleaseId)}
+                onChanged={deployments.refetch}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
       <section aria-labelledby="releases-h" className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="releases-h" className="text-[17px] font-semibold">
@@ -99,7 +130,9 @@ export default function AppPage() {
             to publish one.
           </p>
         )}
-        {releases.length > 0 && <ReleaseTable releases={releases} base={base} />}
+        {releases.length > 0 && (
+          <ReleaseTable releases={releases} base={base} onDeploy={setDeploying} />
+        )}
         <ErrorText error={moreError} />
         {cursor && (
           <div className="flex justify-center">
@@ -109,6 +142,17 @@ export default function AppPage() {
           </div>
         )}
       </section>
+      {deploying && (
+        <DeployDialog
+          appUrl={appUrl}
+          release={deploying}
+          onClose={() => setDeploying(undefined)}
+          onDone={() => {
+            setDeploying(undefined);
+            deployments.refetch();
+          }}
+        />
+      )}
     </>
   );
 }

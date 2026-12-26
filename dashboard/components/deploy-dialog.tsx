@@ -1,0 +1,103 @@
+'use client';
+
+import { useId, useState } from 'react';
+import { api } from '../lib/api';
+import { PLATFORM_LABEL } from '../lib/format';
+import type { Release } from '../lib/types';
+import { useApi } from '../lib/use-api';
+import { Modal } from './modal';
+import { Button, ErrorText, inputClass, shortId } from './ui';
+
+interface EnvironmentView {
+  name: string;
+  channels: { name: string }[];
+}
+
+/** Deploys a committed release to a chosen environment / channel at a rollout % (spec §5). */
+export function DeployDialog({
+  appUrl,
+  release,
+  onDone,
+  onClose,
+}: {
+  appUrl: string;
+  release: Release;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  const envs = useApi<EnvironmentView[]>(`${appUrl}/environments`);
+  const targets = (envs.data ?? []).flatMap((e) => e.channels.map((c) => `${e.name}/${c.name}`));
+  const [target, setTarget] = useState('production/default');
+  const [rollout, setRollout] = useState(100);
+  const [error, setError] = useState<unknown>();
+  const [busy, setBusy] = useState(false);
+  const targetId = useId();
+  const rolloutId = useId();
+
+  async function deploy() {
+    const [env, channel] = target.split('/');
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(
+        `${appUrl}/environments/${env}/channels/${channel}/deployments/${release.platform}/${encodeURIComponent(release.runtimeVersion)}`,
+        { method: 'PUT', body: JSON.stringify({ releaseId: release.id, rolloutPercent: rollout }) },
+      );
+      onDone();
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title={`Deploy ${shortId(release.id)}`} onClose={onClose}>
+      <p className="text-zinc-700">
+        {release.message ?? 'No message'} · {PLATFORM_LABEL[release.platform]} · runtime{' '}
+        {release.runtimeVersion}
+      </p>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={targetId} className="font-medium">
+          Environment and channel
+        </label>
+        <select
+          id={targetId}
+          className={inputClass}
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+        >
+          {(targets.length ? targets : ['production/default']).map((t) => (
+            <option key={t} value={t}>
+              {t.replace('/', ' / ')}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={rolloutId} className="font-medium">
+          Rollout %
+        </label>
+        <input
+          id={rolloutId}
+          type="number"
+          min={1}
+          max={100}
+          className={`${inputClass} w-32`}
+          value={rollout}
+          onChange={(e) => setRollout(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
+        />
+      </div>
+      <ErrorText error={error} />
+      <div className="flex justify-end gap-2.5">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button
+          variant="primary"
+          disabled={busy || !targets.includes(target)}
+          onClick={() => void deploy()}
+        >
+          Deploy
+        </Button>
+      </div>
+    </Modal>
+  );
+}
