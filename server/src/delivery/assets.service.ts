@@ -66,7 +66,12 @@ export class AssetsService {
     if (!plan) return null;
     if (plan.patch) {
       const got = await this.store.stream(plan.patch.key);
-      if (got) return { kind: 'patch', ...got, baseReleaseId: plan.patch.baseReleaseId };
+      if (got) {
+        this.logger.log(
+          `226 bsdiff ${sha256} from release ${plan.patch.baseReleaseId} (${got.size} bytes)`,
+        );
+        return { kind: 'patch', ...got, baseReleaseId: plan.patch.baseReleaseId };
+      }
       this.logger.warn(`patch object missing: ${plan.patch.key}`);
     }
     const key = blobKey(app.orgId, sha256);
