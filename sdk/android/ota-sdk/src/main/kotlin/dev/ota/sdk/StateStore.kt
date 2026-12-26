@@ -47,7 +47,11 @@ class StateStore(
             put(
                 "pending",
                 s.pending?.let {
-                    JSONObject().put("id", it.id).put("startedUnhealthy", it.startedUnhealthy).put("handlerFailed", it.handlerFailed)
+                    JSONObject()
+                        .put("id", it.id)
+                        .put("startedUnhealthy", it.startedUnhealthy)
+                        .put("handlerFailed", it.handlerFailed)
+                        .put("pid", it.pid ?: JSONObject.NULL)
                 } ?: JSONObject.NULL,
             )
             put("badIds", JSONArray(s.badIds.sorted()))
@@ -69,7 +73,15 @@ class StateStore(
         return EngineState(
             current = str("current"),
             lastGood = str("lastGood"),
-            pending = p?.let { PendingLaunch(it.getString("id"), it.getInt("startedUnhealthy"), it.getBoolean("handlerFailed")) },
+            pending =
+                p?.let {
+                    PendingLaunch(
+                        it.getString("id"),
+                        it.getInt("startedUnhealthy"),
+                        it.getBoolean("handlerFailed"),
+                        if (it.isNull("pid")) null else it.optInt("pid"),
+                    )
+                },
             badIds = (0 until bad.length()).map { bad.getString(it) }.toSet(),
             rolledBackSequence = if (o.isNull("rolledBackSequence")) null else o.getLong("rolledBackSequence"),
             binaryId = str("binaryId"),

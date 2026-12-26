@@ -34,7 +34,11 @@ class LaunchDeciderTest {
             )
     }
 
-    private fun decide(state: EngineState) = LaunchDecider.decide(state, bin, updatesDir) { manifests[it] }
+    private fun decide(
+        state: EngineState,
+        previousExitBenign: Boolean = false,
+        pid: Int? = null,
+    ) = LaunchDecider.decide(state, bin, updatesDir, previousExitBenign, pid) { manifests[it] }
 
     private fun state(
         current: String? = null,
@@ -130,5 +134,57 @@ class LaunchDeciderTest {
         install("u2")
         val d = decide(state(current = "u2", bad = setOf("u2")))
         assertNull(d.bundlePath)
+    }
+
+    @Test fun pendingAttemptWhosePidExitedBenignlyIsNotCountedUnhealthy() {
+        install("u1")
+        install("u2")
+        val d =
+            decide(
+                state(current = "u2", lastGood = "u1", pending = PendingLaunch("u2", 1, false, 111)),
+                previousExitBenign = true,
+                pid = 222,
+            )
+        assertEquals(PendingLaunch("u2", 1, false, 222), d.newState.pending)
+        val d2 =
+            decide(
+                state(current = "u2", lastGood = "u1", pending = PendingLaunch("u2", 2, false, 111)),
+                previousExitBenign = true,
+                pid = 222,
+            )
+        assertEquals("u2", d2.updateId)
+        assertEquals(PendingLaunch("u2", 2, false, 222), d2.newState.pending)
+    }
+
+    @Test fun crashNativeCrashAnrOrNoRecordIsCountedAsBefore() {
+        install("u1")
+        install("u2")
+        val d =
+            decide(
+                state(current = "u2", lastGood = "u1", pending = PendingLaunch("u2", 1, false, 111)),
+                previousExitBenign = false,
+                pid = 222,
+            )
+        assertEquals(PendingLaunch("u2", 2, false, 222), d.newState.pending)
+        val d2 =
+            decide(
+                state(current = "u2", lastGood = "u1", pending = PendingLaunch("u2", 2, false, 111)),
+                previousExitBenign = false,
+                pid = 222,
+            )
+        assertEquals("u1", d2.updateId)
+        assertTrue("u2" in d2.newState.badIds)
+    }
+
+    @Test fun aCrashHandlerFailureRollsBackEvenWhenTheExitLooksBenign() {
+        install("u1")
+        install("u2")
+        val d =
+            decide(
+                state(current = "u2", lastGood = "u1", pending = PendingLaunch("u2", 1, true, 111)),
+                previousExitBenign = true,
+                pid = 222,
+            )
+        assertEquals("u1", d.updateId)
     }
 }

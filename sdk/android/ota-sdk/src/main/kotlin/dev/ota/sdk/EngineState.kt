@@ -5,6 +5,8 @@ data class PendingLaunch(
     val id: String,
     val startedUnhealthy: Int,
     val handlerFailed: Boolean,
+    /** The process that started this attempt, to look up how it ended (Android 11+). */
+    val pid: Int? = null,
 )
 
 data class EngineState(

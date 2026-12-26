@@ -36,19 +36,14 @@ object OtaEngine {
      * Chooses the bundle to launch: an absolute file path, or null for the built-in bundle.
      * Never throws: any error means the built-in bundle.
      */
-    @Volatile private var decided = false
+    @Volatile private var once: LaunchOnce? = null
 
-    @Volatile private var decidedPath: String? = null
-
-    /** Same as the decision below, but runs it once per process: later calls return the first answer. */
+    /**
+     * Runs the decision once per process, when the React host is built: later calls return the first
+     * answer, so one process is one launch attempt (spec §6.6 answer 7).
+     */
     @Synchronized
-    fun launchBundlePath(context: Context): String? {
-        if (!decided) {
-            decidedPath = decideLaunch(context)
-            decided = true
-        }
-        return decidedPath
-    }
+    fun launchBundlePath(context: Context): String? = (once ?: LaunchOnce { decideLaunch(context) }.also { once = it }).get()
 
     private fun decideLaunch(context: Context): String? =
         try {
@@ -57,7 +52,13 @@ object OtaEngine {
             val s = StateStore(dir).also { store = it }
             val decision =
                 synchronized(lock) {
-                    val d = LaunchDecider.decide(s.read(), binaryId(context), File(dir, "updates")) { readManifest(dir, it) }
+                    val before = s.read()
+                    val benign = ExitReasons.previousExitBenign(ExitReasonSource.forContext(context), before.pending?.pid)
+                    val d =
+                        LaunchDecider.decide(before, binaryId(context), File(dir, "updates"), benign, android.os.Process.myPid()) {
+                            readManifest(dir, it)
+                        }
+                    if (benign) Log.i(TAG, "OTA_EXIT_BENIGN pid=${before.pending?.pid}")
                     FaultPoints.hit(FaultPoints.DURING_LAUNCH_DECISION)
                     if (d.wipeUpdates) {
                         File(dir, "updates").deleteRecursively()

@@ -19,6 +19,8 @@ object LaunchDecider {
         state: EngineState,
         binaryId: String,
         updatesDir: File,
+        previousExitBenign: Boolean = false,
+        pid: Int? = null,
         readManifest: (String) -> Manifest?,
     ): LaunchDecision {
         if (state.binaryId != null && state.binaryId != binaryId) {
@@ -26,7 +28,10 @@ object LaunchDecider {
         }
         var s = state.copy(binaryId = binaryId)
 
-        val p = s.pending
+        // A previous attempt the user closed (or that exited itself) does not count as unhealthy, unless
+        // the crash handler fired during it.
+        val p = s.pending?.let { if (previousExitBenign && !it.handlerFailed) it.copy(startedUnhealthy = it.startedUnhealthy - 1) else it }
+        s = s.copy(pending = p)
         if (p != null && p.id == s.current && (p.handlerFailed || p.startedUnhealthy >= UNHEALTHY_STARTS_TO_ROLL_BACK)) {
             s = s.copy(current = s.lastGood, badIds = s.badIds + p.id, pending = null)
         }
@@ -49,7 +54,7 @@ object LaunchDecider {
 
         val pending =
             if (chosen != null && chosen != s.lastGood) {
-                PendingLaunch(chosen, if (s.pending?.id == chosen) s.pending!!.startedUnhealthy + 1 else 1, false)
+                PendingLaunch(chosen, if (s.pending?.id == chosen) s.pending!!.startedUnhealthy + 1 else 1, false, pid)
             } else {
                 null
             }
