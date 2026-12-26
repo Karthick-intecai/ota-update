@@ -1,6 +1,6 @@
 # Phase 2.5 — React Native engine + SDK (design)
 
-Date: 2026-12-26. Status: approved approach (user: "patches later"), awaiting design review.
+Date: 2026-12-26. Status: approach approved by the user ("patches later"); builder check done (§6.6).
 
 ## 1. Intent
 
@@ -139,6 +139,42 @@ Config (Android `<meta-data>`, iOS Info.plist):
 - A shortened torture run of the existing harness on the hardened engine: 0 bricks, false
   rollbacks reported.
 - Evidence in `docs/research/poc/phase-2-5-rn-e2e/` plus a write-up.
+
+### 6.6 Builder-check answers (my calls, 2026-12-26)
+
+1. **Rollback means "back to the embedded bundle" only**, as in build 2. Going back to an older
+   *release* is done by publishing it again (a new, higher sequence); the server never offers a
+   release older than the device's, so the engine never needs to accept a lower sequence.
+2. **Scope of `highestSequence`:** stored per (appId, runtimeVersion). It resets to 0 when either
+   changes (a new binary with a new runtime, or a different app id). Sequences are per app on the
+   server, across platforms and channels, so a later commit is always higher. Channel is baked into
+   the binary; a device moved to a channel whose latest release is older than what it has keeps
+   running what it has until that channel gets something newer (never bricks: the current bundle
+   keeps working).
+3. **The same rollback served again is a quiet no-op:** a rollback whose `sequence` equals
+   `highestSequence` and which was already applied → treated as "no update", not logged as a
+   rejection. A *release* with `sequence <= highestSequence`, or a rollback with a lower sequence,
+   is a replay: rejected, logged, nothing changes. R4 checks the replay case.
+4. **`currentUpdateId` while on the embedded bundle is omitted** (as today); `lookup()` already
+   treats a missing or non-UUID value as "none".
+5. **`keyId` is ignored by the engine** (logged only). One key is configured per build; rotation
+   ships a new store build, as `ota keys rotate` already warns.
+6. **No migration:** no production installs exist. The state store gets a new version; older POC 2
+   state is discarded (the embedded bundle runs, the next check installs normally).
+   `dev.ota.serverUrl` / `OTAServerURL` stay the server's base URL; the engine adds the path.
+7. **One launch attempt per process:** the first bundle request in a process counts the attempt and
+   picks the bundle; later calls in the same process (iOS `bundleURL()` again, reloads) return the
+   same choice and count nothing.
+8. **Exit reasons:** the engine stores the pid of each launch attempt. On the next start it looks for
+   the exit record with that pid; only that record decides. No record (or below API 30) → the
+   current behaviour.
+9. **`ota doctor` (React Native)** reads only `android/app/src/main/AndroidManifest.xml` and the app
+   target's main `Info.plist`. A value that is a build placeholder (`${…}` or `$(…)`) is reported as
+   "set at build time, not checked", never as a failure.
+10. **R4 stub and torture:** R4 uses a small Node proxy on the host (reached through `adb reverse` /
+    the simulator's localhost) that records the R1 reply and serves it again after R3. The shortened
+    torture run reuses POC 2's on-device faults (kills, crashing bundle) but publishes through
+    `server/` with `ota release`; Android only, about 40 runs, gate 0 bricks.
 
 ## 7. Left to the builder
 
