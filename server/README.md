@@ -225,7 +225,7 @@ reserved slug, and a 404 for `/favicon.ico`, which the dashboard doesn't have ye
 run, the 400 `access_denied` and the refused approve of step 9. Neither dev server logged an error
 or warning.
 
-**Still open: a run by a person.** No one has yet clicked through steps 1–10 in a visible browser.
-The headless runs use the same pages, cookies and CORS path, but a person still has to repeat the
-steps by hand (including the backup code in step 6 and the deny path in step 9) and record the
-result here.
+**Manual smoke: done by a person on 2026-12-25.** Sign-up, email verification, sign-in, creating an
+organization (including the reserved slug) and the CLI login approve and deny paths were clicked
+through in a visible browser, all working. The two-factor steps (4–6) were covered only by the
+headless runs above.
