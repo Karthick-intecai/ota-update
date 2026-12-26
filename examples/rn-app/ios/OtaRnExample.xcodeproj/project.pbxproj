@@ -272,6 +272,9 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTA_CHANNEL = production;
+				OTA_PUBLIC_KEY = "8M4Nt8su1R9uXfFAkaB4/pHyNfG7O1w8jygsvxc1IuM=";
+				OTA_RUNTIME_VERSION = 1.0.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -301,6 +304,9 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTA_CHANNEL = production;
+				OTA_PUBLIC_KEY = "8M4Nt8su1R9uXfFAkaB4/pHyNfG7O1w8jygsvxc1IuM=";
+				OTA_RUNTIME_VERSION = 1.0.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",

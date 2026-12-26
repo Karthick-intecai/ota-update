@@ -93,11 +93,16 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
-        // POC 2 OTA engine config: -PotaServerUrl=http://<mac-ip>:4200 (empty = no update checks).
+        // OTA engine config (printed by `ota init` / `ota keys init`): -PotaServerUrl=http://<mac-ip>:4000,
+        // -PotaAppId=app_…, -PotaChannel=production[/<channel>], -PotaRuntimeVersion=1.0.0, -PotaPublicKey=<b64>.
+        // An empty server URL or app id means no update checks.
         // POC 3 measurement builds only: -PotaBench=true runs the signing bench at startup.
         buildConfigField("boolean", "OTA_BENCH", (project.findProperty("otaBench") ?: "false").toString())
         manifestPlaceholders = [
             otaServerUrl: project.findProperty("otaServerUrl") ?: "",
+            otaAppId: project.findProperty("otaAppId") ?: "",
+            otaChannel: project.findProperty("otaChannel") ?: "production",
+            otaRuntimeVersion: project.findProperty("otaRuntimeVersion") ?: "1.0.0",
             otaPublicKey: project.findProperty("otaPublicKey") ?: "8M4Nt8su1R9uXfFAkaB4/pHyNfG7O1w8jygsvxc1IuM=",
         ]
     }

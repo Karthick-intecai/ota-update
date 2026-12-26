@@ -82,6 +82,8 @@ object OtaEngine {
     /** Starts the background update check and the native crash handler. Call once, after [launchBundlePath]. */
     fun start(context: Context) {
         val app = context.applicationContext
+        // The check reports which update is running: make sure the (once-only) decision has happened.
+        launchBundlePath(app)
         installCrashHandler()
         executor.execute {
             try {

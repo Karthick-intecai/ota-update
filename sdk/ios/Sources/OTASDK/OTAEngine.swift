@@ -61,6 +61,8 @@ public enum OTAEngine {
 
     /// Starts the background update check and the native crash handler. Call once, after launchBundleURL().
     public static func start() {
+        // The check reports which update is running: make sure the (once-only) decision has happened.
+        _ = launchBundleURL()
         installCrashHandler()
         queue.async {
             let result = runCheck(armFault: true)

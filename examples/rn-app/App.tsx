@@ -6,7 +6,7 @@
 
 import { useEffect } from 'react';
 import { Image, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { getCurrentUpdate, reportRendered } from '@ota/react-native';
+import { getCurrentUpdate, markHealthy, reportRendered } from '@ota/react-native';
 import { CRASH, LABEL, LOGO } from './src/otaLabel';
 
 if (CRASH) {
@@ -24,6 +24,8 @@ function App() {
 
   useEffect(() => {
     reportRendered();
+    // The first screen is up: this update works. The engine's 10 s timer stays as the backup signal.
+    markHealthy();
   }, []);
 
   return (

@@ -28,10 +28,14 @@
 	<true/>
 	<key>OTAServerURL</key>
 	<string>$(OTA_SERVER_URL)</string>
+	<key>OTAAppId</key>
+	<string>$(OTA_APP_ID)</string>
+	<key>OTAChannel</key>
+	<string>$(OTA_CHANNEL)</string>
 	<key>OTARuntimeVersion</key>
-	<string>poc-2</string>
+	<string>$(OTA_RUNTIME_VERSION)</string>
 	<key>OTAPublicKey</key>
-	<string>8M4Nt8su1R9uXfFAkaB4/pHyNfG7O1w8jygsvxc1IuM=</string>
+	<string>$(OTA_PUBLIC_KEY)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 	  <!-- POC 2 only: the local test server is plain HTTP on a LAN IP. Not for a shipped app. -->

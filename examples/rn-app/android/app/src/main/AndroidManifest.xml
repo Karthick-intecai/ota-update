@@ -13,7 +13,9 @@
       android:networkSecurityConfig="@xml/network_security_config"
       android:supportsRtl="true">
       <meta-data android:name="dev.ota.serverUrl" android:value="${otaServerUrl}" />
-      <meta-data android:name="dev.ota.runtimeVersion" android:value="poc-2" />
+      <meta-data android:name="dev.ota.appId" android:value="${otaAppId}" />
+      <meta-data android:name="dev.ota.channel" android:value="${otaChannel}" />
+      <meta-data android:name="dev.ota.runtimeVersion" android:value="${otaRuntimeVersion}" />
       <meta-data android:name="dev.ota.publicKey" android:value="${otaPublicKey}" />
       <activity
         android:name=".MainActivity"
