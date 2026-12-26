@@ -103,4 +103,8 @@ test('sign-in returns only to paths on this site', () => {
   expect(safeNext('https://evil.example')).toBe('/');
   expect(safeNext('/\\evil.example')).toBe('/');
   expect(safeNext(null)).toBe('/');
+  expect(safeNext('/\t/evil.example')).toBe('/');
+  expect(safeNext('/\n/evil.example')).toBe('/');
+  expect(safeNext('/\r/evil.example/x')).toBe('/');
+  expect(safeNext('/o/acme?x=1#top')).toBe('/o/acme?x=1#top');
 });

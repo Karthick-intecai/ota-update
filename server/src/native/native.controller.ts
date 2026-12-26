@@ -48,6 +48,8 @@ export class NativeController {
         platform: q.platform,
         runtimeVersion: q.runtimeVersion,
         deviceId: q.deviceId,
+        environment: q.environment,
+        channel: q.channel,
         currentReleaseId: q.currentReleaseId,
         offeredReleaseId: result.kind === 'release' ? result.release.id : undefined,
       });

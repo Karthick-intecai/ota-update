@@ -11,11 +11,21 @@ export interface Me {
 
 const SessionContext = createContext<Me | null>(null);
 
-/** A `next` value to return to after sign-in: a path on this site only, else `/`. */
+/**
+ * A `next` value to return to after sign-in: a path on this site only, else `/`. Resolved with the
+ * URL parser (which drops tabs and newlines, so `/\t/evil.example` would leave the site) and
+ * kept only when it stays on our origin.
+ */
 export function safeNext(next: string | null | undefined): string {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\')
-    ? next
-    : '/';
+  const unsafe = [...(next ?? '')].some((ch) => ch.charCodeAt(0) < 0x20 || ch === '\\');
+  if (!next || !next.startsWith('/') || unsafe) return '/';
+  const origin = 'http://dashboard.invalid';
+  try {
+    const u = new URL(next, origin);
+    return u.origin === origin ? u.pathname + u.search + u.hash : '/';
+  } catch {
+    return '/';
+  }
 }
 
 /** Where a signed-out visitor goes: sign-in, then back to `path`. */

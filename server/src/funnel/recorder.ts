@@ -1,8 +1,8 @@
 /**
  * Update funnel recording (Phase 2.6 spec §4 and §8). Called from the device routes inside their
  * tenant transaction (in a savepoint, so a failure here never fails the device's answer) and from
- * the asset route. Every write is an upsert that only fills an empty timestamp, so a device that
- * checks often costs one no-op write per stage.
+ * the asset route. Every write is an upsert that only fills an empty timestamp (`do update … where
+ * … is null`), so a repeat check locks the row but writes no new version.
  */
 import { sql } from 'drizzle-orm';
 import { type Db, type Tx, withTenant } from '../db/client';
@@ -16,6 +16,9 @@ export interface CheckFacts {
   platform: Platform;
   runtimeVersion: string;
   deviceId: string;
+  /** The environment and channel the device checked (its deployment, for the failed rule). */
+  environment: string;
+  channel: string;
   /** The release the device says it runs (`currentUpdateId` / `expo-current-update-id`). */
   currentReleaseId?: string;
   /** The release this check answered with (kind `release` only). */
@@ -32,7 +35,8 @@ export async function recordCheck(tx: Tx, f: CheckFacts): Promise<void> {
       insert into release_devices (org_id, release_id, device_id, offered_at)
       values (${f.orgId}, ${f.offeredReleaseId}, ${f.deviceId}, now())
       on conflict (release_id, device_id)
-      do update set offered_at = coalesce(release_devices.offered_at, excluded.offered_at)`);
+      do update set offered_at = excluded.offered_at
+       where release_devices.offered_at is null`);
   }
 
   // The current release counts only if it is a committed release of this app, platform and
@@ -52,11 +56,14 @@ export async function recordCheck(tx: Tx, f: CheckFacts): Promise<void> {
       insert into release_devices (org_id, release_id, device_id, running_at)
       values (${f.orgId}, ${current.id}, ${f.deviceId}, now())
       on conflict (release_id, device_id)
-      do update set running_at = coalesce(release_devices.running_at, excluded.running_at)`);
+      do update set running_at = excluded.running_at
+       where release_devices.running_at is null`);
   }
 
   // Failed (§8.2): the device ran R and now reports something other than R or a newer release,
-  // while R is still a deployment's current release that the server has not rolled back.
+  // while R is still the current, not rolled-back release of the deployment this device checked
+  // (its environment, channel, platform and runtime). A rollback there is never a failure, even
+  // when R stays live on another channel.
   await tx.execute(sql`
     update release_devices rd set failed_at = now()
       from releases r
@@ -67,7 +74,12 @@ export async function recordCheck(tx: Tx, f: CheckFacts): Promise<void> {
        and r.id is distinct from ${current?.id ?? null}::uuid
        and (${current?.sequence ?? null}::bigint is null or r.sequence > ${current?.sequence ?? null}::bigint)
        and exists (select 1 from deployments d
-                    where d.current_release_id = r.id and d.rolled_back_at is null)`);
+                     join channels c on c.id = d.channel_id
+                     join environments e on e.id = c.environment_id
+                    where d.current_release_id = r.id and d.rolled_back_at is null
+                      and e.app_id = ${f.appId} and e.name = ${f.environment}
+                      and c.name = ${f.channel} and d.platform = ${f.platform}
+                      and d.runtime_version = ${f.runtimeVersion})`);
 }
 
 /**

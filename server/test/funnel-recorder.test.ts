@@ -50,7 +50,13 @@ async function appIdOf(releaseId: string): Promise<string> {
 const devices = (orgId = A.id) =>
   q<DeviceRow>(orgId, sql`select * from release_devices order by release_id, device_id`);
 
-function check(f: { deviceId?: string; current?: string; offered?: string }) {
+function check(f: {
+  deviceId?: string;
+  current?: string;
+  offered?: string;
+  env?: 'development' | 'staging' | 'production';
+  channel?: string;
+}) {
   return withTenant(appDb(), A.id, (tx) =>
     recordCheck(tx, {
       orgId: A.id,
@@ -58,6 +64,8 @@ function check(f: { deviceId?: string; current?: string; offered?: string }) {
       platform: 'android',
       runtimeVersion: '1.0.0',
       deviceId: f.deviceId ?? 'device-1',
+      environment: f.env ?? 'production',
+      channel: f.channel ?? 'default',
       currentReleaseId: f.current,
       offeredReleaseId: f.offered,
     }),
@@ -134,6 +142,39 @@ describe('funnel recorder', () => {
     await flow.rollback(A);
     await check({});
     expect((await devices())[0]!.failed_at).toBeNull();
+  });
+
+  test('not failed: R2 rolled back on production while still live on staging', async () => {
+    const r2 = await flow.publish(A);
+    appId = await appIdOf(r2.id);
+    await flow.deploy(A, r2.id, { env: 'staging' });
+    await flow.deploy(A, r2.id);
+    await check({ current: r2.id });
+    await flow.rollback(A);
+    await check({});
+    expect((await devices())[0]!.failed_at).toBeNull();
+  });
+
+  test('failed: the device falls back on staging while R2 is live there', async () => {
+    const r2 = await flow.publish(A);
+    appId = await appIdOf(r2.id);
+    await flow.deploy(A, r2.id, { env: 'staging' });
+    await flow.deploy(A, r2.id);
+    await flow.rollback(A);
+    await check({ current: r2.id, env: 'staging' });
+    await check({ env: 'staging' });
+    expect((await devices())[0]!.failed_at).not.toBeNull();
+  });
+
+  test('repeat checks write no new row version (no-op upsert)', async () => {
+    const r1 = await flow.publish(A);
+    appId = await appIdOf(r1.id);
+    await check({ offered: r1.id, current: r1.id });
+    const xmin = () =>
+      q<{ xmin: string }>(A.id, sql`select xmin::text as xmin from release_devices`);
+    const before = await xmin();
+    await check({ offered: r1.id, current: r1.id });
+    expect(await xmin()).toEqual(before);
   });
 
   test('not failed: R2 is not deployed anywhere', async () => {

@@ -27,15 +27,20 @@ export function DeployDialog({
 }) {
   const envs = useApi<EnvironmentView[]>(`${appUrl}/environments`);
   const targets = (envs.data ?? []).flatMap((e) => e.channels.map((c) => `${e.name}/${c.name}`));
-  const [target, setTarget] = useState('production/default');
+  const [target, setTarget] = useState('');
+  const [typed, setTyped] = useState('');
+  const confirmId = useId();
   const [rollout, setRollout] = useState(100);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const targetId = useId();
   const rolloutId = useId();
 
+  const [env, channel] = target.split('/');
+  const production = env === 'production';
+  const ready = targets.includes(target) && (!production || typed.trim() === channel);
+
   async function deploy() {
-    const [env, channel] = target.split('/');
     setBusy(true);
     setError(undefined);
     try {
@@ -64,15 +69,34 @@ export function DeployDialog({
           id={targetId}
           className={inputClass}
           value={target}
-          onChange={(e) => setTarget(e.target.value)}
+          onChange={(e) => {
+            setTarget(e.target.value);
+            setTyped('');
+          }}
         >
-          {(targets.length ? targets : ['production/default']).map((t) => (
+          <option value="">Choose…</option>
+          {targets.map((t) => (
             <option key={t} value={t}>
               {t.replace('/', ' / ')}
             </option>
           ))}
         </select>
       </div>
+      {production && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={confirmId} className="font-medium">
+            Type <span className="rounded bg-zinc-100 px-1.5 font-mono">{channel}</span> to deploy
+            to production
+          </label>
+          <input
+            id={confirmId}
+            className={inputClass}
+            autoComplete="off"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+        </div>
+      )}
       <div className="flex flex-col gap-1.5">
         <label htmlFor={rolloutId} className="font-medium">
           Rollout %
@@ -90,11 +114,7 @@ export function DeployDialog({
       <ErrorText error={error} />
       <div className="flex justify-end gap-2.5">
         <Button onClick={onClose}>Cancel</Button>
-        <Button
-          variant="primary"
-          disabled={busy || !targets.includes(target)}
-          onClick={() => void deploy()}
-        >
+        <Button variant="primary" disabled={busy || !ready} onClick={() => void deploy()}>
           Deploy
         </Button>
       </div>

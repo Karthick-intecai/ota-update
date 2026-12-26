@@ -155,6 +155,7 @@ test('the dashboard flow, end to end', async ({ page }) => {
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('option', { name: 'production / default' })).toBeAttached();
     await dialog.getByLabel('Environment and channel').selectOption('production/default');
+    await dialog.getByLabel(/to deploy to production/).fill('default');
     await dialog.getByLabel('Rollout %').fill(rollout);
     await dialog.getByRole('button', { name: 'Deploy', exact: true }).click();
     await expect(dialog).toBeHidden();

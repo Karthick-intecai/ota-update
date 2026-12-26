@@ -155,6 +155,31 @@ describe('deployments panel', () => {
     );
   });
 
+  test('Deploy… starts with no target; production needs the channel name typed', async () => {
+    routes.set(`PUT ${DEP}`, {});
+    render(<AppPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Deploy…' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Deploy 3bced268' }));
+    await dialog.findByRole('option', { name: 'production / default' });
+    const deploy = dialog.getByRole('button', { name: 'Deploy' }) as HTMLButtonElement;
+    expect((dialog.getByLabelText('Environment and channel') as HTMLSelectElement).value).toBe('');
+    expect(deploy.disabled).toBe(true);
+    fireEvent.change(dialog.getByLabelText('Environment and channel'), {
+      target: { value: 'production/default' },
+    });
+    expect(deploy.disabled).toBe(true);
+    fireEvent.change(dialog.getByLabelText(/to deploy to production/), {
+      target: { value: 'default' },
+    });
+    expect(deploy.disabled).toBe(false);
+    fireEvent.click(deploy);
+    await waitFor(() =>
+      expect(mutations()).toEqual([
+        { method: 'PUT', path: DEP, body: { releaseId: R1, rolloutPercent: 100 } },
+      ]),
+    );
+  });
+
   test('the dialog closes on Escape and keeps focus inside', async () => {
     render(<AppPage />);
     fireEvent.click(
