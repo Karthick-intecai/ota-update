@@ -79,7 +79,12 @@ object OtaEngine {
     /** The JS bundle has started running: starts the 10 s health clock. Called by the React Native bridge. */
     fun bundleStarted() = health.bundleStarted()
 
-    /** Starts the background update check and the native crash handler. Call once, after [launchBundlePath]. */
+    /**
+     * Starts the background update check and the native crash handler. Call once, after [launchBundlePath].
+     * It makes the launch decision if it hasn't run, which counts a launch attempt of a pending update:
+     * call it only where React Native starts (inside the `reactHost` lazy), never in `Application.onCreate`,
+     * or a process started for a push or background job counts as a failed launch.
+     */
     fun start(context: Context) {
         val app = context.applicationContext
         // The check reports which update is running: make sure the (once-only) decision has happened.

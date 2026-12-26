@@ -60,6 +60,8 @@ public enum OTAEngine {
     public static func bundleStarted() { health.bundleStarted() }
 
     /// Starts the background update check and the native crash handler. Call once, after launchBundleURL().
+    /// It makes the launch decision if it hasn't run, which counts a launch attempt of a pending update:
+    /// call it only where React Native starts (from `bundleURL()`), not from a background launch.
     public static func start() {
         // The check reports which update is running: make sure the (once-only) decision has happened.
         _ = launchBundleURL()
