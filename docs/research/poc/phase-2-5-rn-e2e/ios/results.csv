@@ -1,0 +1,6 @@
+experiment,result,launches,release_id,rendered,evidence
+R0-embedded,PASS,1,embedded,embedded,docs/research/poc/phase-2-5-rn-e2e/ios/R0-embedded.png
+R1-release,PASS,2,471757ff-4c26-4a29-bacf-fc9f93a1a39a,471757ff-4c26-4a29-bacf-fc9f93a1a39a,docs/research/poc/phase-2-5-rn-e2e/ios/R1-release.png
+R2-rollback,PASS,2,embedded,embedded,docs/research/poc/phase-2-5-rn-e2e/ios/R2-rollback.png
+R3-release,PASS,2,5a4488f5-581e-4b6d-945a-bf5150684399,5a4488f5-581e-4b6d-945a-bf5150684399,docs/research/poc/phase-2-5-rn-e2e/ios/R3-release.png
+R4-replay,PASS,2,5a4488f5-581e-4b6d-945a-bf5150684399,5a4488f5-581e-4b6d-945a-bf5150684399 (replay rejected: yes),docs/research/poc/phase-2-5-rn-e2e/ios/R4-replay.png

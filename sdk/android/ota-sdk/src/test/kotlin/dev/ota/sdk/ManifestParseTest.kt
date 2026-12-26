@@ -5,7 +5,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class ManifestParseTest {
-    private val vectors = Vectors.json("unsafe-manifests.json")
+    private val vectors = Vectors.json("unsafe-manifests-native-v1.json")
 
     @Test
     fun acceptsTheValidCases() {

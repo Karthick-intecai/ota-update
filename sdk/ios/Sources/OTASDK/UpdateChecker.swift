@@ -25,13 +25,31 @@ final class UpdateChecker {
         self.lock = lock
     }
 
-    private func url(_ path: String, _ items: [String: String]) -> URL {
-        var c = URLComponents(url: config.serverURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
-        c.queryItems = items.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
-        // Keep the documented parameter order for readability in server logs.
-        let order = ["platform", "runtimeVersion", "currentUpdateId", "updateId", "path"]
-        c.queryItems?.sort { (order.firstIndex(of: $0.name) ?? 99) < (order.firstIndex(of: $1.name) ?? 99) }
+    private func manifestURL(runningId: String?) throws -> URL {
+        let path = config.serverURL.appendingPathComponent("v1/native").appendingPathComponent(config.appId)
+            .appendingPathComponent("manifest")
+        var c = URLComponents(url: path, resolvingAgainstBaseURL: false)!
+        var items = [URLQueryItem(name: "platform", value: config.platform),
+                     URLQueryItem(name: "runtimeVersion", value: config.runtimeVersion),
+                     URLQueryItem(name: "channel", value: config.channel),
+                     URLQueryItem(name: "deviceId", value: try deviceId())]
+        if let id = runningId { items.append(URLQueryItem(name: "currentUpdateId", value: id)) }
+        c.queryItems = items
+        // URLComponents leaves "/" and "+" alone in query values; encode them so channel and ids survive.
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+            .replacingOccurrences(of: "/", with: "%2F")
         return c.url!
+    }
+
+    /// The per-install id, created and saved on first use.
+    private func deviceId() throws -> String {
+        lock.lock(); defer { lock.unlock() }
+        var s = store.read()
+        if let id = s.deviceId { return id }
+        let id = UUID().uuidString.lowercased()
+        s.deviceId = id
+        try store.write(s)
+        return id
     }
 
     /// Shared by every checker: the launch check and checkForUpdate() create separate instances.
@@ -44,46 +62,57 @@ final class UpdateChecker {
     }
 
     private func check(_ runningId: String?) throws -> CheckResult {
-        let r = try fetcher.get(url("api/manifest", ["platform": config.platform, "runtimeVersion": config.runtimeVersion,
-                                                     "currentUpdateId": runningId ?? ""]), headers: [:])
+        let r = try fetcher.get(try manifestURL(runningId: runningId), headers: [:])
         if r.status == 204 { return .noUpdate }
         guard r.status == 200 else { return .failed("HTTP \(r.status)") }
         guard let env = (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any],
+              let kind = env["kind"] as? String,
               let p = env["payload"] as? String, let s = env["signature"] as? String,
               let payload = Data(base64Encoded: p), let signature = Data(base64Encoded: s)
         else { return .failed("malformed envelope") }
+        guard kind == "release" || kind == "rollback" else { return .rejected("unknown kind \(kind)") }
         let verified: Verified
         do {
             verified = try ManifestVerifier.verify(payload: payload, signature: signature, publicKey: config.publicKey,
                                                    platform: config.platform, runtimeVersion: config.runtimeVersion)
         } catch { return .rejected(String(describing: error)) }
         switch verified {
-        case .rollBackToEmbedded(let createdAt): return try applyRollback(createdAt)
-        case .update(let m): return try install(m, payload, runningId: runningId)
+        case .rollBackToEmbedded(let sequence):
+            return kind == "rollback" ? try applyRollback(sequence) : .rejected("release reply is a rollback")
+        case .update(let m):
+            return kind == "release" ? try install(m, payload, runningId: runningId) : .rejected("rollback reply is a release")
         }
     }
 
-    private func applyRollback(_ createdAt: Int64) throws -> CheckResult {
+    private var scope: String { "\(config.appId)\n\(config.runtimeVersion)" }
+
+    /// The highest accepted sequence and last applied rollback, reset when the app or runtime changes.
+    private func seen(_ s: EngineState) -> (highest: Int64, rolledBack: Int64?) {
+        s.sequenceScope == scope ? (s.highestSequence, s.rolledBackSequence) : (0, nil)
+    }
+
+    private func applyRollback(_ sequence: Int64) throws -> CheckResult {
         lock.lock(); defer { lock.unlock() }
         var s = store.read()
-        if let r = s.rolledBackAtMillis, createdAt <= r { return .noUpdate }
-        s.current = nil; s.lastGood = nil; s.pending = nil; s.rolledBackAtMillis = createdAt
+        let (highest, rolledBack) = seen(s)
+        if sequence == rolledBack { return .noUpdate }
+        if sequence <= highest { return .rejected("replay: rollback \(sequence) <= \(highest)") }
+        s.current = nil; s.lastGood = nil; s.pending = nil
+        s.rolledBackSequence = sequence; s.highestSequence = sequence; s.sequenceScope = scope
         try store.write(s)
+        try? FileManager.default.removeItem(at: store.otaDir.appendingPathComponent("downloads"))
         return .rolledBack
     }
 
     private func install(_ m: Manifest, _ payload: Data, runningId: String?) throws -> CheckResult {
         let s = store.read()
-        let currentCreated = s.current.flatMap { readInstalledManifest($0)?.createdAtMillis }
-        if s.badIds.contains(m.id) || m.id == s.current
-            || (currentCreated.map { m.createdAtMillis <= $0 } ?? false)
-            || (s.rolledBackAtMillis.map { m.createdAtMillis <= $0 } ?? false) {
-            return .noUpdate
-        }
+        if s.badIds.contains(m.id) || m.id == s.current { return .noUpdate }
+        let highest = seen(s).highest
+        if m.sequence <= highest { return .rejected("replay: release \(m.sequence) <= \(highest)") }
         do {
             _ = try downloader.download(m, manifestBytes: payload) { f in
-                url("api/assets", ["runtimeVersion": m.runtimeVersion, "updateId": m.id,
-                                   "platform": config.platform, "path": f.path])
+                guard let u = URL(string: f.url) else { throw URLError(.badURL) }
+                return u
             }
         } catch let e as HashMismatchError {
             try? FileManager.default.removeItem(at: store.otaDir.appendingPathComponent("downloads/\(m.id)"))
@@ -93,16 +122,13 @@ final class UpdateChecker {
         lock.lock(); defer { lock.unlock() }
         var now = store.read()
         now.current = m.id
+        now.highestSequence = m.sequence
+        now.sequenceScope = scope
         try store.write(now)
         FaultPoints.hit(FaultPoints.afterStateWrite)
         // Never delete the folder this process is running from (it may still be pending, not lastGood).
         cleanup(keep: Set([m.id] + [now.lastGood, runningId].compactMap { $0 }))
         return .installed(m.id)
-    }
-
-    private func readInstalledManifest(_ id: String) -> Manifest? {
-        guard let d = try? Data(contentsOf: store.otaDir.appendingPathComponent("updates/\(id)/manifest.json")) else { return nil }
-        return try? Manifest.parse(d)
     }
 
     private func cleanup(keep: Set<String>) {

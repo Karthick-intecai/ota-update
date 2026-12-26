@@ -1,0 +1,8 @@
+--- launch 1
+2026-12-26 20:09:32.358 I  OtaRnExample[6016:4eaee8] [dev.ota.sdk:engine] OTA_LAUNCH id=471757ff-4c26-4a29-bacf-fc9f93a1a39a pending=nil
+2026-12-26 20:09:32.559 I  OtaRnExample[6016:4eaf0a] [dev.ota.sdk:engine] OTA_CHECK result=rolledBack
+2026-12-26 20:09:32.678 I  OtaRnExample[6016:4eaf0c] [dev.ota.sdk:engine] OTA_RENDERED id=471757ff-4c26-4a29-bacf-fc9f93a1a39a
+--- launch 2
+2026-12-26 20:09:43.463 I  OtaRnExample[6073:4eb076] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-26 20:09:43.621 I  OtaRnExample[6073:4eb090] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-26 20:09:43.637 I  OtaRnExample[6073:4eb090] [dev.ota.sdk:engine] OTA_RENDERED id=embedded

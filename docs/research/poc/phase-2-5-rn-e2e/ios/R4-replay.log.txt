@@ -1,0 +1,8 @@
+--- launch 1
+2026-12-26 20:10:44.919 I  OtaRnExample[6415:4ebade] [dev.ota.sdk:engine] OTA_LAUNCH id=5a4488f5-581e-4b6d-945a-bf5150684399 pending=nil
+2026-12-26 20:10:45.195 I  OtaRnExample[6415:4ebafa] [dev.ota.sdk:engine] OTA_CHECK result=rejected("replay: release 2 <= 4")
+2026-12-26 20:10:45.350 I  OtaRnExample[6415:4ebaf5] [dev.ota.sdk:engine] OTA_RENDERED id=5a4488f5-581e-4b6d-945a-bf5150684399
+--- launch 2
+2026-12-26 20:11:05.394 I  OtaRnExample[6476:4ec085] [dev.ota.sdk:engine] OTA_LAUNCH id=5a4488f5-581e-4b6d-945a-bf5150684399 pending=nil
+2026-12-26 20:11:05.597 I  OtaRnExample[6476:4ec0a1] [dev.ota.sdk:engine] OTA_CHECK result=rejected("replay: release 2 <= 4")
+2026-12-26 20:11:05.628 I  OtaRnExample[6476:4ec0a4] [dev.ota.sdk:engine] OTA_RENDERED id=5a4488f5-581e-4b6d-945a-bf5150684399

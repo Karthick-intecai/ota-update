@@ -1,0 +1,367 @@
+{
+  "note": "Unsigned manifest JSON for parser tests. Every 'reject' case must fail Manifest.parse on both engines; every 'accept' case must parse. Signature checks are separate (manifests.json). (native-v1 fields added by gen-native-v1.ts)",
+  "accept": [
+    {
+      "name": "valid",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "drawable-mdpi/logo.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    }
+  ],
+  "reject": [
+    {
+      "name": "id is ..",
+      "manifest": {
+        "id": "..",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "drawable-mdpi/logo.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "id is .",
+      "manifest": {
+        "id": ".",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "drawable-mdpi/logo.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "id is empty",
+      "manifest": {
+        "id": "",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "drawable-mdpi/logo.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "id has a slash",
+      "manifest": {
+        "id": "a/b",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "drawable-mdpi/logo.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "id is absolute",
+      "manifest": {
+        "id": "/x",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "drawable-mdpi/logo.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path ../x",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "../x",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path a/../../x",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "a/../../x",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path /abs",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "/abs",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path a//b",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "a//b",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path a/./b",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "a/./b",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path .",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": ".",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path ends with /",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "a/",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path empty",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "launch path ..",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "..",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "drawable-mdpi/logo.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    }
+  ]
+}

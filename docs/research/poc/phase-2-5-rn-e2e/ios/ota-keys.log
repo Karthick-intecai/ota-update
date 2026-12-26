@@ -1,0 +1,4 @@
+Wrote keys/ota-main-private.pem (git-ignored; keep it secret and backed up)
+Wrote keys/ota-main-public.pem
+Registered key "main" (ed25519) for rn-ios.
+Put the public key in the app (AndroidManifest.xml and Info.plist):

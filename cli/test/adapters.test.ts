@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -122,6 +122,27 @@ describe('react-native adapter', () => {
 
   test('runtime from the AndroidManifest meta-data the engine reads', async () => {
     expect(await adapters['react-native'].runtimeVersion(ctx, 'android')).toBe('2.0.0');
+  });
+
+  test('a build-time placeholder in the native project is not a runtime: an error naming ota.json', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'ota-rn-'));
+    mkdirSync(path.join(dir, 'android/app/src/main'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'android/app/src/main/AndroidManifest.xml'),
+      '<manifest><application><meta-data android:name="dev.ota.runtimeVersion" android:value="${otaRuntimeVersion}" /></application></manifest>',
+    );
+    mkdirSync(path.join(dir, 'ios/App'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'ios/App/Info.plist'),
+      '<plist><dict><key>OTARuntimeVersion</key><string>$(OTA_RUNTIME_VERSION)</string></dict></plist>',
+    );
+    const c = { ...ctx, projectDir: dir };
+    await expect(adapters['react-native'].runtimeVersion(c, 'android')).rejects.toThrow(
+      /runtimeVersion/,
+    );
+    await expect(adapters['react-native'].runtimeVersion(c, 'ios')).rejects.toThrow(
+      /runtimeVersion/,
+    );
   });
 
   test('no runtime anywhere → an error naming ota.json', async () => {

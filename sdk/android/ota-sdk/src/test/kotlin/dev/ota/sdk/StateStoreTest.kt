@@ -40,7 +40,10 @@ class StateStoreTest {
                 lastGood = "u1",
                 pending = PendingLaunch("u2", 1, true),
                 badIds = setOf("u0"),
-                rolledBackAtMillis = 123L,
+                rolledBackSequence = 123L,
+                deviceId = "d-1",
+                highestSequence = 7L,
+                sequenceScope = "app_test\n1.0.0",
                 binaryId = "1|1.0",
             )
         store().write(s)
@@ -64,5 +67,17 @@ class StateStoreTest {
             tmp.root.setWritable(true)
         }
         assertEquals("old", store().read().current)
+    }
+
+    @Test fun stateWithoutVersion2IsDiscarded() {
+        java.io.File(tmp.root, "state.json").writeText(
+            """{"current":"u1","lastGood":"u1","pending":null,"badIds":[],"rolledBackAt":5,"binaryId":"b"}""",
+        )
+        assertEquals(EngineState.EMPTY, store().read())
+    }
+
+    @Test fun writtenStateCarriesVersion2() {
+        store().write(EngineState.EMPTY.copy(current = "u1"))
+        assertEquals(2, org.json.JSONObject(java.io.File(tmp.root, "state.json").readText()).getInt("version"))
     }
 }

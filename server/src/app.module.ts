@@ -31,6 +31,7 @@ import { AssetsController } from './delivery/assets.controller';
 import { AssetsService } from './delivery/assets.service';
 import { DeviceLimiters, type DeviceLimits } from './delivery/rate-limit';
 import { ExpoController } from './expo/expo.controller';
+import { NativeController } from './native/native.controller';
 import { BlobStore } from './storage/blob-store';
 import { AUTH, CONFIG, DB, MAILER } from './tokens';
 import { CiTokensController } from './tokens/ci-tokens.controller';
@@ -77,6 +78,7 @@ export class AppModule {
         PersonalTokensController,
         DeviceController,
         ExpoController,
+        NativeController,
         AssetsController,
         AuditController,
         OpenApiController,

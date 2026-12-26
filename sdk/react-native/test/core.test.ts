@@ -25,6 +25,12 @@ function fakeErrorUtils(): ErrorUtilsLike & { handler: (e: unknown, fatal?: bool
 }
 
 describe('@ota/react-native core', () => {
+  it('markHealthy is exported and calls the native module once', () => {
+    const native = fakeNative();
+    createOta(native, fakeErrorUtils()).markHealthy();
+    expect(native.markHealthy).toHaveBeenCalledTimes(1);
+  });
+
   it('installCrashHandler records the launch failure, then calls the previous handler, on a fatal error', () => {
     const native = fakeNative();
     const eu = fakeErrorUtils();

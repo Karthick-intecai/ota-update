@@ -1,0 +1,12 @@
+== run 10 fault=corrupt P=339603d0-8a5c-4fb3-83c9-7ba8d6d900ac (good)
+12-26 20:22:41.068 11401 11401 I OTA     : OTA_LAUNCH id=80ff9833-c430-4f18-a78e-b7c91391839c pending=PendingLaunch(id=80ff9833-c430-4f18-a78e-b7c91391839c, startedUnhealthy=1, handlerFailed=false, pid=11401)
+12-26 20:22:41.270 11401 11445 I ReactNativeJS: Running "OtaRnExample"
+12-26 20:22:41.492 11401 11447 I OTA     : OTA_RENDERED id=80ff9833-c430-4f18-a78e-b7c91391839c
+12-26 20:22:41.517 11401 11447 I OTA     : OTA_HEALTHY id=80ff9833-c430-4f18-a78e-b7c91391839c
+12-26 20:22:41.850 11401 11440 I OTA     : OTA_CHECK result=Rejected(reason=sha256 mismatch for index.android.bundle)
+-- fault done: flipped byte
+12-26 20:22:52.357 11543 11543 I OTA     : OTA_LAUNCH id=80ff9833-c430-4f18-a78e-b7c91391839c pending=null
+12-26 20:22:53.531 11543 11602 I ReactNativeJS: Running "OtaRnExample"
+12-26 20:22:53.652 11543 11604 I OTA     : OTA_RENDERED id=80ff9833-c430-4f18-a78e-b7c91391839c
+12-26 20:22:53.829 11543 11593 I OTA     : OTA_CHECK result=Installed(id=339603d0-8a5c-4fb3-83c9-7ba8d6d900ac)
+-- rendered '80ff9833-c430-4f18-a78e-b7c91391839c' after 1 launch(es)

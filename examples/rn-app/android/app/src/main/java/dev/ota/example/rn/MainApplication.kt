@@ -10,13 +10,12 @@ import dev.ota.sdk.OtaEngine
 
 class MainApplication : Application(), ReactApplication {
 
-  // POC 2: release builds launch the bundle the OTA engine chooses (null = the built-in bundle).
-  // Debug builds keep loading from Metro.
-  private val otaBundlePath: String? by lazy {
-    if (BuildConfig.DEBUG) null else OtaEngine.launchBundlePath(this)
-  }
-
+  // Release builds launch the bundle the OTA engine chooses (null = the built-in bundle); debug builds
+  // keep loading from Metro. The choice is made here, when React Native starts, not in onCreate: a
+  // process started for a push or a background job never runs JS, so it must not count as a launch.
   override val reactHost: ReactHost by lazy {
+    val otaBundlePath = if (BuildConfig.DEBUG) null else OtaEngine.launchBundlePath(this)
+    if (!BuildConfig.DEBUG) OtaEngine.start(this)
     getDefaultReactHost(
       context = applicationContext,
       packageList = PackageList(this).packages,
@@ -26,10 +25,6 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
-    if (!BuildConfig.DEBUG) {
-      otaBundlePath
-      OtaEngine.start(this)
-    }
     loadReactNative(this)
     // POC 3 measurement builds only (-PotaBench=true): time signature verification, log OTA_BENCH lines.
     if (BuildConfig.OTA_BENCH) {

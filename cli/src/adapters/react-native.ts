@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile } from 'node:fs/promises';
+import { mkdtemp, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { CliError } from '../core/errors.js';
+import { androidValues, iosValues, isBuildTimeValue } from '../core/native-config.js';
 import { dependencies, describeFile } from './files.js';
 import type { AdapterContext, ArtifactFile, FrameworkAdapter, Platform } from './types.js';
 
@@ -16,29 +17,12 @@ export const LAUNCH_FILE: Record<Platform, string> = {
   ios: 'main.jsbundle',
 };
 
-/** The runtime the OTA engine reads on Android: `dev.ota.runtimeVersion` meta-data. */
-async function androidRuntime(dir: string): Promise<string | undefined> {
-  const file = path.join(dir, 'android/app/src/main/AndroidManifest.xml');
-  if (!existsSync(file)) return undefined;
-  const tag = /<meta-data\b[^>]*android:name="dev\.ota\.runtimeVersion"[^>]*>/.exec(
-    await readFile(file, 'utf8'),
-  )?.[0];
-  return tag ? /android:value="([^"]+)"/.exec(tag)?.[1] : undefined;
-}
-
-/** The runtime the OTA engine reads on iOS: `OTARuntimeVersion` in the app's Info.plist. */
-async function iosRuntime(dir: string): Promise<string | undefined> {
-  const ios = path.join(dir, 'ios');
-  if (!existsSync(ios)) return undefined;
-  for (const d of await readdir(ios, { withFileTypes: true })) {
-    const plist = path.join(ios, d.name, 'Info.plist');
-    if (!d.isDirectory() || !existsSync(plist)) continue;
-    const m = /<key>OTARuntimeVersion<\/key>\s*<string>([^<]+)<\/string>/.exec(
-      await readFile(plist, 'utf8'),
-    );
-    if (m?.[1]) return m[1];
-  }
-  return undefined;
+/** The runtime the OTA engine reads: `dev.ota.runtimeVersion` meta-data on Android, `OTARuntimeVersion`
+ * in the app's Info.plist on iOS. A build-time placeholder (`${…}` / `$(…)`) is not a value. */
+async function nativeRuntime(dir: string, platform: Platform): Promise<string | undefined> {
+  const v = (platform === 'android' ? await androidValues(dir) : await iosValues(dir))
+    ?.runtimeVersion;
+  return v && !isBuildTimeValue(v) ? v : undefined;
 }
 
 async function listFiles(dir: string, prefix = ''): Promise<string[]> {
@@ -95,16 +79,14 @@ export const reactNativeAdapter: FrameworkAdapter = {
 
   async runtimeVersion(ctx: AdapterContext, platform: Platform) {
     if (ctx.config.runtimeVersion) return ctx.config.runtimeVersion;
-    const rt =
-      platform === 'android'
-        ? await androidRuntime(ctx.projectDir)
-        : await iosRuntime(ctx.projectDir);
+    const rt = await nativeRuntime(ctx.projectDir, platform);
     if (rt) return rt;
     throw new CliError(
       `No runtime version for ${platform}: set "runtimeVersion" in ota.json, or add ` +
         (platform === 'android'
-          ? 'dev.ota.runtimeVersion meta-data to AndroidManifest.xml.'
-          : 'OTARuntimeVersion to the app Info.plist.'),
+          ? 'dev.ota.runtimeVersion meta-data to AndroidManifest.xml'
+          : 'OTARuntimeVersion to the app Info.plist') +
+        " (a value filled in at build time can't be read here: use ota.json then).",
     );
   },
 

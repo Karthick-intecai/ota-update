@@ -5,6 +5,8 @@ public struct ManifestFile: Equatable {
     public var path: String
     public var sha256: String
     public var size: Int64
+    /// Where to download it from: covered by the signature, like every other field.
+    public var url: String
 }
 
 /// A verified update description. `createdAtMillis` mirrors the Kotlin engine (epoch milliseconds).
@@ -13,6 +15,8 @@ public struct Manifest: Equatable {
     public var createdAtMillis: Int64
     public var runtimeVersion: String
     public var platform: String
+    /// The server's per-app commit order (native-v1); higher is newer.
+    public var sequence: Int64
     public var launchAsset: ManifestFile
     public var assets: [ManifestFile]
 
@@ -44,7 +48,13 @@ public struct Manifest: Equatable {
             let sha = try str(f, "sha256").lowercased()
             guard sha.count == 64, sha.allSatisfy({ $0.isHexDigit }) else { throw ParseError(reason: "bad sha256") }
             guard let size = (f["size"] as? NSNumber)?.int64Value, size >= 0 else { throw ParseError(reason: "bad size") }
-            return ManifestFile(path: path, sha256: sha, size: size)
+            let url = try str(f, "url")
+            guard url.hasPrefix("https://") || url.hasPrefix("http://") else { throw ParseError(reason: "bad url") }
+            return ManifestFile(path: path, sha256: sha, size: size, url: url)
+        }
+        func int64(_ d: [String: Any], _ k: String) throws -> Int64 {
+            guard let n = d[k] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { throw ParseError(reason: "missing \(k)") }
+            return n.int64Value
         }
         let id = try str(o, "id")
         guard isSafe(id) else { throw ParseError(reason: "bad id") }
@@ -54,6 +64,7 @@ public struct Manifest: Equatable {
             createdAtMillis: try parseIso(try str(o, "createdAt")),
             runtimeVersion: try str(o, "runtimeVersion"),
             platform: try str(o, "platform"),
+            sequence: try int64(o, "sequence"),
             launchAsset: try file(o["launchAsset"]),
             assets: try assets.map(file))
     }

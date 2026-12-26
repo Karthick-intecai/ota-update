@@ -1,0 +1,18 @@
+✓ Node >= 22.13  v26.13.0
+✓ pnpm           11.13.0
+✓ Docker CLI     Docker version 29.8.2, build 7fc2dff
+✓ Docker daemon  running
+✓ Java 17+       openjdk version "17.0.19" 2026-04-21
+✓ Android SDK    /Users/abcom/Library/Android/sdk
+✓ adb            Android Debug Bridge version 1.0.41
+✓ Xcode          Xcode 26.5
+✓ CocoaPods      1.16.2
+
+Project
+✓ login          logged in to http://localhost:4000
+✓ app            rn-ios-1798295780/shop/rn-ios (app_kwx6nr645tyv43h2qxwdluf6vq)
+✓ signing key    keys/ota-main-private.pem
+✓ server key     "main" is active on the server
+! ios serverUrl  set at build time, not checked
+! ios appId      set at build time, not checked
+! ios publicKey  set at build time, not checked

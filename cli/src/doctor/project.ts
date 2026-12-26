@@ -11,6 +11,14 @@ import { appPath } from '../core/session.js';
 import { loadSigner, type Signer } from '../core/signing.js';
 import type { Ctx } from '../core/context.js';
 import { adapterContext } from '../core/context.js';
+import {
+  androidValues,
+  iosValues,
+  isBuildTimeValue,
+  NATIVE_KEYS,
+  type NativeKey,
+  rawEd25519Base64,
+} from '../core/native-config.js';
 import type { CheckResult } from './checks.js';
 
 const ok = (name: string, detail: string): CheckResult => ({ name, status: 'ok', detail });
@@ -124,6 +132,48 @@ export async function projectChecks(ctx: Ctx): Promise<CheckResult[]> {
 
   if (config.framework === 'expo')
     out.push(...(await expoChecks(ctx, config, dir, app.id, signer)));
+  else out.push(...(await reactNativeChecks(config, dir, app.id, signer)));
+  return out;
+}
+
+/** The engine's values in the main AndroidManifest.xml and the app Info.plist, against what they must be. */
+async function reactNativeChecks(
+  config: OtaConfig,
+  dir: string,
+  appId: string,
+  signer?: Signer,
+): Promise<CheckResult[]> {
+  const want: Partial<Record<NativeKey, string>> = {
+    serverUrl: config.server.replace(/\/+$/, ''),
+    appId,
+  };
+  if (signer) {
+    try {
+      want.publicKey = rawEd25519Base64(signer.publicPem);
+    } catch {
+      // A non-Ed25519 signing key already fails "server key"; nothing to compare here.
+    }
+  }
+  const out: CheckResult[] = [];
+  const platforms = [
+    ['android', config.platforms.includes('android') ? await androidValues(dir) : undefined],
+    ['ios', config.platforms.includes('ios') ? await iosValues(dir) : undefined],
+  ] as const;
+  for (const [platform, have] of platforms) {
+    if (!have) continue;
+    for (const key of Object.keys(want) as NativeKey[]) {
+      const name = `${platform} ${key}`;
+      const setting = platform === 'android' ? `dev.ota.${key}` : NATIVE_KEYS[key];
+      const expected = want[key]!;
+      const value = have[key];
+      if (value === undefined) out.push(fail(name, 'not set', `Set ${setting} to ${expected}`));
+      else if (isBuildTimeValue(value))
+        out.push({ name, status: 'warn', detail: 'set at build time, not checked' });
+      else if ((key === 'serverUrl' ? value.replace(/\/+$/, '') : value) === expected)
+        out.push(ok(name, value));
+      else out.push(fail(name, `is ${value}`, `Set ${setting} to ${expected}`));
+    }
+  }
   return out;
 }
 

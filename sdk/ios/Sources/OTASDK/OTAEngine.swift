@@ -20,19 +20,12 @@ public enum OTAEngine {
         return base.appendingPathComponent("ota", isDirectory: true)
     }
 
-    private static var decided = false
-    private static var decidedURL: URL?
+    private static let once = LaunchOnce { decideLaunch() }
 
     /// The bundle to launch, or nil for the built-in bundle. Never throws: any error means built-in.
-    /// Runs the decision once per process; later calls return the first answer.
-    public static func launchBundleURL() -> URL? {
-        objc_sync_enter(self); defer { objc_sync_exit(self) }
-        if !decided {
-            decidedURL = decideLaunch()
-            decided = true
-        }
-        return decidedURL
-    }
+    /// Runs the decision once per process, when the React host asks for its bundle URL; later calls
+    /// return the first answer, so one process is one launch attempt (spec §6.6 answer 7).
+    public static func launchBundleURL() -> URL? { once.get() }
 
     private static func decideLaunch() -> URL? {
         do {
@@ -67,7 +60,11 @@ public enum OTAEngine {
     public static func bundleStarted() { health.bundleStarted() }
 
     /// Starts the background update check and the native crash handler. Call once, after launchBundleURL().
+    /// It makes the launch decision if it hasn't run, which counts a launch attempt of a pending update:
+    /// call it only where React Native starts (from `bundleURL()`), not from a background launch.
     public static func start() {
+        // The check reports which update is running: make sure the (once-only) decision has happened.
+        _ = launchBundleURL()
         installCrashHandler()
         queue.async {
             let result = runCheck(armFault: true)

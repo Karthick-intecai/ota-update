@@ -53,6 +53,22 @@ describe('ota keys init', () => {
     expect(existsSync(path.join(p.dir, 'keys/ota-main-certificate.pem'))).toBe(false);
   });
 
+  test('ota keys init on React Native prints the dev.ota.publicKey value', async () => {
+    const p = await makeProject(server, 'react-native');
+    const r = await ota(['keys', 'init'], { cwd: p.dir, env: p.env });
+    expect(r.code).toBe(0);
+    const pub = readFileSync(path.join(p.dir, 'keys/ota-main-public.pem'), 'utf8');
+    const raw = createPublicKey(pub)
+      .export({ type: 'spki', format: 'der' })
+      .subarray(-32)
+      .toString('base64');
+    expect(r.out).toContain(
+      `<meta-data android:name="dev.ota.publicKey" android:value="${raw}" />`,
+    );
+    expect(r.out).toContain(`<key>OTAPublicKey</key><string>${raw}</string>`);
+    expect(r.out + r.err).not.toMatch(/PRIVATE KEY/);
+  });
+
   test('refuses when the private key file already exists', async () => {
     const p = await makeProject(server, 'react-native');
     await ota(['keys', 'init'], { cwd: p.dir, env: p.env });

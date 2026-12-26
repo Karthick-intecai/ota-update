@@ -1,0 +1,8 @@
+<meta-data android:name="dev.ota.serverUrl" android:value="http://localhost:4000" />
+<meta-data android:name="dev.ota.appId" android:value="app_kwx6nr645tyv43h2qxwdluf6vq" />
+<meta-data android:name="dev.ota.channel" android:value="production" />
+<meta-data android:name="dev.ota.runtimeVersion" android:value="1.0.0" />
+<key>OTAServerURL</key><string>http://localhost:4000</string>
+<key>OTAAppId</key><string>app_kwx6nr645tyv43h2qxwdluf6vq</string>
+<key>OTAChannel</key><string>production</string>
+<key>OTARuntimeVersion</key><string>1.0.0</string>

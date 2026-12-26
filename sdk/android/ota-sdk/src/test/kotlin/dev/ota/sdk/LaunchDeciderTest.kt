@@ -22,10 +22,23 @@ class LaunchDeciderTest {
     ) {
         val dir = File(updatesDir, id).apply { mkdirs() }
         File(dir, "index.android.bundle").writeBytes(ByteArray(writeBytes))
-        manifests[id] = Manifest(id, 0L, "poc-2", "android", ManifestFile("index.android.bundle", "00", size), emptyList())
+        manifests[id] =
+            Manifest(
+                id,
+                0L,
+                "poc-2",
+                "android",
+                1L,
+                ManifestFile("index.android.bundle", "00", size, "http://unused.invalid/00"),
+                emptyList(),
+            )
     }
 
-    private fun decide(state: EngineState) = LaunchDecider.decide(state, bin, updatesDir) { manifests[it] }
+    private fun decide(
+        state: EngineState,
+        previousExitBenign: Boolean = false,
+        pid: Int? = null,
+    ) = LaunchDecider.decide(state, bin, updatesDir, previousExitBenign, pid) { manifests[it] }
 
     private fun state(
         current: String? = null,
@@ -117,9 +130,68 @@ class LaunchDeciderTest {
         assertEquals(EngineState.EMPTY.copy(binaryId = "2|1.1"), d.newState)
     }
 
+    @Test fun binaryChangeKeepsTheDeviceId() {
+        // spec §6.2: deviceId survives updates, not reinstalls, so the rollout bucket stays the same.
+        val d = LaunchDecider.decide(state(current = "u1").copy(deviceId = "dev-1"), "2|1.1", updatesDir) { manifests[it] }
+        assertTrue(d.wipeUpdates)
+        assertEquals("dev-1", d.newState.deviceId)
+    }
+
     @Test fun badIdIsNeverLaunched() {
         install("u2")
         val d = decide(state(current = "u2", bad = setOf("u2")))
         assertNull(d.bundlePath)
+    }
+
+    @Test fun pendingAttemptWhosePidExitedBenignlyIsNotCountedUnhealthy() {
+        install("u1")
+        install("u2")
+        val d =
+            decide(
+                state(current = "u2", lastGood = "u1", pending = PendingLaunch("u2", 1, false, 111)),
+                previousExitBenign = true,
+                pid = 222,
+            )
+        assertEquals(PendingLaunch("u2", 1, false, 222), d.newState.pending)
+        val d2 =
+            decide(
+                state(current = "u2", lastGood = "u1", pending = PendingLaunch("u2", 2, false, 111)),
+                previousExitBenign = true,
+                pid = 222,
+            )
+        assertEquals("u2", d2.updateId)
+        assertEquals(PendingLaunch("u2", 2, false, 222), d2.newState.pending)
+    }
+
+    @Test fun crashNativeCrashAnrOrNoRecordIsCountedAsBefore() {
+        install("u1")
+        install("u2")
+        val d =
+            decide(
+                state(current = "u2", lastGood = "u1", pending = PendingLaunch("u2", 1, false, 111)),
+                previousExitBenign = false,
+                pid = 222,
+            )
+        assertEquals(PendingLaunch("u2", 2, false, 222), d.newState.pending)
+        val d2 =
+            decide(
+                state(current = "u2", lastGood = "u1", pending = PendingLaunch("u2", 2, false, 111)),
+                previousExitBenign = false,
+                pid = 222,
+            )
+        assertEquals("u1", d2.updateId)
+        assertTrue("u2" in d2.newState.badIds)
+    }
+
+    @Test fun aCrashHandlerFailureRollsBackEvenWhenTheExitLooksBenign() {
+        install("u1")
+        install("u2")
+        val d =
+            decide(
+                state(current = "u2", lastGood = "u1", pending = PendingLaunch("u2", 1, true, 111)),
+                previousExitBenign = true,
+                pid = 222,
+            )
+        assertEquals("u1", d.updateId)
     }
 }

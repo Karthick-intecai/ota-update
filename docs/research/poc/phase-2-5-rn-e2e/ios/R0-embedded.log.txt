@@ -1,0 +1,4 @@
+--- launch 1
+2026-12-26 20:08:45.043 I  OtaRnExample[5693:4ea55d] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-26 20:08:45.316 I  OtaRnExample[5693:4ea596] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+2026-12-26 20:08:45.399 I  OtaRnExample[5693:4ea590] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate

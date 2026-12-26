@@ -33,7 +33,7 @@ class CheckSerializationTest {
         // The launch check and the bridge's checkForUpdate() use separate checker instances.
         val active = AtomicInteger()
         val maxActive = AtomicInteger()
-        val config = OtaConfig("http://127.0.0.1:1", "poc-2", TestSigner.publicKey)
+        val config = OtaConfig("http://127.0.0.1:1", "app_test", runtimeVersion = "1.0.0", publicKey = TestSigner.publicKey)
         val checks =
             (1..2).map {
                 thread {
