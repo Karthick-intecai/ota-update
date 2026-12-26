@@ -22,6 +22,17 @@ const one = (h: Headers, name: string): string | undefined => {
 
 const CHANNEL = /^[a-z0-9][a-z0-9._-]{0,62}$/;
 
+/** `<env>` or `<env>/<channel>` (default `production/default`); null when malformed. */
+export function parseChannel(
+  value: string | undefined,
+): { environment: EnvName; channel: string } | null {
+  const [env, channel, ...extra] = (value ?? 'production').split('/');
+  const environment = ENV_NAMES.find((e) => e === env);
+  const name = channel ?? 'default';
+  if (!environment || extra.length > 0 || !CHANNEL.test(name)) return null;
+  return { environment, channel: name };
+}
+
 /** Parses and checks the request headers; `{ error }` names the first bad one. */
 export function parseExpoRequest(h: Headers): ExpoRequest | { error: string } {
   const platform = one(h, 'expo-platform');
@@ -39,12 +50,11 @@ export function parseExpoRequest(h: Headers): ExpoRequest | { error: string } {
   if (!deviceId || deviceId.length > 128) {
     return { error: 'EAS-Client-ID is required (at most 128 characters).' };
   }
-  const [env, channel, ...extra] = (one(h, 'expo-channel-name') ?? 'production').split('/');
-  const environment = ENV_NAMES.find((e) => e === env);
-  const name = channel ?? 'default';
-  if (!environment || extra.length > 0 || !CHANNEL.test(name)) {
+  const target = parseChannel(one(h, 'expo-channel-name'));
+  if (!target) {
     return { error: 'expo-channel-name must be <environment> or <environment>/<channel>.' };
   }
+  const { environment, channel: name } = target;
   const current = one(h, 'expo-current-update-id');
   return {
     platform,
