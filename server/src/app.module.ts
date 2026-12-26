@@ -27,6 +27,7 @@ import { DeploymentsController } from './deployments/deployments.controller';
 import { DeploymentsService } from './deployments/deployments.service';
 import { ReleasesController } from './releases/releases.controller';
 import { ReleasesService } from './releases/releases.service';
+import { AppDeploymentsController } from './deployments/app-deployments.controller';
 import { AssetsController } from './delivery/assets.controller';
 import { AssetsService } from './delivery/assets.service';
 import { DeviceLimiters, type DeviceLimits } from './delivery/rate-limit';
@@ -77,6 +78,7 @@ export class AppModule {
         KeysController,
         ReleasesController,
         DeploymentsController,
+        AppDeploymentsController,
         CiTokensController,
         PersonalTokensController,
         DeviceController,
