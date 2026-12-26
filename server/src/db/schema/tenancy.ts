@@ -157,6 +157,7 @@ export const channels = pgTable(
   },
   (t) => [
     unique('channels_environment_id_name_unique').on(t.environmentId, t.name),
+    unique('channels_id_org_id_unique').on(t.id, t.orgId),
     foreignKey({
       name: 'channels_environment_fk',
       columns: [t.environmentId, t.orgId],

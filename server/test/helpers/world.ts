@@ -3,7 +3,23 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Permission } from '../../src/authz/permissions';
 import type { CiScope, EnvName, Role } from '../../src/authz/principal';
 import { withTenant } from '../../src/db/client';
-import { invitations, memberships, personalTokens, session } from '../../src/db/schema';
+import {
+  appSequences,
+  apps,
+  blobs,
+  channels,
+  deployments,
+  environments,
+  invitations,
+  memberships,
+  patchJobs,
+  patches,
+  personalTokens,
+  projects,
+  releaseFiles,
+  releases,
+  session,
+} from '../../src/db/schema';
 import { newPublicId } from '../../src/ids';
 import { DeviceService } from '../../src/tokens/device.service';
 import { ed25519 } from '../fixtures/keys';
@@ -606,7 +622,74 @@ async function buildOrg(w: World, key: OrgKey): Promise<WorldOrg> {
     staging: await ciToken(CI_SCOPES.staging),
     production: await ciToken(CI_SCOPES.production),
   };
+  await seedReleaseRows(id);
   return org;
+}
+
+/**
+ * One row in each release pipeline table for the org's `shop/customer` app (written as ota_owner),
+ * so the isolation snapshot covers those tables too.
+ */
+async function seedReleaseRows(orgId: string): Promise<void> {
+  const sha = (c: string) => c.repeat(64);
+  await withTenant(ownerDb(), orgId, async (tx) => {
+    const [app] = await tx
+      .select({ id: apps.id })
+      .from(apps)
+      .innerJoin(projects, eq(projects.id, apps.projectId))
+      .where(and(eq(projects.slug, 'shop'), eq(apps.slug, 'customer')));
+    const [channel] = await tx
+      .select({ id: channels.id })
+      .from(channels)
+      .innerJoin(environments, eq(environments.id, channels.environmentId))
+      .where(and(eq(environments.appId, app!.id), eq(environments.name, 'production')));
+    const [release] = await tx
+      .insert(releases)
+      .values({
+        id: crypto.randomUUID(),
+        orgId,
+        appId: app!.id,
+        platform: 'android',
+        runtimeVersion: 'world',
+        protocol: 'native-v1',
+        status: 'committed',
+        sequence: 0,
+        createdAt: new Date(),
+        expiresAt: new Date(),
+        createdBy: 'world-seed',
+      })
+      .returning({ id: releases.id });
+    await tx.insert(appSequences).values({ appId: app!.id, orgId, nextSequence: 2 });
+    await tx.insert(releaseFiles).values({
+      orgId,
+      releaseId: release!.id,
+      ord: 0,
+      role: 'launch',
+      path: 'index.android.bundle',
+      sha256: sha('a'),
+      size: 1,
+      contentType: 'application/javascript',
+    });
+    await tx.insert(blobs).values({ orgId, sha256: sha('a'), size: 1 });
+    await tx.insert(deployments).values({
+      orgId,
+      channelId: channel!.id,
+      platform: 'android',
+      runtimeVersion: 'world',
+      currentReleaseId: release!.id,
+    });
+    await tx
+      .insert(patchJobs)
+      .values({ orgId, appId: app!.id, fromSha256: sha('a'), toSha256: sha('b'), status: 'done' });
+    await tx.insert(patches).values({
+      orgId,
+      fromSha256: sha('a'),
+      toSha256: sha('b'),
+      algorithm: 'bsdiff',
+      patchSha256: sha('c'),
+      size: 1,
+    });
+  });
 }
 
 /** Builds organizations A and B (and the lobby) in an empty database. */
