@@ -57,9 +57,9 @@ ota release --deploy production              # builds, uploads only new files, s
 `ota ci github` writes a workflow that runs `ota release --deploy <env>` on every push. It needs two
 repository secrets:
 
-- `OTA_TOKEN`: a CI token with `read` + `publish` on the environment. For safety, CI tokens are
-  created only from a dashboard session signed in within the last 15 minutes, not with the CLI's
-  login token.
+- `OTA_TOKEN`: a CI token with `read` + `publish` on the environment. Create it in the dashboard
+  (project → **CI tokens**); it is shown once. For safety, creating one needs a dashboard sign-in
+  from the last 15 minutes, and the CLI's login token can't create one.
 - `OTA_SIGNING_KEY`: the private key file's contents (`gh secret set OTA_SIGNING_KEY < keys/ota-main-private.pem`).
 
 Commit the public key and (Expo) the certificate; never the private key.
