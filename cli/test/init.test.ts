@@ -13,7 +13,20 @@ describe('ota init', () => {
   test('--create on an Expo folder creates the app and writes ota.json', async () => {
     const p = await makeProject(server, 'expo', { app: false, writeConfig: false });
     const r = await ota(
-      ['init', '--server', server.url, '--org', p.org, '--project', p.project, '--app', 'shop', '--create', '--platforms', 'android,ios'],
+      [
+        'init',
+        '--server',
+        server.url,
+        '--org',
+        p.org,
+        '--project',
+        p.project,
+        '--app',
+        'shop',
+        '--create',
+        '--platforms',
+        'android,ios',
+      ],
       { cwd: p.dir, env: p.env },
     );
     expect(r.code).toBe(0);
@@ -24,7 +37,11 @@ describe('ota init', () => {
       app: 'shop',
       framework: 'expo',
       platforms: ['android', 'ios'],
-      signing: { keyId: 'main', privateKey: 'keys/ota-main-private.pem', certificate: 'keys/ota-main-certificate.pem' },
+      signing: {
+        keyId: 'main',
+        privateKey: 'keys/ota-main-private.pem',
+        certificate: 'keys/ota-main-certificate.pem',
+      },
     });
     const app = await server.call<{ id: string; framework: string }>(
       'GET',
@@ -43,7 +60,18 @@ describe('ota init', () => {
   test('a React Native folder → framework react-native and the build-5 note', async () => {
     const p = await makeProject(server, 'react-native', { app: false, writeConfig: false });
     const r = await ota(
-      ['init', '--server', server.url, '--org', p.org, '--project', p.project, '--app', 'rn-app', '--create'],
+      [
+        'init',
+        '--server',
+        server.url,
+        '--org',
+        p.org,
+        '--project',
+        p.project,
+        '--app',
+        'rn-app',
+        '--create',
+      ],
       { cwd: p.dir, env: p.env },
     );
     expect(r.err).not.toMatch(/error:/);
@@ -59,10 +87,24 @@ describe('ota init', () => {
     const p = await makeProject(server, 'expo', { app: false, writeConfig: false });
     const dir = mkdtempSync(path.join(tmpdir(), 'ota-none-'));
     writeFileSync(path.join(dir, 'package.json'), '{"name":"web","dependencies":{"react":"19"}}');
-    const r = await ota(['init', '--server', server.url, '--org', p.org, '--project', p.project, '--app', 'web-app', '--create'], {
-      cwd: dir,
-      env: p.env,
-    });
+    const r = await ota(
+      [
+        'init',
+        '--server',
+        server.url,
+        '--org',
+        p.org,
+        '--project',
+        p.project,
+        '--app',
+        'web-app',
+        '--create',
+      ],
+      {
+        cwd: dir,
+        env: p.env,
+      },
+    );
     expect(r.code).toBe(1);
     expect(r.err).toMatch(/Expo or React Native/);
     expect(existsSync(path.join(dir, 'ota.json'))).toBe(false);
@@ -70,7 +112,17 @@ describe('ota init', () => {
 
   test('refuses to replace ota.json without --force', async () => {
     const p = await makeProject(server, 'expo');
-    const args = ['init', '--server', server.url, '--org', p.org, '--project', p.project, '--app', p.app];
+    const args = [
+      'init',
+      '--server',
+      server.url,
+      '--org',
+      p.org,
+      '--project',
+      p.project,
+      '--app',
+      p.app,
+    ];
     const r = await ota(args, { cwd: p.dir, env: p.env });
     expect(r.code).toBe(1);
     expect(r.err).toMatch(/--force/);
@@ -79,10 +131,13 @@ describe('ota init', () => {
 
   test('an existing app is picked with --app; its platforms come from the server', async () => {
     const p = await makeProject(server, 'expo', { platforms: ['ios'], writeConfig: false });
-    const r = await ota(['init', '--server', server.url, '--org', p.org, '--project', p.project, '--app', p.app], {
-      cwd: p.dir,
-      env: p.env,
-    });
+    const r = await ota(
+      ['init', '--server', server.url, '--org', p.org, '--project', p.project, '--app', p.app],
+      {
+        cwd: p.dir,
+        env: p.env,
+      },
+    );
     expect(r.code).toBe(0);
     expect(readConfig(p.dir).platforms).toEqual(['ios']);
     expect(r.out).toContain(`/v1/expo/${p.appId}/manifest`);
@@ -91,17 +146,24 @@ describe('ota init', () => {
   test('an app of another framework is refused', async () => {
     const p = await makeProject(server, 'react-native', { writeConfig: false });
     const expoDir = (await makeProject(server, 'expo', { app: false, writeConfig: false })).dir;
-    const r = await ota(['init', '--server', server.url, '--org', p.org, '--project', p.project, '--app', p.app], {
-      cwd: expoDir,
-      env: p.env,
-    });
+    const r = await ota(
+      ['init', '--server', server.url, '--org', p.org, '--project', p.project, '--app', p.app],
+      {
+        cwd: expoDir,
+        env: p.env,
+      },
+    );
     expect(r.code).toBe(1);
     expect(r.err).toMatch(/react-native/);
   });
 
   test('without flags it asks, choosing by slug', async () => {
     const p = await makeProject(server, 'expo', { writeConfig: false });
-    const r = await ota(['init', '--server', server.url], { cwd: p.dir, env: p.env, answers: [p.org, p.project, p.app] });
+    const r = await ota(['init', '--server', server.url], {
+      cwd: p.dir,
+      env: p.env,
+      answers: [p.org, p.project, p.app],
+    });
     expect(r.code).toBe(0);
     expect(readConfig(p.dir).app).toBe(p.app);
   });

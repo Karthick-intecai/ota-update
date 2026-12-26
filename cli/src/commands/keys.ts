@@ -1,12 +1,11 @@
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Command } from 'commander';
 import { writeConfig } from '../core/config.js';
+import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
 import { appPath, session, type Session } from '../core/session.js';
 import { algorithmFor, generateKeys, keyPaths } from '../core/signing.js';
-import { registrations, type Ctx } from '../run.js';
 
 interface KeyDetails {
   id: string;
@@ -57,7 +56,7 @@ async function createKey(
   return paths;
 }
 
-registrations.push((program: Command, action) => {
+export const register: Register = (program, action) => {
   const keys = program.command('keys').description('Manage the signing keys for this app');
 
   keys
@@ -118,7 +117,7 @@ registrations.push((program: Command, action) => {
         );
       }),
     );
-});
+};
 
 function signingFor(s: Session, keyId: string) {
   const p = keyPaths(keyId);

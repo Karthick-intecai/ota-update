@@ -2,17 +2,15 @@ import { readFileSync } from 'node:fs';
 import { Command, CommanderError } from 'commander';
 import { doctorCommand } from './commands/doctor.js';
 import { CliError } from './core/errors.js';
+import type { Action, Ctx } from './core/context.js';
 import type { Io } from './core/io.js';
+import { commands } from './commands/index.js';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
   version: string;
 };
 
-/** Everything a command needs: where to write, the environment, and how to exit. */
-export interface Ctx {
-  io: Io;
-  env: NodeJS.ProcessEnv;
-}
+export type { Ctx } from './core/context.js';
 
 /** Runs `ota <argv>`; returns the exit code. Commands throw `CliError` for user-facing failures. */
 export async function run(argv: string[], env: NodeJS.ProcessEnv, io: Io): Promise<number> {
@@ -29,9 +27,9 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv, io: Io): Promi
     });
 
   /** Registers a command whose action returns an exit code (or nothing for 0). */
-  const action =
-    <A extends unknown[]>(fn: (ctx: Ctx, ...args: A) => Promise<number | void>) =>
-    async (...args: A) => {
+  const action: Action =
+    (fn) =>
+    async (...args) => {
       code = (await fn(ctx, ...args)) ?? 0;
     };
 
@@ -40,7 +38,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv, io: Io): Promi
     .description('Check your machine (and this project, if it has ota.json)')
     .action(action(async (c) => doctorCommand(c.io, c.env)));
 
-  for (const register of registrations) register(program, action);
+  for (const register of commands) register(program, action);
 
   try {
     await program.parseAsync(argv, { from: 'user' });
@@ -54,12 +52,3 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv, io: Io): Promi
   }
   return code;
 }
-
-type Action = <A extends unknown[]>(
-  fn: (ctx: Ctx, ...args: A) => Promise<number | void>,
-) => (...args: A) => Promise<void>;
-
-/** Command modules add themselves here (see commands/index.ts). */
-export const registrations: ((program: Command, action: Action) => void)[] = [];
-
-await import('./commands/index.js');

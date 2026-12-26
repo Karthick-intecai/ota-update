@@ -1,11 +1,9 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import type { Command } from 'commander';
 import { CONFIG_FILE, loadConfig } from '../core/config.js';
 import { deleteToken, saveToken } from '../core/credentials.js';
+import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
-import type { Ctx } from '../run.js';
-import { registrations } from '../run.js';
 
 interface CodeResponse {
   device_code: string;
@@ -98,7 +96,7 @@ export async function login(ctx: Ctx, opts: { server?: string; browser: boolean 
   throw new CliError('The login code expired. Run `ota login` again.');
 }
 
-registrations.push((program: Command, action) => {
+export const register: Register = (program, action) => {
   program
     .command('login')
     .description('Log in through your browser and save a token on this machine')
@@ -117,4 +115,4 @@ registrations.push((program: Command, action) => {
         );
       }),
     );
-});
+};

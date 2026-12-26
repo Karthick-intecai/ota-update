@@ -1,5 +1,4 @@
 import path from 'node:path';
-import type { Command } from 'commander';
 import { detectFramework } from '../adapters/index.js';
 import type { Api } from '../core/api.js';
 import {
@@ -9,10 +8,10 @@ import {
   type OtaConfig,
   type Platform,
 } from '../core/config.js';
+import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
 import { apiFor } from '../core/session.js';
 import { keyPaths } from '../core/signing.js';
-import { registrations, type Ctx } from '../run.js';
 import { resolveServer } from './login.js';
 import { existsSync } from 'node:fs';
 
@@ -153,7 +152,7 @@ async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
   }
 }
 
-registrations.push((program: Command, action) => {
+export const register: Register = (program, action) => {
   program
     .command('init')
     .description('Connect this app folder to an app on the OTA server (writes ota.json)')
@@ -165,4 +164,4 @@ registrations.push((program: Command, action) => {
     .option('--platforms <list>', 'platforms for a new app (default android,ios)')
     .option('--force', 'replace an existing ota.json')
     .action(action(async (ctx, opts: InitOpts) => init(ctx, opts)));
-});
+};

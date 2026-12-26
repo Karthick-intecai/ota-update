@@ -37,7 +37,12 @@ export async function makeProject(
   const project = slug('prj');
   const app = slug('app');
   await server.call('POST', '/v1/orgs', { token }, { name: org, slug: org });
-  await server.call('POST', `/v1/orgs/${org}/projects`, { token }, { name: project, slug: project });
+  await server.call(
+    'POST',
+    `/v1/orgs/${org}/projects`,
+    { token },
+    { name: project, slug: project },
+  );
   let appId = '';
   if (opts.app !== false) {
     const created = await server.call<{ id: string }>(
@@ -63,7 +68,8 @@ export async function makeProject(
       ...(framework === 'expo' && { certificate: 'keys/ota-main-certificate.pem' }),
     },
   };
-  if (opts.writeConfig !== false) writeFileSync(path.join(dir, 'ota.json'), JSON.stringify(config, null, 2));
+  if (opts.writeConfig !== false)
+    writeFileSync(path.join(dir, 'ota.json'), JSON.stringify(config, null, 2));
   const env: NodeJS.ProcessEnv = {
     XDG_CONFIG_HOME: configHome(),
     OTA_TOKEN: token,

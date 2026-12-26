@@ -1,13 +1,12 @@
-import path from 'node:path';
-import type { Command } from 'commander';
-import { adapters, type AdapterContext } from '../adapters/index.js';
+import { adapters } from '../adapters/index.js';
 import type { Platform } from '../core/config.js';
 import { describeDeployment, parsePercent, parseTarget, setDeployment } from '../core/deploy.js';
+import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
 import { checkSigner, publish } from '../core/publish.js';
 import { appPath, session } from '../core/session.js';
 import { loadSigner } from '../core/signing.js';
-import { registrations, type Ctx } from '../run.js';
+import { adapterContext, platformsFor } from '../core/context.js';
 
 interface ReleaseOpts {
   platform?: Platform;
@@ -15,33 +14,6 @@ interface ReleaseOpts {
   rollout?: string;
   message?: string;
   from?: string;
-}
-
-export function platformsFor(configured: Platform[], flag?: string): Platform[] {
-  if (!flag) return configured;
-  if (flag !== 'android' && flag !== 'ios')
-    throw new CliError(`Unknown platform "${flag}" (use android or ios).`);
-  if (!configured.includes(flag))
-    throw new CliError(
-      `This app has no ${flag} platform (ota.json platforms: ${configured.join(', ')}).`,
-    );
-  return [flag];
-}
-
-export function adapterContext(
-  ctx: Ctx,
-  s: { dir: string; config: AdapterContext['config'] },
-  from?: string,
-): AdapterContext {
-  return {
-    projectDir: s.dir,
-    config: s.config,
-    log: (m) => ctx.io.err(m),
-    exportDir: from ? path.resolve(ctx.io.cwd, from) : undefined,
-    expoConfigFile: ctx.env.OTA_EXPO_CONFIG_FILE
-      ? path.resolve(ctx.io.cwd, ctx.env.OTA_EXPO_CONFIG_FILE)
-      : undefined,
-  };
 }
 
 async function release(ctx: Ctx, opts: ReleaseOpts): Promise<number> {
@@ -95,7 +67,7 @@ async function release(ctx: Ctx, opts: ReleaseOpts): Promise<number> {
   return 0;
 }
 
-registrations.push((program: Command, action) => {
+export const register: Register = (program, action) => {
   program
     .command('release')
     .description('Build, upload, sign and commit a release for each platform')
@@ -108,4 +80,4 @@ registrations.push((program: Command, action) => {
       'use this finished build (expo export / react-native bundle output) instead of building',
     )
     .action(action(async (ctx, opts: ReleaseOpts) => release(ctx, opts)));
-});
+};

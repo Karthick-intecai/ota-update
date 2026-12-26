@@ -123,7 +123,11 @@ export function testServer(): TestServer {
     await fetch(await verificationLink(email), { redirect: 'manual' });
     const res = await fetch(`${url}/api/auth/sign-in/email`, {
       method: 'POST',
-      headers: { origin: DASHBOARD, 'x-forwarded-for': fakeIp(), 'content-type': 'application/json' },
+      headers: {
+        origin: DASHBOARD,
+        'x-forwarded-for': fakeIp(),
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({ email, password }),
     });
     if (!res.ok) throw new Error(`sign-in → ${res.status}`);

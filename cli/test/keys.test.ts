@@ -11,14 +11,19 @@ import { testServer } from './helpers/server.js';
 const server = testServer();
 type Key = { keyId: string; algorithm: string; status: string };
 const keysOf = (p: { org: string; project: string; app: string; token: string }) =>
-  server.call<{ items: Key[] } | Key[]>('GET', `/v1/orgs/${p.org}/projects/${p.project}/apps/${p.app}/keys`, {
-    token: p.token,
-  });
+  server.call<{ items: Key[] } | Key[]>(
+    'GET',
+    `/v1/orgs/${p.org}/projects/${p.project}/apps/${p.app}/keys`,
+    {
+      token: p.token,
+    },
+  );
 const list = async (p: Parameters<typeof keysOf>[0]) => {
   const r = await keysOf(p);
   return Array.isArray(r) ? r : r.items;
 };
-const spki = (pem: string) => createPublicKey(pem).export({ type: 'spki', format: 'der' }).toString('base64');
+const spki = (pem: string) =>
+  createPublicKey(pem).export({ type: 'spki', format: 'der' }).toString('base64');
 
 describe('ota keys init', () => {
   test('expo: private key 0600, public key, certificate with the same key; registers rsa "main"', async () => {
@@ -33,14 +38,18 @@ describe('ota keys init', () => {
     expect(cert.validity.notAfter.getFullYear() - cert.validity.notBefore.getFullYear()).toBe(10);
     expect(spki(certPem)).toBe(spki(pub));
     expect(spki(readFileSync(priv, 'utf8'))).toBe(spki(pub));
-    expect(await list(p)).toEqual([expect.objectContaining({ keyId: 'main', algorithm: 'rsa-v1_5-sha256', status: 'active' })]);
+    expect(await list(p)).toEqual([
+      expect.objectContaining({ keyId: 'main', algorithm: 'rsa-v1_5-sha256', status: 'active' }),
+    ]);
     expect(r.out + r.err).not.toMatch(/PRIVATE KEY/);
   });
 
   test('react-native: registers ed25519', async () => {
     const p = await makeProject(server, 'react-native');
     expect((await ota(['keys', 'init'], { cwd: p.dir, env: p.env })).code).toBe(0);
-    expect(await list(p)).toEqual([expect.objectContaining({ keyId: 'main', algorithm: 'ed25519' })]);
+    expect(await list(p)).toEqual([
+      expect.objectContaining({ keyId: 'main', algorithm: 'ed25519' }),
+    ]);
     expect(existsSync(path.join(p.dir, 'keys/ota-main-certificate.pem'))).toBe(false);
   });
 
@@ -55,7 +64,9 @@ describe('ota keys init', () => {
   test('.gitignore is created when missing', async () => {
     const p = await makeProject(server, 'react-native');
     await ota(['keys', 'init'], { cwd: p.dir, env: p.env });
-    expect(readFileSync(path.join(p.dir, '.gitignore'), 'utf8')).toBe('keys/ota-main-private.pem\n');
+    expect(readFileSync(path.join(p.dir, '.gitignore'), 'utf8')).toBe(
+      'keys/ota-main-private.pem\n',
+    );
   });
 
   test('.gitignore without a trailing newline gets the line once, on its own line', async () => {
@@ -70,7 +81,9 @@ describe('ota keys init', () => {
     const p = await makeProject(server, 'react-native');
     writeFileSync(path.join(p.dir, '.gitignore'), 'keys/ota-main-private.pem\n');
     await ota(['keys', 'init'], { cwd: p.dir, env: p.env });
-    expect(readFileSync(path.join(p.dir, '.gitignore'), 'utf8')).toBe('keys/ota-main-private.pem\n');
+    expect(readFileSync(path.join(p.dir, '.gitignore'), 'utf8')).toBe(
+      'keys/ota-main-private.pem\n',
+    );
   });
 });
 
@@ -98,7 +111,9 @@ describe('ota keys list / rotate', () => {
     });
     expect((await list(p)).map((k) => k.keyId).sort()).toEqual(['k2', 'main']);
     expect(r.err).toMatch(/store build/);
-    expect(readFileSync(path.join(p.dir, '.gitignore'), 'utf8')).toMatch(/keys\/ota-k2-private\.pem/);
+    expect(readFileSync(path.join(p.dir, '.gitignore'), 'utf8')).toMatch(
+      /keys\/ota-k2-private\.pem/,
+    );
   });
 });
 

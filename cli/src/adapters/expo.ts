@@ -16,7 +16,7 @@ interface ExportMetadata {
 }
 
 /** The public Expo config: OTA_EXPO_CONFIG_FILE, else `expo config --json --type public`. */
-async function expoConfig(ctx: AdapterContext): Promise<Record<string, unknown>> {
+export async function expoConfig(ctx: AdapterContext): Promise<Record<string, unknown>> {
   if (ctx.expoConfigFile)
     return JSON.parse(await readFile(ctx.expoConfigFile, 'utf8')) as Record<string, unknown>;
   try {

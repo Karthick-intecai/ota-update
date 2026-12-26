@@ -10,10 +10,10 @@ import {
   type DeploymentView,
   type Target,
 } from '../core/deploy.js';
+import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
 import { appPath, session, type Session } from '../core/session.js';
-import { registrations, type Ctx } from '../run.js';
-import { adapterContext, platformsFor } from './release.js';
+import { adapterContext, platformsFor } from '../core/context.js';
 
 interface TargetOpts {
   env: string;
@@ -67,7 +67,7 @@ function targetOptions(cmd: Command): Command {
     .option('--runtime <version>', "runtime version (default: the app's current one)");
 }
 
-registrations.push((program: Command, action) => {
+export const register: Register = (program, action) => {
   program
     .command('deploy <release-id>')
     .description('Point a channel at a release (platform and runtime come from the release)')
@@ -136,4 +136,4 @@ registrations.push((program: Command, action) => {
       forEachDeployment(ctx, opts, (s, path) => s.api.post<DeploymentView>(`${path}/rollback`, {})),
     ),
   );
-});
+};

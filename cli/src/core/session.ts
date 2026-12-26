@@ -1,4 +1,4 @@
-import type { Ctx } from '../run.js';
+import type { Ctx } from './context.js';
 import { Api } from './api.js';
 import { loadConfig, type OtaConfig } from './config.js';
 import { readToken } from './credentials.js';

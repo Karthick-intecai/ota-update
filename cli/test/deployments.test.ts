@@ -8,11 +8,15 @@ const server = testServer();
 async function released(platforms: ('android' | 'ios')[] = ['android']) {
   const p = await makeProject(server, 'expo', { platforms });
   await ota(['keys', 'init'], { cwd: p.dir, env: p.env });
-  const r = await ota(['release', '--from', 'dist', '--platform', 'android'], { cwd: p.dir, env: p.env });
+  const r = await ota(['release', '--from', 'dist', '--platform', 'android'], {
+    cwd: p.dir,
+    env: p.env,
+  });
   expect(r.code).toBe(0);
   return { p, id: r.out.trim().split(' ')[1]! };
 }
-const run = (p: TestProject, args: string[], env: NodeJS.ProcessEnv = {}) => ota(args, { cwd: p.dir, env: { ...p.env, ...env } });
+const run = (p: TestProject, args: string[], env: NodeJS.ProcessEnv = {}) =>
+  ota(args, { cwd: p.dir, env: { ...p.env, ...env } });
 
 describe('deployment commands', () => {
   test('deploy <id> takes platform and runtime from the release', async () => {
@@ -51,7 +55,9 @@ describe('deployment commands', () => {
   test('pause and resume print the state', async () => {
     const { p, id } = await released();
     await run(p, ['deploy', id]);
-    expect((await run(p, ['pause'])).out).toBe(`production/default android 1.0.0: ${id} at 100% (paused)`);
+    expect((await run(p, ['pause'])).out).toBe(
+      `production/default android 1.0.0: ${id} at 100% (paused)`,
+    );
     expect((await run(p, ['resume'])).out).toBe(`production/default android 1.0.0: ${id} at 100%`);
   });
 
@@ -85,7 +91,11 @@ describe('deployment commands', () => {
       'POST',
       `/v1/orgs/${p.org}/projects/${p.project}/ci-tokens`,
       { cookie: p.cookie },
-      { name: 'staging-only', expiresInDays: 1, scopes: [{ env: 'staging', actions: ['read', 'publish'] }] },
+      {
+        name: 'staging-only',
+        expiresInDays: 1,
+        scopes: [{ env: 'staging', actions: ['read', 'publish'] }],
+      },
     );
     const r = await run(p, ['deploy', id], { OTA_TOKEN: ci.token });
     expect(r.code).toBe(1);
