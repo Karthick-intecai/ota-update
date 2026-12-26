@@ -28,6 +28,7 @@ const DEFINER_ALLOWLIST = [
   'auth_member_orgs',
   'auth_resolve_ci_token',
   'auth_resolve_membership',
+  'device_resolve_app',
   'patch_due_orgs',
 ];
 
@@ -177,7 +178,7 @@ describe('schema guard', () => {
     expect(grants.map((g) => g.table)).toEqual(expect.arrayContaining(APPEND_ONLY));
   });
 
-  test('the only SECURITY DEFINER functions are the seven allowlisted ones', async () => {
+  test('the only SECURITY DEFINER functions are the eight allowlisted ones', async () => {
     const functions = await rows<{ name: string }>(DEFINER_FUNCTIONS);
     expect(functions.map((f) => f.name)).toEqual(DEFINER_ALLOWLIST);
   });

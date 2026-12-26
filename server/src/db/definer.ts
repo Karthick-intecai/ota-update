@@ -155,3 +155,19 @@ export async function patchDueOrgs(db: Executor, max: number): Promise<string[]>
   const result = await rows<{ patch_due_orgs: string }>(db, sql`select patch_due_orgs(${max})`);
   return result.map((r) => r.patch_due_orgs);
 }
+
+/** The app behind a device route's public app id (`device_resolve_app`), or null. */
+export async function deviceResolveApp(
+  db: Executor,
+  publicId: string,
+): Promise<{ orgId: string; appId: string; framework: string; platforms: string[] } | null> {
+  const [row] = await rows<{
+    org_id: string;
+    app_id: string;
+    framework: string;
+    platforms: string[];
+  }>(db, sql`select * from device_resolve_app(${publicId})`);
+  return row
+    ? { orgId: row.org_id, appId: row.app_id, framework: row.framework, platforms: row.platforms }
+    : null;
+}
