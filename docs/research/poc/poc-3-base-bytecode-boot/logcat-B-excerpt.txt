@@ -1,0 +1,8 @@
+12-26 10:45:15.067  5247  5247 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-26 10:45:15.415  5247  5324 I OTA     : OTA_CHECK result=Failed(error=java.net.MalformedURLException: no protocol: /api/manifest?platform=android&runtimeVersion=poc-2&currentUpdateId=)
+12-26 10:45:19.722  5247  5247 D nativeloader: Load /data/app/~~pCaHTnMAkwj3sAUTgJ5GBA==/dev.ota.example.rn-UdMKOYZbFTrnK0gCajkixw==/base.apk!/lib/x86_64/libhermesvm.so using class loader ns clns-9 (c
+12-26 10:45:19.731  5247  5247 D nativeloader: Load /data/app/~~pCaHTnMAkwj3sAUTgJ5GBA==/dev.ota.example.rn-UdMKOYZbFTrnK0gCajkixw==/base.apk!/lib/x86_64/libhermestooling.so using class loader ns clns
+12-26 10:45:19.732  5247  5247 D jni_lib_merge: Preparing to register libhermes_executor_so.  onload_func: 0x738eb59aaff0
+12-26 10:45:19.733  5247  5247 D jni_lib_merge: Preparing to register libhermesinstancejni_so.  onload_func: 0x738eb59b2d90
+12-26 10:45:21.452  5247  5401 I ReactNativeJS: Running "OtaRnExample"
+12-26 10:45:23.030  5247  5402 I OTA     : OTA_RENDERED id=embedded
