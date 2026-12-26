@@ -152,3 +152,57 @@ for one VM and two people; C can't be rehearsed locally, which is the point of 7
 Exact base image tags (pinned by digest or minor version), the S3 copy tool, Caddyfile details,
 the VitePress layout, how the emulator reaches the stack's host-based routing (a Host header or an
 extra Caddy route for the device), and image size tuning.
+
+## 9. Settled after the builder check (2026-12-27, author's calls)
+
+1. **Local domain is `ota.localhost`, not `localhost`.** `app.localhost` and `api.localhost` are
+   different sites (each is its own registrable name), so the session cookie wouldn't be same-site.
+   `app.ota.localhost` and `api.ota.localhost` share the site `ota.localhost`, exactly like
+   `app.thedev.dpdns.org` / `api.thedev.dpdns.org` share `thedev.dpdns.org` (`dpdns.org` is a public
+   suffix). Node, curl and Chrome resolve `*.localhost` to loopback (checked on this Mac).
+   Server change (test-first): `secureCookies` becomes "`OTA_PUBLIC_URL` is https" instead of
+   "hostname isn't exactly localhost", so plain-http local stacks don't set `Secure` cookies.
+2. **Storage gets a public address for uploads.** Devices download through the API
+   (`<deliveryUrl>/v1/assets/...`), but the CLI uploads with presigned PUTs signed for
+   `S3_ENDPOINT` (`http://s3:8333` inside the stack, unreachable from outside). New optional
+   `S3_PUBLIC_ENDPOINT` (default `S3_ENDPOINT`) is used only for presigning; Caddy routes
+   `s3.<domain>` to SeaweedFS and keeps the Host header, so the signature matches. No CORS: the
+   CLI isn't a browser.
+3. **The emulator** reaches the stack with `adb reverse tcp:8080 tcp:8080`. Caddy has a catch-all
+   `http://localhost:8080` site → the API only. For the emulator proof `OTA_DELIVERY_URL` is
+   `http://localhost:8080` and the demo app is built with that server URL. Documented deviation:
+   on the VM the device uses `https://api.thedev.dpdns.org`. The POC 2 replay proxy isn't used.
+4. **Playwright** reads `OTA_E2E_DASHBOARD_URL`, `OTA_E2E_API_URL` and `OTA_E2E_MAILPIT_URL`; with
+   `OTA_E2E_EXTERNAL=1` it starts no web servers. The prod Mailpit UI/API is published on
+   `127.0.0.1:8026` (dev keeps 8025). The run already uses unique slugs, so it reruns against
+   existing data; it assumes `PATCH_WORKER=on` is harmless (it is).
+5. **`db-init`**: `setup-roles.ts` is refactored into a parameterised function (superuser URL,
+   database name, whether to create the test database). A new entry `src/db/init.ts` (built to
+   `dist/db/init.js`) reads `POSTGRES_SUPERUSER_URL`, creates/updates `ota_owner` / `ota_app`
+   (re-run updates passwords) and the database `ota_server` (no test database, connects to the
+   `postgres` maintenance database), then runs migrations as `ota_owner`. Dev `db:setup` keeps
+   working unchanged.
+6. **URLs are derived** in compose from `OTA_DOMAIN`, `OTA_PUBLIC_SCHEME` and `OTA_PUBLIC_PORT`
+   (`${OTA_PUBLIC_SCHEME}://api.${OTA_DOMAIN}:${OTA_PUBLIC_PORT}`; the port is empty for 443 in
+   7b). The dashboard image is rebuilt for 7b's domain (build arg), accepted.
+7. **Images**: Node major from the repo (26, `-slim`; the builder confirms the tag exists, else the
+   nearest available and records it). `pnpm deploy --prod` for the server (no `@ota/*` runtime
+   deps). Next `output: 'standalone'` with `outputFileTracingRoot` at the repo root. `pg_dump` runs
+   in the postgres container, so the server image needs only `bsdiff`.
+8. **`OTA_TRUST_PROXY`**: compose pins its network subnet (`172.31.250.0/24`) and the server trusts
+   it. On Docker Desktop, Caddy sees the VM gateway rather than the real client IP; accepted
+   locally and noted for 7b (Cloudflare sends `CF-Connecting-IP`; Caddy maps it in 7b).
+9. **SeaweedFS identity**: `setup.sh` writes `infra/prod/s3.json` (git-ignored) from the generated
+   keys; `s3-init` creates the bucket with `weed shell` (no credentials needed inside the network).
+10. **Restore test is self-contained**: it seeds the main stack (a verified user via the API and
+    Mailpit, an org/project/app, one `ota release` with a known launch file), runs `backup.sh`,
+    restores into the throwaway stack (`ota-restore.localhost`, port 8090, own volumes), checks the
+    release's launch file downloads with the right sha256 and the user can sign in, then tears it
+    down. "Migration level" = the newest row of `drizzle.__drizzle_migrations`.
+11. **Docs** are built in a Docker stage (VitePress) and baked into a small Caddy image
+    (`infra/prod/caddy/Dockerfile`), so `up.sh` builds them with the rest. Sources exist today:
+    `cli/README.md`, `sdk/react-native/README.md`, `server/README.md` ("Expo apps"),
+    `dashboard/README.md`. `.dockerignore` excludes `docs/research` only, not the guides.
+12. **Coexistence with dev**: prod publishes only `127.0.0.1:8080` (Caddy), `127.0.0.1:8090`
+    (restore test, while it runs) and `127.0.0.1:8026` (Mailpit). No database or storage ports.
+    Different project name and volumes, so both stacks can run at once.
