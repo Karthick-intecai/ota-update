@@ -31,3 +31,6 @@ poc/rn-server/keys/private-key.pem
 
 # POC evidence logs are committed on purpose (every claim must trace to them).
 !docs/research/poc/**/*.log
+
+# CLI test fixtures are inputs, not build output.
+!cli/test/fixtures/**/dist/
