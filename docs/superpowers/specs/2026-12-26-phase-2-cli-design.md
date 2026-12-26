@@ -18,7 +18,7 @@ A beta customer goes from nothing to a signed update on their users' phones with
 
 - Publishing `@ota/cli` to npm (beta operations, build 7). Users run it from the repo (`pnpm --filter @ota/cli build`, then `node cli/dist/index.js` or `pnpm link`).
 - Third-party adapter plugins loaded at runtime (POC 4 proved the shape; the MVP ships two built-in adapters).
-- Cloud key storage (KMS), dashboard features, release listing/search, a release `--message` (no server field yet).
+- Cloud key storage (KMS), dashboard features, release listing/search.
 - Windows-specific handling beyond what Node gives for free.
 
 ## 4. Anti-goals
@@ -86,6 +86,16 @@ Human messages on stderr, data on stdout, exit 1 on failure, `--verbose` adds re
 - Integration against the real server (start it with `server/test/helpers/app.ts` `startTestApp`; the CLI runs in-process via an exported `run(argv, env)`): login via device flow approved with a test session, init with `--create`, keys init, release (fixture export folder so tests don't run Metro), deploy/rollout/pause/resume/rollback, doctor ✓/✗ cases, ci github creates a token with the right scopes.
 - `turbo.json`: `@ota/cli#test` depends on the server's test setup (same Postgres/S3/Mailpit) — CI already starts them.
 - Device: re-run `poc/expo-e2e/run.sh` with `ota` commands (`ota login` replaced by a token from the test signup) — 5 checks as Phase 2.3. `publish.ts` is deleted.
+
+### 6.6 Builder-check answers (my calls)
+
+1. **How CI gets `ota` before npm:** the generated workflow checks out the public `ota-update` repo at a pinned ref (`OTA_CLI_REF`, default the commit `ota ci github` was built from, set as a workflow env), builds `cli/` with pnpm, and runs `node <checkout>/cli/dist/index.js`. One step changes to `npx @ota/cli@<version>` when the CLI is published (build 7). The template has both forms behind a comment; tests assert the checkout form.
+2. **Doctor's token check** uses `GET <app>` (works for personal and CI tokens), not `/v1/me`. With a CI token it reports "CI token" and skips user-only lines.
+3. **Deployment targets:** `ota deploy <release-id>` takes platform and runtime from the release (`GET releases/:id`); `--env/--channel` still apply. `rollout/pause/resume/rollback` use `--runtime` or the adapter's runtime, and `--platform` or all of `ota.json`'s platforms. "was N%" comes from `GET .../deployments` first. Nothing deployed for a target → that target fails with "Nothing is deployed to <target>". Each platform is attempted; each result is printed; exit 1 if any failed.
+4. **`ota release` across platforms:** build and commit every platform first. Deploy only if all committed; otherwise print the committed release ids, deploy nothing, exit 1 (the user can `ota deploy <id>`).
+5. **React Native proof:** `describe` accepted by the server's `nativeV1` checker plus fixture-based release tests, and one real `ota release --platform android` on `examples/rn-app` in the device task (commit only; the engine is build 5). `poc/adapter-react-native` and `poc/adapter-expo` code is lifted with tests, not imported.
+6. **Key files:** `keys/ota-<keyId>-private.pem`, `keys/ota-<keyId>-public.pem`, `keys/ota-<keyId>-certificate.pem` (expo); `ota.json` paths are relative to the project root; `keys init` refuses if the private file for `signing.keyId` exists; `rotate --key-id <new>` writes new files. The certificate and public key are committed; the private key is git-ignored. `OTA_SIGNING_KEY` works for Expo with the committed certificate.
+7. **`--message <text>`** on `ota release` (server field exists, ≤ 1000 chars).
 
 ## 7. Approaches considered
 
