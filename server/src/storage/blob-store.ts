@@ -97,6 +97,17 @@ export class BlobStore {
     );
   }
 
+  /** The stored bytes as a stream, with their size; null when the key is absent. */
+  async stream(key: string): Promise<{ body: Readable; size: number } | null> {
+    try {
+      const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return { body: res.Body as Readable, size: Number(res.ContentLength ?? 0) };
+    } catch (err) {
+      if (isMissing(err)) return null;
+      throw err;
+    }
+  }
+
   async put(key: string, body: Buffer): Promise<void> {
     await this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body }));
   }

@@ -63,4 +63,16 @@ describe('BlobStore (SeaweedFS)', () => {
     expect(await store.exists(stagingKey(org, 'r4', 'a'))).toBe(false);
     expect(await store.exists(stagingKey(org, 'r5', 'a'))).toBe(true);
   });
+
+  test('stream returns the bytes and size; null for a missing key', async () => {
+    const key = `test/stream/${randomUUID()}`;
+    const bytes = randomBytes(70_000);
+    await store.put(key, bytes);
+    const got = await store.stream(key);
+    expect(got!.size).toBe(bytes.length);
+    const chunks: Buffer[] = [];
+    for await (const c of got!.body) chunks.push(c as Buffer);
+    expect(Buffer.concat(chunks).equals(bytes)).toBe(true);
+    expect(await store.stream(`test/stream/${randomUUID()}`)).toBeNull();
+  });
 });
