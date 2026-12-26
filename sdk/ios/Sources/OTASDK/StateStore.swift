@@ -10,7 +10,8 @@ public final class StateStore {
     /// Never throws: missing, empty, corrupt or unreadable means `.empty`.
     public func read() -> EngineState {
         guard let data = try? Data(contentsOf: file),
-              let s = try? JSONDecoder().decode(EngineState.self, from: data) else { return .empty }
+              let s = try? JSONDecoder().decode(EngineState.self, from: data),
+              s.version == EngineState.currentVersion else { return .empty }
         return s
     }
 

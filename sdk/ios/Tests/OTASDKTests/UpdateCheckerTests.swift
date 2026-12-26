@@ -64,7 +64,7 @@ final class UpdateCheckerTests: XCTestCase {
     }
 
     func testRollbackEnvelope() throws {
-        try set { $0.current = "u1"; $0.lastGood = "u1" }
+        try set { $0.current = "u1"; $0.lastGood = "u1"; $0.highestSequence = 5; $0.sequenceScope = "app_test\n1.0.0" }
         StubProtocol.enqueue(TestSigner.envelope("rollback", TestSigner.rollbackJson(sequence: 6)))
         XCTAssertEqual(checker().checkAndInstall(runningId: "u1"), .rolledBack)
         let s = store.read()
@@ -176,5 +176,89 @@ final class UpdateCheckerTests: XCTestCase {
 
     func testFaultInjectionIsNotCompiledIntoNormalBuilds() {
         XCTAssertFalse(FaultPoints.isCompiledIn)
+    }
+
+    let scope = "app_test\n1.0.0"
+
+    func seen(_ highest: Int64, _ f: (inout EngineState) -> Void = { _ in }) throws {
+        try set { $0.highestSequence = highest; $0.sequenceScope = scope; f(&$0) }
+    }
+
+    func isReplay(_ r: CheckResult) -> Bool { if case .rejected(let m) = r { return m.hasPrefix("replay") }; return false }
+
+    func testReleaseAtOrBelowTheHighestSequenceIsAReplay() throws {
+        try seen(5) { $0.current = "u1"; $0.lastGood = "u1" }
+        StubProtocol.enqueue(TestSigner.envelope("release", payload(sequence: 5)))
+        XCTAssertTrue(isReplay(checker().checkAndInstall(runningId: "u1")))
+        StubProtocol.enqueue(TestSigner.envelope("release", payload(sequence: 3)))
+        XCTAssertTrue(isReplay(checker().checkAndInstall(runningId: "u1")))
+        XCTAssertEqual(store.read().current, "u1")
+        XCTAssertEqual(StubProtocol.requests.count, 2)
+    }
+
+    func testAcceptingAReleaseRaisesTheHighestSequence() {
+        StubProtocol.enqueue(TestSigner.envelope("release", payload(sequence: 5)))
+        StubProtocol.enqueue(.init(body: bundle))
+        XCTAssertEqual(checker().checkAndInstall(runningId: nil), .installed("u2"))
+        XCTAssertEqual(store.read().highestSequence, 5)
+        XCTAssertEqual(store.read().sequenceScope, scope)
+        StubProtocol.enqueue(TestSigner.envelope("release", payload(id: "u3", sequence: 7)))
+        StubProtocol.enqueue(.init(body: bundle))
+        XCTAssertEqual(checker().checkAndInstall(runningId: "u2"), .installed("u3"))
+        XCTAssertEqual(store.read().highestSequence, 7)
+    }
+
+    func testRollbackAboveTheReleaseGoesToEmbedded() throws {
+        try seen(5) { $0.current = "u2"; $0.lastGood = "u2" }
+        StubProtocol.enqueue(TestSigner.envelope("rollback", TestSigner.rollbackJson(sequence: 6)))
+        XCTAssertEqual(checker().checkAndInstall(runningId: "u2"), .rolledBack)
+        XCTAssertNil(store.read().current)
+        XCTAssertEqual(store.read().highestSequence, 6)
+    }
+
+    func testTheSameRollbackAgainIsAQuietNoUpdate() throws {
+        try seen(6) { $0.rolledBackSequence = 6; $0.deviceId = "d-1" }
+        let before = store.read()
+        StubProtocol.enqueue(TestSigner.envelope("rollback", TestSigner.rollbackJson(sequence: 6)))
+        XCTAssertEqual(checker().checkAndInstall(runningId: nil), .noUpdate)
+        XCTAssertEqual(store.read(), before)
+    }
+
+    func testAnOlderRollbackIsAReplay() throws {
+        try seen(5) { $0.current = "u2"; $0.lastGood = "u2" }
+        StubProtocol.enqueue(TestSigner.envelope("rollback", TestSigner.rollbackJson(sequence: 4)))
+        XCTAssertTrue(isReplay(checker().checkAndInstall(runningId: "u2")))
+        XCTAssertEqual(store.read().current, "u2")
+    }
+
+    func testANewScopeResetsTheHighestSequence() throws {
+        try set { $0.highestSequence = 50; $0.sequenceScope = "app_other\n1.0.0" }
+        StubProtocol.enqueue(TestSigner.envelope("release", payload(sequence: 5)))
+        StubProtocol.enqueue(.init(body: bundle))
+        XCTAssertEqual(checker().checkAndInstall(runningId: nil), .installed("u2"))
+        XCTAssertEqual(store.read().highestSequence, 5)
+        XCTAssertEqual(store.read().sequenceScope, scope)
+    }
+
+    func testRollbackAfterAnInterruptedDownloadCleansThePartialFiles() throws {
+        let part = dir.appendingPathComponent("downloads/u2")
+        try FileManager.default.createDirectory(at: part, withIntermediateDirectories: true)
+        try Data("part".utf8).write(to: part.appendingPathComponent("main.jsbundle"))
+        try seen(5) { $0.current = "u1"; $0.lastGood = "u1" }
+        StubProtocol.enqueue(TestSigner.envelope("rollback", TestSigner.rollbackJson(sequence: 6)))
+        XCTAssertEqual(checker().checkAndInstall(runningId: "u1"), .rolledBack)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: part.path))
+    }
+
+    func testBundleURLTwiceCountsOneAttempt() {
+        var attempts = 0
+        let once = LaunchOnce { attempts += 1; return URL(fileURLWithPath: "/path/\(attempts)") }
+        XCTAssertEqual(once.get(), URL(fileURLWithPath: "/path/1"))
+        XCTAssertEqual(once.get(), URL(fileURLWithPath: "/path/1"))
+        XCTAssertEqual(attempts, 1)
+        let none = LaunchOnce { attempts += 1; return nil }
+        XCTAssertNil(none.get())
+        XCTAssertNil(none.get())
+        XCTAssertEqual(attempts, 2)
     }
 }

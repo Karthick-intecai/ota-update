@@ -34,7 +34,8 @@ final class StateStoreTests: XCTestCase {
     func testRoundTrip() throws {
         let s = EngineState(current: "u2", lastGood: "u1",
                             pending: PendingLaunch(id: "u2", startedUnhealthy: 1, handlerFailed: true),
-                            badIds: ["u0"], rolledBackSequence: 123, binaryId: "1|1.0", deviceId: "d-1")
+                            badIds: ["u0"], rolledBackSequence: 123, binaryId: "1|1.0", deviceId: "d-1",
+                            highestSequence: 7, sequenceScope: "app_test\n1.0.0")
         try store.write(s)
         XCTAssertEqual(store.read(), s)
     }
@@ -56,5 +57,19 @@ final class StateStoreTests: XCTestCase {
         XCTAssertThrowsError(try store.write(new))
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path)
         XCTAssertEqual(store.read().current, "old")
+    }
+
+    func testStateWithoutVersion2IsDiscarded() throws {
+        try FileManager.default.createDirectory(at: stateFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"current":"u1","lastGood":"u1","badIds":[],"rolledBackAtMillis":5,"binaryId":"b"}"#.utf8).write(to: stateFile)
+        XCTAssertEqual(store.read(), .empty)
+    }
+
+    func testWrittenStateCarriesVersion2() throws {
+        var s = EngineState.empty
+        s.current = "u1"
+        try store.write(s)
+        let o = try JSONSerialization.jsonObject(with: Data(contentsOf: stateFile)) as! [String: Any]
+        XCTAssertEqual(o["version"] as? Int, 2)
     }
 }

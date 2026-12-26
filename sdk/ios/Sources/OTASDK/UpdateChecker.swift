@@ -84,23 +84,31 @@ final class UpdateChecker {
         }
     }
 
+    private var scope: String { "\(config.appId)\n\(config.runtimeVersion)" }
+
+    /// The highest accepted sequence and last applied rollback, reset when the app or runtime changes.
+    private func seen(_ s: EngineState) -> (highest: Int64, rolledBack: Int64?) {
+        s.sequenceScope == scope ? (s.highestSequence, s.rolledBackSequence) : (0, nil)
+    }
+
     private func applyRollback(_ sequence: Int64) throws -> CheckResult {
         lock.lock(); defer { lock.unlock() }
         var s = store.read()
-        if let r = s.rolledBackSequence, sequence <= r { return .noUpdate }
-        s.current = nil; s.lastGood = nil; s.pending = nil; s.rolledBackSequence = sequence
+        let (highest, rolledBack) = seen(s)
+        if sequence == rolledBack { return .noUpdate }
+        if sequence <= highest { return .rejected("replay: rollback \(sequence) <= \(highest)") }
+        s.current = nil; s.lastGood = nil; s.pending = nil
+        s.rolledBackSequence = sequence; s.highestSequence = sequence; s.sequenceScope = scope
         try store.write(s)
+        try? FileManager.default.removeItem(at: store.otaDir.appendingPathComponent("downloads"))
         return .rolledBack
     }
 
     private func install(_ m: Manifest, _ payload: Data, runningId: String?) throws -> CheckResult {
         let s = store.read()
-        let currentCreated = s.current.flatMap { readInstalledManifest($0)?.createdAtMillis }
-        if s.badIds.contains(m.id) || m.id == s.current
-            || (currentCreated.map { m.createdAtMillis <= $0 } ?? false)
-            || (s.rolledBackSequence.map { m.sequence <= $0 } ?? false) {
-            return .noUpdate
-        }
+        if s.badIds.contains(m.id) || m.id == s.current { return .noUpdate }
+        let highest = seen(s).highest
+        if m.sequence <= highest { return .rejected("replay: release \(m.sequence) <= \(highest)") }
         do {
             _ = try downloader.download(m, manifestBytes: payload) { f in
                 guard let u = URL(string: f.url) else { throw URLError(.badURL) }
@@ -114,16 +122,13 @@ final class UpdateChecker {
         lock.lock(); defer { lock.unlock() }
         var now = store.read()
         now.current = m.id
+        now.highestSequence = m.sequence
+        now.sequenceScope = scope
         try store.write(now)
         FaultPoints.hit(FaultPoints.afterStateWrite)
         // Never delete the folder this process is running from (it may still be pending, not lastGood).
         cleanup(keep: Set([m.id] + [now.lastGood, runningId].compactMap { $0 }))
         return .installed(m.id)
-    }
-
-    private func readInstalledManifest(_ id: String) -> Manifest? {
-        guard let d = try? Data(contentsOf: store.otaDir.appendingPathComponent("updates/\(id)/manifest.json")) else { return nil }
-        return try? Manifest.parse(d)
     }
 
     private func cleanup(keep: Set<String>) {
