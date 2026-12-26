@@ -1,0 +1,168 @@
+import path from 'node:path';
+import type { Command } from 'commander';
+import { detectFramework } from '../adapters/index.js';
+import type { Api } from '../core/api.js';
+import {
+  CONFIG_FILE,
+  writeConfig,
+  type Framework,
+  type OtaConfig,
+  type Platform,
+} from '../core/config.js';
+import { CliError } from '../core/errors.js';
+import { apiFor } from '../core/session.js';
+import { keyPaths } from '../core/signing.js';
+import { registrations, type Ctx } from '../run.js';
+import { resolveServer } from './login.js';
+import { existsSync } from 'node:fs';
+
+interface AppView {
+  id: string;
+  slug: string;
+  name: string;
+  framework: Framework;
+  platforms: Platform[];
+}
+
+interface InitOpts {
+  server?: string;
+  org?: string;
+  project?: string;
+  app?: string;
+  create?: boolean;
+  platforms?: string;
+  force?: boolean;
+}
+
+/** The flag's value, else a prompt over `choices` (slugs), else an error naming the flag. */
+async function choose(
+  ctx: Ctx,
+  flag: string | undefined,
+  what: string,
+  choices: () => Promise<string[]>,
+): Promise<string> {
+  if (flag) return flag;
+  if (!ctx.io.prompt) throw new CliError(`Pass --${what} <slug> (no terminal to ask in).`);
+  const list = await choices();
+  if (list.length === 0 && what !== 'app')
+    throw new CliError(`You have no ${what}s yet. Create one in the dashboard first.`);
+  const answer = await ctx.io.prompt(`Which ${what}?`, list);
+  if (!answer) throw new CliError(`No ${what} chosen.`);
+  return answer;
+}
+
+function parsePlatforms(value: string | undefined): Platform[] {
+  if (!value) return ['android', 'ios'];
+  const list = value.split(',').map((p) => p.trim());
+  for (const p of list)
+    if (p !== 'android' && p !== 'ios')
+      throw new CliError(`Unknown platform "${p}" (use android, ios).`);
+  return [...new Set(list)] as Platform[];
+}
+
+async function findOrCreateApp(
+  api: Api,
+  base: string,
+  slug: string,
+  framework: Framework,
+  opts: InitOpts,
+): Promise<AppView> {
+  const existing = (await api.get<AppView[]>(`${base}/apps`)).find((a) => a.slug === slug);
+  if (existing) {
+    if (existing.framework !== framework) {
+      throw new CliError(
+        `App "${slug}" is a ${existing.framework} app, but this folder is ${framework}.`,
+      );
+    }
+    return existing;
+  }
+  if (!opts.create)
+    throw new CliError(`No app "${slug}" in this project. Add --create to create it.`);
+  return api.post<AppView>(`${base}/apps`, {
+    name: slug,
+    slug,
+    framework,
+    platforms: parsePlatforms(opts.platforms),
+  });
+}
+
+function expoBlock(server: string, app: AppView, keyId: string): string {
+  return [
+    '"updates": {',
+    `  "url": "${server}/v1/expo/${app.id}/manifest",`,
+    `  "codeSigningCertificate": "./${keyPaths(keyId).certificate}",`,
+    `  "codeSigningMetadata": { "keyid": "${keyId}", "alg": "rsa-v1_5-sha256" }`,
+    '},',
+    '"runtimeVersion": "1.0.0"',
+  ].join('\n');
+}
+
+async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
+  const dir = path.resolve(ctx.io.cwd);
+  if (existsSync(path.join(dir, CONFIG_FILE)) && !opts.force) {
+    throw new CliError(`${path.join(dir, CONFIG_FILE)} already exists. Use --force to replace it.`);
+  }
+  const framework = await detectFramework(dir);
+  if (!framework)
+    throw new CliError(
+      `${dir} is not an Expo or React Native app (no expo or react-native in package.json).`,
+    );
+  const server = await resolveServer(ctx, opts.server);
+  const { api } = apiFor(ctx, server);
+
+  const org = await choose(ctx, opts.org, 'org', async () =>
+    (await api.get<{ slug: string }[]>('/v1/orgs')).map((o) => o.slug),
+  );
+  const project = await choose(ctx, opts.project, 'project', async () =>
+    (await api.get<{ slug: string }[]>(`/v1/orgs/${org}/projects`)).map((p) => p.slug),
+  );
+  const base = `/v1/orgs/${encodeURIComponent(org)}/projects/${encodeURIComponent(project)}`;
+  const slug = await choose(ctx, opts.app, 'app', async () =>
+    (await api.get<AppView[]>(`${base}/apps`)).map((a) => a.slug),
+  );
+  const app = await findOrCreateApp(api, base, slug, framework, opts);
+
+  const keyId = 'main';
+  const paths = keyPaths(keyId);
+  const config: OtaConfig = {
+    server,
+    org,
+    project,
+    app: app.slug,
+    framework,
+    platforms: app.platforms,
+    signing: {
+      keyId,
+      privateKey: paths.privateKey,
+      ...(framework === 'expo' && { certificate: paths.certificate }),
+    },
+  };
+  const file = await writeConfig(dir, config, { force: opts.force });
+  ctx.io.err(`Wrote ${file} for ${framework} app "${app.slug}" (${app.platforms.join(', ')}).`);
+  ctx.io.err('Next: `ota keys init` creates the signing key.');
+  if (framework === 'expo') {
+    ctx.io.err('Then put this in the "expo" section of app.json (or app.config):');
+    ctx.io.out(expoBlock(server, app, keyId));
+    ctx.io.err(
+      'After changing it, run `npx expo prebuild` and make a new build: the URL is baked into the native app.',
+    );
+  } else {
+    ctx.io.err(
+      `The React Native engine (build 5) will need: server ${server}, app id ${app.id}, and ${paths.publicKey} in the app.`,
+    );
+  }
+}
+
+registrations.push((program: Command, action) => {
+  program
+    .command('init')
+    .description('Connect this app folder to an app on the OTA server (writes ota.json)')
+    .option('--server <url>', 'the OTA server (default: OTA_SERVER)')
+    .option('--org <slug>', 'organization')
+    .option('--project <slug>', 'project')
+    .option('--app <slug>', 'app')
+    .option('--create', 'create the app if it does not exist')
+    .option('--platforms <list>', 'platforms for a new app (default android,ios)')
+    .option('--force', 'replace an existing ota.json')
+    .action(action(async (ctx, opts: InitOpts) => init(ctx, opts)));
+});
