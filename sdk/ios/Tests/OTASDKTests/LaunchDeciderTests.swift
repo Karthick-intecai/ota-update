@@ -16,14 +16,14 @@ final class LaunchDeciderTests: XCTestCase {
         let d = updatesDir.appendingPathComponent(id)
         try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         try Data(count: writeBytes).write(to: d.appendingPathComponent("main.jsbundle"))
-        manifests[id] = Manifest(id: id, createdAtMillis: 0, runtimeVersion: "poc-2", platform: "ios",
-                                 launchAsset: ManifestFile(path: "main.jsbundle", sha256: "00", size: size), assets: [])
+        manifests[id] = Manifest(id: id, createdAtMillis: 0, runtimeVersion: "poc-2", platform: "ios", sequence: 1,
+                                 launchAsset: ManifestFile(path: "main.jsbundle", sha256: "00", size: size, url: "http://unused.invalid/00"), assets: [])
     }
 
     func state(current: String? = nil, lastGood: String? = nil, pending: PendingLaunch? = nil,
                bad: Set<String> = []) -> EngineState {
         EngineState(current: current, lastGood: lastGood, pending: pending, badIds: bad,
-                    rolledBackAtMillis: nil, binaryId: bin)
+                    rolledBackSequence: nil, binaryId: bin)
     }
 
     func decide(_ s: EngineState, binaryId: String? = nil) -> LaunchDecision {

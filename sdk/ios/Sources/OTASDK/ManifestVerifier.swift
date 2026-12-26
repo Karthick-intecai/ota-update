@@ -3,7 +3,7 @@ import Foundation
 
 public enum Verified: Equatable {
     case update(Manifest)
-    case rollBackToEmbedded(createdAtMillis: Int64)
+    case rollBackToEmbedded(sequence: Int64)
 }
 
 public struct VerificationError: Error, CustomStringConvertible {
@@ -29,11 +29,15 @@ public enum ManifestVerifier {
         guard let obj = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any] else {
             throw VerificationError(description: "payload is not JSON")
         }
-        if obj["type"] as? String == "rollBackToEmbedded" {
-            guard let c = obj["createdAt"] as? String, let ms = try? Manifest.parseIso(c) else {
-                throw VerificationError(description: "bad directive")
+        if let type = obj["type"] {
+            guard type as? String == "rollBackToEmbedded" else { throw VerificationError(description: "unknown directive") }
+            guard let n = obj["sequence"] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(),
+                  let p = obj["platform"] as? String, let rv = obj["runtimeVersion"] as? String else {
+                throw VerificationError(description: "bad rollback")
             }
-            return .rollBackToEmbedded(createdAtMillis: ms)
+            guard p == platform else { throw VerificationError(description: "rollback is for \(p)") }
+            guard rv == runtimeVersion else { throw VerificationError(description: "rollback is for runtime \(rv)") }
+            return .rollBackToEmbedded(sequence: n.int64Value)
         }
         let m: Manifest
         do { m = try Manifest.parse(payload) } catch { throw VerificationError(description: "bad manifest: \(error)") }

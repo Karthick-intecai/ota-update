@@ -34,7 +34,7 @@ final class StateStoreTests: XCTestCase {
     func testRoundTrip() throws {
         let s = EngineState(current: "u2", lastGood: "u1",
                             pending: PendingLaunch(id: "u2", startedUnhealthy: 1, handlerFailed: true),
-                            badIds: ["u0"], rolledBackAtMillis: 123, binaryId: "1|1.0")
+                            badIds: ["u0"], rolledBackSequence: 123, binaryId: "1|1.0", deviceId: "d-1")
         try store.write(s)
         XCTAssertEqual(store.read(), s)
     }

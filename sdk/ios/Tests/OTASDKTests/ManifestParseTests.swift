@@ -3,7 +3,7 @@ import XCTest
 
 final class ManifestParseTests: XCTestCase {
     private func cases(_ key: String) throws -> [[String: Any]] {
-        try Vectors.json("unsafe-manifests.json")[key] as! [[String: Any]]
+        try Vectors.json("unsafe-manifests-native-v1.json")[key] as! [[String: Any]]
     }
 
     func testAcceptsTheValidCases() throws {

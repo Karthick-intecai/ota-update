@@ -24,7 +24,7 @@ final class CheckSerializationTests: XCTestCase {
     func testTwoChecksStartedTogetherNeverOverlap() {
         // The launch check and the bridge's checkForUpdate() use separate checker instances.
         let dir = tempDir()
-        let config = OTAConfig(serverURL: URL(string: "http://stub.local")!, runtimeVersion: "poc-2",
+        let config = OTAConfig(serverURL: URL(string: "http://stub.local")!, appId: "app_test", runtimeVersion: "1.0.0",
                                publicKey: TestSigner.publicKey)
         let group = DispatchGroup()
         for _ in 0..<2 {

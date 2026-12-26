@@ -5,9 +5,9 @@ final class HealthTransitionTests: XCTestCase {
     private let pendingA = PendingLaunch(id: "A", startedUnhealthy: 1, handlerFailed: false)
 
     private func state(current: String? = nil, lastGood: String? = nil, pending: PendingLaunch? = nil,
-                       rolledBackAt: Int64? = nil) -> EngineState {
+                       rolledBackSequence: Int64? = nil) -> EngineState {
         var s = EngineState.empty
-        s.current = current; s.lastGood = lastGood; s.pending = pending; s.rolledBackAtMillis = rolledBackAt
+        s.current = current; s.lastGood = lastGood; s.pending = pending; s.rolledBackSequence = rolledBackSequence
         return s
     }
 
@@ -22,7 +22,7 @@ final class HealthTransitionTests: XCTestCase {
     }
 
     func testNothingChangesAfterAServerRollback() {
-        XCTAssertNil(HealthTransition.healthy(state(rolledBackAt: 5), id: "A"))
+        XCTAssertNil(HealthTransition.healthy(state(rolledBackSequence: 5), id: "A"))
     }
 
     func testNothingChangesWhenAlreadyLastGood() {

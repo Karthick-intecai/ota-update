@@ -16,10 +16,10 @@ final class UpdateDownloader {
 
     /// Returns updates/<id>. Same contract as the Kotlin engine: resume with Range, delete a file that
     /// fails its hash (never resumed) and throw HashMismatchError, leave updates/ untouched otherwise.
-    func download(_ m: Manifest, manifestBytes: Data, assetURL: (ManifestFile) -> URL) throws -> URL {
+    func download(_ m: Manifest, manifestBytes: Data, assetURL: (ManifestFile) throws -> URL) throws -> URL {
         let dl = otaDir.appendingPathComponent("downloads/\(m.id)")
         try fm.createDirectory(at: dl, withIntermediateDirectories: true)
-        for f in m.files { try fetch(f, to: dl.appendingPathComponent(f.path), from: assetURL(f)) }
+        for f in m.files { try fetch(f, to: dl.appendingPathComponent(f.path), from: try assetURL(f)) }
         FaultPoints.hit(FaultPoints.afterDownload)
         for f in m.files {
             let file = dl.appendingPathComponent(f.path)

@@ -61,10 +61,21 @@ enum TestSigner {
     static func sha256(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
 
     static func manifestJson(id: String, createdAt: String, files: [(String, Data)],
-                             platform: String = "ios", runtime: String = "poc-2") -> Data {
-        func f(_ p: (String, Data)) -> [String: Any] { ["path": p.0, "sha256": sha256(p.1), "size": p.1.count] }
+                             platform: String = "ios", runtime: String = "1.0.0", sequence: Int64 = 5,
+                             urlFor: (String) -> String = { "http://unused.invalid/\($0)" }) -> Data {
+        func f(_ p: (String, Data)) -> [String: Any] {
+            let sha = sha256(p.1)
+            return ["path": p.0, "sha256": sha, "size": p.1.count, "url": urlFor(sha)]
+        }
         let o: [String: Any] = ["id": id, "createdAt": createdAt, "runtimeVersion": runtime, "platform": platform,
-                                "launchAsset": f(files[0]), "assets": files.dropFirst().map(f)]
+                                "sequence": sequence, "launchAsset": f(files[0]), "assets": files.dropFirst().map(f)]
+        return try! JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])
+    }
+
+    static func rollbackJson(sequence: Int64 = 6, platform: String = "ios", runtime: String = "1.0.0") -> Data {
+        let o: [String: Any] = ["type": "rollBackToEmbedded", "id": "33333333-3333-4333-8333-333333333333",
+                                "sequence": sequence, "commitTime": "2026-12-09T00:00:00.000Z",
+                                "runtimeVersion": runtime, "platform": platform]
         return try! JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])
     }
 
