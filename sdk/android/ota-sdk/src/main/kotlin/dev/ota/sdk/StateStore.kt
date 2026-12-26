@@ -12,6 +12,10 @@ class StateStore(
 ) {
     private val file = File(otaDir, "state.json")
 
+    private companion object {
+        const val VERSION = 2
+    }
+
     /** Never throws: a missing, empty, corrupt or unreadable file reads as [EngineState.EMPTY]. */
     fun read(): EngineState =
         try {
@@ -50,9 +54,15 @@ class StateStore(
             put("rolledBackSequence", s.rolledBackSequence ?: JSONObject.NULL)
             put("binaryId", s.binaryId ?: JSONObject.NULL)
             put("deviceId", s.deviceId ?: JSONObject.NULL)
+            put("highestSequence", s.highestSequence)
+            put("sequenceScope", s.sequenceScope ?: JSONObject.NULL)
+            put("version", VERSION)
         }
 
     private fun decode(o: JSONObject): EngineState {
+        // POC 2 state (no version) is discarded: no real installs exist yet (spec §6.6 answer 6).
+        if (o.optInt("version", 0) != VERSION) return EngineState.EMPTY
+
         fun str(k: String) = if (o.isNull(k)) null else o.getString(k)
         val p = if (o.isNull("pending")) null else o.getJSONObject("pending")
         val bad = o.getJSONArray("badIds")
@@ -64,6 +74,8 @@ class StateStore(
             rolledBackSequence = if (o.isNull("rolledBackSequence")) null else o.getLong("rolledBackSequence"),
             binaryId = str("binaryId"),
             deviceId = if (o.has("deviceId")) str("deviceId") else null,
+            highestSequence = o.optLong("highestSequence", 0),
+            sequenceScope = if (o.has("sequenceScope")) str("sequenceScope") else null,
         )
     }
 }

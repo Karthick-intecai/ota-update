@@ -94,11 +94,29 @@ class UpdateChecker(
         }
     }
 
+    private val scope get() = "${config.appId}\n${config.runtimeVersion}"
+
+    /** The highest accepted sequence and last applied rollback, reset when the app or runtime changes. */
+    private fun seen(s: EngineState): Pair<Long, Long?> =
+        if (s.sequenceScope == scope) s.highestSequence to s.rolledBackSequence else 0L to null
+
     private fun applyRollback(sequence: Long): CheckResult =
         synchronized(lock) {
             val s = store.read()
-            if (s.rolledBackSequence != null && sequence <= s.rolledBackSequence) return CheckResult.NoUpdate
-            store.write(s.copy(current = null, lastGood = null, pending = null, rolledBackSequence = sequence))
+            val (highest, rolledBack) = seen(s)
+            if (sequence == rolledBack) return CheckResult.NoUpdate
+            if (sequence <= highest) return CheckResult.Rejected("replay: rollback $sequence <= $highest")
+            store.write(
+                s.copy(
+                    current = null,
+                    lastGood = null,
+                    pending = null,
+                    rolledBackSequence = sequence,
+                    highestSequence = sequence,
+                    sequenceScope = scope,
+                ),
+            )
+            File(store.otaDir, "downloads").listFiles()?.forEach { it.deleteRecursively() }
             CheckResult.RolledBack
         }
 
@@ -108,14 +126,9 @@ class UpdateChecker(
         runningId: String?,
     ): CheckResult {
         val s = store.read()
-        val currentCreated = s.current?.let { readInstalledManifest(it)?.createdAtMillis }
-        if (m.id in s.badIds ||
-            m.id == s.current ||
-            (currentCreated != null && m.createdAtMillis <= currentCreated) ||
-            (s.rolledBackSequence != null && m.sequence <= s.rolledBackSequence)
-        ) {
-            return CheckResult.NoUpdate
-        }
+        if (m.id in s.badIds || m.id == s.current) return CheckResult.NoUpdate
+        val (highest, _) = seen(s)
+        if (m.sequence <= highest) return CheckResult.Rejected("replay: release ${m.sequence} <= $highest")
         try {
             downloader.download(m, payload) { f -> f.url }
         } catch (e: HashMismatchException) {
@@ -125,7 +138,7 @@ class UpdateChecker(
         FaultPoints.hit(FaultPoints.AFTER_RENAME_BEFORE_STATE)
         synchronized(lock) {
             val now = store.read()
-            store.write(now.copy(current = m.id))
+            store.write(now.copy(current = m.id, highestSequence = m.sequence, sequenceScope = scope))
             FaultPoints.hit(FaultPoints.AFTER_STATE_WRITE)
             // Never delete the folder this process is running from (it may still be pending, not lastGood).
             cleanup(setOfNotNull(m.id, now.lastGood, runningId))
@@ -136,9 +149,6 @@ class UpdateChecker(
     // java.util.Base64 needs API 26; minSdk is 24, so use Kotlin's pure implementation.
     @OptIn(ExperimentalEncodingApi::class)
     private fun decodeB64(s: String): ByteArray = Base64.Default.decode(s)
-
-    private fun readInstalledManifest(id: String): Manifest? =
-        runCatching { Manifest.parse(File(store.otaDir, "updates/$id/manifest.json").readText()) }.getOrNull()
 
     private fun cleanup(keep: Set<String>) {
         File(store.otaDir, "updates").listFiles()?.filter { it.name !in keep }?.forEach { it.deleteRecursively() }

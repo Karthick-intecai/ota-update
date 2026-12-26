@@ -144,12 +144,72 @@ class UpdateCheckerTest {
         assertTrue(checker().checkAndInstall(null) is CheckResult.Rejected)
     }
 
-    @Test fun olderCreatedAtIsIgnored() {
-        installed("u1", "2026-12-05T00:00:00.000Z")
-        store.write(EngineState.EMPTY.copy(current = "u1", lastGood = "u1"))
-        server.enqueue(TestSigner.envelope("release", payload()))
-        assertEquals(CheckResult.NoUpdate, checker().checkAndInstall("u1"))
-        assertEquals(1, server.requestCount)
+    private val scope = "app_test\n1.0.0"
+
+    private fun seen(highest: Long) = EngineState.EMPTY.copy(highestSequence = highest, sequenceScope = scope)
+
+    @Test fun releaseAtOrBelowTheHighestSequenceIsAReplay() {
+        store.write(seen(5).copy(current = "u1", lastGood = "u1"))
+        server.enqueue(TestSigner.envelope("release", payload(sequence = 5)))
+        val r = checker().checkAndInstall("u1")
+        assertTrue(r.toString(), r is CheckResult.Rejected && r.reason.startsWith("replay"))
+        server.enqueue(TestSigner.envelope("release", payload(sequence = 3)))
+        assertTrue(checker().checkAndInstall("u1") is CheckResult.Rejected)
+        assertEquals("u1", store.read().current)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun acceptingAReleaseRaisesTheHighestSequence() {
+        server.enqueue(TestSigner.envelope("release", payload(sequence = 5)))
+        server.enqueue(bytesResponse(bundle))
+        assertEquals(CheckResult.Installed("u2"), checker().checkAndInstall(null))
+        assertEquals(5L, store.read().highestSequence)
+        assertEquals(scope, store.read().sequenceScope)
+        server.enqueue(TestSigner.envelope("release", payload(id = "u3", sequence = 7)))
+        server.enqueue(bytesResponse(bundle))
+        assertEquals(CheckResult.Installed("u3"), checker().checkAndInstall("u2"))
+        assertEquals(7L, store.read().highestSequence)
+    }
+
+    @Test fun rollbackAboveTheReleaseGoesToEmbedded() {
+        store.write(seen(5).copy(current = "u2", lastGood = "u2"))
+        server.enqueue(TestSigner.envelope("rollback", TestSigner.rollbackJson(sequence = 6)))
+        assertEquals(CheckResult.RolledBack, checker().checkAndInstall("u2"))
+        assertNull(store.read().current)
+        assertEquals(6L, store.read().highestSequence)
+    }
+
+    @Test fun theSameRollbackAgainIsAQuietNoUpdate() {
+        store.write(seen(6).copy(rolledBackSequence = 6))
+        val before = store.read()
+        server.enqueue(TestSigner.envelope("rollback", TestSigner.rollbackJson(sequence = 6)))
+        assertEquals(CheckResult.NoUpdate, checker().checkAndInstall(null))
+        assertEquals(before.copy(deviceId = store.read().deviceId), store.read())
+    }
+
+    @Test fun anOlderRollbackIsAReplay() {
+        store.write(seen(5).copy(current = "u2", lastGood = "u2"))
+        server.enqueue(TestSigner.envelope("rollback", TestSigner.rollbackJson(sequence = 4)))
+        val r = checker().checkAndInstall("u2")
+        assertTrue(r.toString(), r is CheckResult.Rejected && r.reason.startsWith("replay"))
+        assertEquals("u2", store.read().current)
+    }
+
+    @Test fun aNewScopeResetsTheHighestSequence() {
+        store.write(EngineState.EMPTY.copy(highestSequence = 50, sequenceScope = "app_other\n1.0.0"))
+        server.enqueue(TestSigner.envelope("release", payload(sequence = 5)))
+        server.enqueue(bytesResponse(bundle))
+        assertEquals(CheckResult.Installed("u2"), checker().checkAndInstall(null))
+        assertEquals(5L, store.read().highestSequence)
+        assertEquals(scope, store.read().sequenceScope)
+    }
+
+    @Test fun rollbackAfterAnInterruptedDownloadCleansThePartialFiles() {
+        File(tmp.root, "downloads/u2").apply { mkdirs() }.resolve("index.android.bundle").writeText("part")
+        store.write(seen(5).copy(current = "u1", lastGood = "u1"))
+        server.enqueue(TestSigner.envelope("rollback", TestSigner.rollbackJson(sequence = 6)))
+        assertEquals(CheckResult.RolledBack, checker().checkAndInstall("u1"))
+        assertFalse(File(tmp.root, "downloads/u2").exists())
     }
 
     @Test fun badIdIsIgnored() {
@@ -159,7 +219,7 @@ class UpdateCheckerTest {
     }
 
     @Test fun rollbackClearsCurrentAndLastGoodAndRecordsItsSequence() {
-        store.write(EngineState.EMPTY.copy(current = "u1", lastGood = "u1"))
+        store.write(seen(5).copy(current = "u1", lastGood = "u1"))
         server.enqueue(TestSigner.envelope("rollback", TestSigner.rollbackJson(sequence = 6)))
         assertEquals(CheckResult.RolledBack, checker().checkAndInstall("u1"))
         val s = store.read()

@@ -17,6 +17,10 @@ data class EngineState(
     val binaryId: String?,
     /** A random per-install id sent with each check: the server's rollout bucket input. */
     val deviceId: String? = null,
+    /** The highest signed sequence accepted (release or rollback) within [sequenceScope]. */
+    val highestSequence: Long = 0,
+    /** `"<appId>\n<runtimeVersion>"` the sequence numbers belong to; a change resets them. */
+    val sequenceScope: String? = null,
 ) {
     companion object {
         val EMPTY = EngineState(null, null, null, emptySet(), null, null)
