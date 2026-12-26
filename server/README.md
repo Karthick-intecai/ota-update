@@ -116,6 +116,25 @@ open. It needs the `bsdiff` command (`brew install bsdiff`; on Debian/Ubuntu `ap
 Set `PATCH_WORKER=off` in `infra/.env` to run the API without it. Tests never start it; they call
 `PatchWorker.runOnce()` directly.
 
+## Expo apps
+
+A stock `expo-updates` app (SDK 49+, Expo Updates protocol v1) updates from this server once its app config points here:
+
+```ts
+updates: {
+  url: '<OTA_PUBLIC_URL>/v1/expo/<app public id>/manifest',
+  // Optional: <environment> or <environment>/<channel>. Default: production/default.
+  requestHeaders: { 'expo-channel-name': 'staging/beta' },
+  // Signing is required: the certificate for the app's RSA key, and its key name.
+  codeSigningCertificate: './keys/certificate.pem',
+  codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
+},
+```
+
+- **Replies:** a new release is the stored signed manifest; a rolled-back deployment is the stored signed `rollBackToEmbedded` directive; nothing to do is an empty `204`. The server never signs.
+- **Files:** `GET /v1/assets/<app public id>/<sha256>` serves files of the app's committed releases (`404` otherwise). With `A-IM: bsdiff` and `expo-current-update-id`, the launch file comes as a `226` bsdiff patch when the patch worker built one.
+- **Rate limits (in memory, per API process):** 60 manifest checks a minute per device (`EAS-Client-ID`), 600 per client address, 600 file downloads a minute per address; then `429` with `retry-after`. Behind a proxy, set `OTA_TRUST_PROXY` so the client address is the real one, or every device shares the proxy's limit.
+
 ## Checks
 
 ```sh
