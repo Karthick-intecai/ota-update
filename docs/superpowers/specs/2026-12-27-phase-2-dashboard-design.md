@@ -147,3 +147,43 @@ library.
 
 Component structure, exact Tailwind classes, the funnel bar styling, empty and loading states,
 how the org switcher remembers the last org (local storage is fine).
+
+## 8. Settled after the builder check (the builder's questions; my calls unless noted)
+
+1. **Unknown "current" ids.** A `currentReleaseId` that isn't a committed release of this app,
+   platform and runtime (Expo's embedded update id, garbage, another app's release) records nothing
+   as running, exactly as `lookup` already ignores it.
+2. **Failed, precisely.** A device with a `running_at` row for release R gets `failed_at` when a later
+   check of the same app, platform and runtime reports anything other than R or a newer release
+   (an older release, the embedded bundle, an unknown id), while R is still the current release of
+   a deployment for that platform and runtime and that deployment is not rolled back. That is the
+   engine falling back on its own (to its last good update or to the built-in bundle). A server
+   rollback, or a newer release, never marks R failed.
+3. **Offered** counts only answers that carry that release (kind `release`). No-update answers,
+   rollbacks and devices outside the rollout percentage record nothing as offered.
+4. **Where writes happen.** In the device route, inside the same `withTenant` transaction right
+   after `lookup`, wrapped in a savepoint: a recording error is logged and rolled back to the
+   savepoint, and the device still gets its answer. No separate org context is needed.
+5. **Downloads.** The asset route counts a request when the file it serves (200, or a 226 patch,
+   which counts for the patch's target) is the `launch` file of a committed release of that app,
+   found in `release_files` by (org, app, sha256, role = launch), newest committed release of that
+   platform. Counted even if the requesting device was never offered it: it is a download count,
+   labelled as such. An index on `release_files (app_id, sha256)` keeps it cheap if one isn't there.
+6. **All of an app's deployments** come from a new route `GET .../apps/:app/deployments` (`org.read`)
+   returning every deployment with its environment and channel names. The release detail page
+   filters that list by release id. No call per channel.
+7. **Hosting layout (for build 7, beta operations):** the dashboard and the API must be on the same
+   site (e.g. `app.<domain>` and `api.<domain>`), because the session cookie is `SameSite=Lax` on the
+   API's origin. Locally, `localhost:3000` and `localhost:4000` are the same site. A proxy is not
+   needed for this build.
+8. **Signed-out visits.** Next's middleware can't see the API's cookie, so pages call `/v1/me` and
+   redirect to `/sign-in?next=…` on 401; a short loading state is acceptable.
+9. **Who sees the funnel:** every org member (`org.read`). Device ids are opaque install ids. Both new
+   tables (`release_devices`, `release_downloads`) are cleaned after 90 days (by `offered_at` and by
+   `day`).
+10. **Smaller:** the release list has "Load more" (it already pages with `nextCursor`); the list's
+    funnel numbers come from one batched query per page; `/` picks the stored last org, else the
+    first org by name; both new tables get a migration and an RLS policy (forced RLS, as every tenant
+    table); the production rollback dialog asks for the channel's name (its slug) to be typed.
+11. **CI token form** takes what the API takes: name, expiry in days (1–365), and per environment the
+    actions `read` / `publish`.
