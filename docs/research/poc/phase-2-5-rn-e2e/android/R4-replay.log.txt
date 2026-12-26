@@ -1,0 +1,10 @@
+--- launch 1
+12-26 20:04:37.455  6579  6579 I OTA     : OTA_LAUNCH id=3bced268-dba6-45c0-9234-dfa390443a7d pending=null
+12-26 20:04:37.534  6579  6627 I OTA     : OTA_CHECK result=Rejected(reason=replay: release 2 <= 4)
+12-26 20:04:37.738  6579  6635 I ReactNativeJS: Running "OtaRnExample"
+12-26 20:04:37.866  6579  6637 I OTA     : OTA_RENDERED id=3bced268-dba6-45c0-9234-dfa390443a7d
+--- launch 2
+12-26 20:04:49.121  6809  6809 I OTA     : OTA_LAUNCH id=3bced268-dba6-45c0-9234-dfa390443a7d pending=null
+12-26 20:04:49.308  6809  6843 I OTA     : OTA_CHECK result=Rejected(reason=replay: release 2 <= 4)
+12-26 20:04:49.516  6809  6855 I ReactNativeJS: Running "OtaRnExample"
+12-26 20:04:49.668  6809  6861 I OTA     : OTA_RENDERED id=3bced268-dba6-45c0-9234-dfa390443a7d

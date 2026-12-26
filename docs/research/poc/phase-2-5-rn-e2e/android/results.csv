@@ -1,0 +1,6 @@
+experiment,result,launches,release_id,rendered,evidence
+R0-embedded,PASS,1,embedded,embedded,docs/research/poc/phase-2-5-rn-e2e/android/R0-embedded.png
+R1-release,PASS,2,8eb7876c-d314-4908-be2d-c653d9ba1cad,8eb7876c-d314-4908-be2d-c653d9ba1cad,docs/research/poc/phase-2-5-rn-e2e/android/R1-release.png
+R2-rollback,PASS,2,embedded,embedded,docs/research/poc/phase-2-5-rn-e2e/android/R2-rollback.png
+R3-release,PASS,2,3bced268-dba6-45c0-9234-dfa390443a7d,3bced268-dba6-45c0-9234-dfa390443a7d,docs/research/poc/phase-2-5-rn-e2e/android/R3-release.png
+R4-replay,PASS,2,3bced268-dba6-45c0-9234-dfa390443a7d,3bced268-dba6-45c0-9234-dfa390443a7d (replay rejected: yes),docs/research/poc/phase-2-5-rn-e2e/android/R4-replay.png

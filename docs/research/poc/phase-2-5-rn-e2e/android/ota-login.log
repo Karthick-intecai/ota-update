@@ -1,0 +1,4 @@
+Open http://localhost:3000/device?user_code=7C9W-XNSQ
+and check that it shows the code 7C9W-XNSQ.
+Waiting for approval…
+Logged in to http://localhost:4000.
