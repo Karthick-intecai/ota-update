@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, sign } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Permission } from '../../src/authz/permissions';
 import type { CiScope, EnvName, Role } from '../../src/authz/principal';
@@ -22,7 +22,8 @@ import {
 } from '../../src/db/schema';
 import { newPublicId } from '../../src/ids';
 import { DeviceService } from '../../src/tokens/device.service';
-import { ed25519 } from '../fixtures/keys';
+import { ed25519, rsa2048 } from '../fixtures/keys';
+import { expoDescription, expoRollback } from './signing';
 import type { TestApp } from './app';
 import { appDb, ownerDb } from './db';
 import { bearer, makeOrg, makePat, makeUser } from './fixtures';
@@ -157,6 +158,60 @@ async function asOwner<T>(w: World, org: OrgKey, path: string, body?: object): P
   const res = await request(w.t, path, { body, cookie: w[org].users.owner.cookie });
   if (res.status >= 300) throw new Error(`setup ${path}: ${res.status} ${await res.text()}`);
   return (await res.json()) as T;
+}
+
+/** A one-file draft of the org's `shop/customer` app (expo), opened and uploaded as the owner. */
+async function openUploadedDraft(w: World, org: OrgKey): Promise<{ id: string; commit: object }> {
+  const body = randomBytes(32);
+  const sha256 = createHash('sha256').update(body).digest('hex');
+  const file = {
+    path: 'index.bundle',
+    role: 'launch',
+    sha256,
+    size: body.length,
+    contentType: 'application/javascript',
+  };
+  const d = await asOwner<{
+    id: string;
+    sequence: number;
+    createdAt: string;
+    assetBaseUrl: string;
+    uploads: { url: string; headers: Record<string, string> }[];
+  }>(w, org, `${appUrl(w, org)}/releases`, {
+    platform: 'android',
+    runtimeVersion: '1',
+    files: [file],
+  });
+  for (const u of d.uploads) {
+    const res = await fetch(u.url, {
+      method: 'PUT',
+      body: new Uint8Array(body),
+      headers: u.headers,
+    });
+    if (!res.ok) throw new Error(`upload ${res.status}`);
+  }
+  const facts = {
+    releaseId: d.id,
+    sequence: d.sequence,
+    createdAt: new Date(d.createdAt),
+    runtimeVersion: '1',
+    platform: 'android' as const,
+    assetBaseUrl: d.assetBaseUrl,
+    files: [{ ord: 0, ...file, role: 'launch' as const }],
+  };
+  const signBytes = (b: Buffer) => sign('sha256', b, rsa2048().privateKey).toString('base64');
+  const description = expoDescription(facts);
+  const rollback = expoRollback(facts);
+  return {
+    id: d.id,
+    commit: {
+      keyId: 'expo',
+      description: description.toString('base64'),
+      descriptionSignature: signBytes(description),
+      rollback: rollback.toString('base64'),
+      rollbackSignature: signBytes(rollback),
+    },
+  };
 }
 
 async function setRole(orgId: string, userId: string, role: Role): Promise<void> {
@@ -471,6 +526,52 @@ export const ROUTES: RouteCase[] = [
   },
   {
     method: 'POST',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/releases',
+    path: (w, org) => `${appUrl(w, org)}/releases`,
+    body: () => ({
+      platform: 'android',
+      runtimeVersion: '1',
+      files: [
+        {
+          path: 'index.bundle',
+          role: 'launch',
+          sha256: createHash('sha256').update(unique('bundle')).digest('hex'),
+          size: 10,
+          contentType: 'application/javascript',
+        },
+      ],
+    }),
+    permission: 'release.create',
+  },
+  {
+    method: 'POST',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/releases/:id/commit',
+    path: (w, org) => `${appUrl(w, org)}/releases/${w.scratch.release}/commit`,
+    body: (w) => JSON.parse(w.scratch.commit!) as object,
+    permission: 'release.create',
+    prepare: async (w, org) => {
+      const d = await openUploadedDraft(w, org);
+      w.scratch.release = d.id;
+      w.scratch.commit = JSON.stringify(d.commit);
+    },
+  },
+  {
+    method: 'GET',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/releases',
+    path: (w, org) => `${appUrl(w, org)}/releases`,
+    permission: 'org.read',
+  },
+  {
+    method: 'GET',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/releases/:id',
+    path: (w, org) => `${appUrl(w, org)}/releases/${w.scratch.release}`,
+    permission: 'org.read',
+    prepare: async (w, org) => {
+      w.scratch.release = (await openUploadedDraft(w, org)).id;
+    },
+  },
+  {
+    method: 'POST',
     pattern: '/v1/orgs/:org/projects/:project/ci-tokens',
     path: (w, org) => `${projectUrl(w, org)}/ci-tokens`,
     body: () => newCiTokenBody(),
@@ -600,6 +701,11 @@ async function buildOrg(w: World, key: OrgKey): Promise<WorldOrg> {
     await asOwner(w, key, `${base}/${project}/apps`, newAppBody('customer'));
     const appBase = `${base}/${project}/apps/customer`;
     const keyRow = await asOwner<{ id: string }>(w, key, `${appBase}/keys`, newKeyBody('main'));
+    await asOwner(w, key, `${appBase}/keys`, {
+      algorithm: 'rsa-v1_5-sha256',
+      keyId: 'expo',
+      publicKey: rsa2048().publicPem,
+    });
     return { project, app: 'customer', keyId: keyRow.id };
   };
   org.catalog = await makeCatalog('shop');
