@@ -27,6 +27,10 @@ import { DeploymentsController } from './deployments/deployments.controller';
 import { DeploymentsService } from './deployments/deployments.service';
 import { ReleasesController } from './releases/releases.controller';
 import { ReleasesService } from './releases/releases.service';
+import { AssetsController } from './delivery/assets.controller';
+import { AssetsService } from './delivery/assets.service';
+import { DeviceLimiters, type DeviceLimits } from './delivery/rate-limit';
+import { ExpoController } from './expo/expo.controller';
 import { BlobStore } from './storage/blob-store';
 import { AUTH, CONFIG, DB, MAILER } from './tokens';
 import { CiTokensController } from './tokens/ci-tokens.controller';
@@ -41,6 +45,8 @@ export interface AppDeps {
   mailer: Mailer;
   /** Release-file storage. */
   store: BlobStore;
+  /** Device-route rate limits (defaults: `DEFAULT_DEVICE_LIMITS`). */
+  deviceLimits?: DeviceLimits;
   /** Test-only routes registered next to the real ones (under the same guard and filter). */
   extraControllers?: Type[];
 }
@@ -70,6 +76,8 @@ export class AppModule {
         CiTokensController,
         PersonalTokensController,
         DeviceController,
+        ExpoController,
+        AssetsController,
         AuditController,
         OpenApiController,
         ...(deps.extraControllers ?? []),
@@ -83,6 +91,7 @@ export class AppModule {
         { provide: AUTH, useValue: deps.auth },
         { provide: MAILER, useValue: deps.mailer },
         { provide: BlobStore, useValue: deps.store },
+        { provide: DeviceLimiters, useValue: new DeviceLimiters(deps.deviceLimits) },
         OrgsService,
         InvitationsService,
         CatalogService,
@@ -90,6 +99,7 @@ export class AppModule {
         ReleasesService,
         DeploymentsService,
         DeviceService,
+        AssetsService,
       ],
     };
   }

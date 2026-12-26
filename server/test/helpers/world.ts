@@ -664,6 +664,8 @@ export const ROUTES: RouteCase[] = [
 
 /** The `/v1` routes anyone may call; no credential, so neither suite sends them. */
 export const PUBLIC_ROUTES = [
+  'GET /v1/assets/:appId/:sha256',
+  'GET /v1/expo/:appId/manifest',
   'GET /v1/auth/providers',
   'GET /v1/openapi.json',
   'GET /v1/invitations/:token',

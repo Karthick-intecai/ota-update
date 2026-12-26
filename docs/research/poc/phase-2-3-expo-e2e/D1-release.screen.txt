@@ -1,0 +1,11 @@
+
+
+
+
+
+
+
+BUNDLE: e2e-v1
+
+UPDATE: 65ee8beb-8eb0-4e32-ba1e-2d9f8a9ffe7a
+EMBEDDED: false

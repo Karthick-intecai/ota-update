@@ -1,0 +1,25 @@
+(node:61493) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abcom/Developer/MobileProject/ota-update/poc/expo-e2e/publish.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/abcom/Developer/MobileProject/ota-update/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+org e2e-my43vfyv, app app_wkdqo2kevmr5jooqzq2qemqced
+(node:63673) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abcom/Developer/MobileProject/ota-update/poc/expo-e2e/publish.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/abcom/Developer/MobileProject/ota-update/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+released and deployed 65ee8beb-8eb0-4e32-ba1e-2d9f8a9ffe7a (2 files, 2 uploaded)
+(node:64171) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abcom/Developer/MobileProject/ota-update/poc/expo-e2e/publish.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/abcom/Developer/MobileProject/ota-update/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+released and deployed e96c1aae-e973-4a3e-b39c-c8df60e3f723 (2 files, 1 uploaded)
+(node:64377) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abcom/Developer/MobileProject/ota-update/poc/expo-e2e/publish.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/abcom/Developer/MobileProject/ota-update/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+rolled back to embedded
+(node:64615) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abcom/Developer/MobileProject/ota-update/poc/expo-e2e/publish.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/abcom/Developer/MobileProject/ota-update/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+released and deployed 87548e35-55c0-4a36-8ddc-3c760279f1bc (2 files, 1 uploaded)
