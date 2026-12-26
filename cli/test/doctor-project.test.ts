@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { generateKeyPairSync } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { projectChecks } from '../src/doctor/project.js';
@@ -43,7 +43,110 @@ async function goodExpo(): Promise<TestProject> {
   return p;
 }
 
+/** A React Native project with its key registered; native files written by the test. */
+async function rnProject(): Promise<TestProject & { raw: string }> {
+  const p = await makeProject(server, 'react-native', { platforms: ['android', 'ios'] });
+  await ota(['keys', 'init'], { cwd: p.dir, env: p.env });
+  const pub = readFileSync(path.join(p.dir, 'keys/ota-main-public.pem'), 'utf8');
+  const raw = createPublicKey(pub)
+    .export({ type: 'spki', format: 'der' })
+    .subarray(-32)
+    .toString('base64');
+  return { ...p, raw };
+}
+
+function androidManifest(p: TestProject, values: Record<string, string>) {
+  const lines = Object.entries(values).map(
+    ([k, v]) => `<meta-data android:name="dev.ota.${k}" android:value="${v}" />`,
+  );
+  writeFileSync(
+    path.join(p.dir, 'android/app/src/main/AndroidManifest.xml'),
+    `<manifest><application>${lines.join('\n')}</application></manifest>`,
+  );
+}
+
+function infoPlist(p: TestProject, values: Record<string, string>) {
+  mkdirSync(path.join(p.dir, 'ios/RnApp'), { recursive: true });
+  mkdirSync(path.join(p.dir, 'ios/RnAppTests'), { recursive: true });
+  const body = Object.entries(values).map(([k, v]) => `<key>${k}</key>\n<string>${v}</string>`);
+  writeFileSync(
+    path.join(p.dir, 'ios/RnApp/Info.plist'),
+    `<plist><dict>${body.join('\n')}</dict></plist>`,
+  );
+  writeFileSync(path.join(p.dir, 'ios/RnAppTests/Info.plist'), '<plist><dict></dict></plist>');
+}
+
 describe('ota doctor project checks', () => {
+  test('doctor: matching AndroidManifest values ✓; a different appId ✗ with the expected value; ${otaAppId} → set at build time', async () => {
+    const p = await rnProject();
+    androidManifest(p, {
+      serverUrl: server.url,
+      appId: p.appId,
+      runtimeVersion: '2.0.0',
+      publicKey: p.raw,
+    });
+    const s = await status(p);
+    expect(s['android serverUrl']).toBe('ok');
+    expect(s['android appId']).toBe('ok');
+    expect(s['android publicKey']).toBe('ok');
+
+    androidManifest(p, {
+      serverUrl: server.url,
+      appId: 'app_other',
+      runtimeVersion: '2.0.0',
+      publicKey: p.raw,
+    });
+    expect((await status(p))['android appId']).toBe('fail');
+    expect(await hints(p)).toContain(`android appId: is app_other Set dev.ota.appId to ${p.appId}`);
+
+    androidManifest(p, {
+      serverUrl: '${otaServerUrl}',
+      appId: '${otaAppId}',
+      runtimeVersion: '2.0.0',
+      publicKey: '${otaPublicKey}',
+    });
+    const s3 = await status(p);
+    expect(s3['android appId']).toBe('warn');
+    expect(s3['android serverUrl']).toBe('warn');
+    expect(await hints(p)).toContain('android appId: set at build time, not checked');
+  });
+
+  test('doctor: a missing value is ✗ and names the expected value', async () => {
+    const p = await rnProject();
+    androidManifest(p, { serverUrl: server.url, runtimeVersion: '2.0.0' });
+    expect((await status(p))['android appId']).toBe('fail');
+    expect(await hints(p)).toContain(`android appId: not set Set dev.ota.appId to ${p.appId}`);
+  });
+
+  test('doctor: Info.plist $(OTA_APP_ID) → set at build time, not checked; a matching plist is ✓', async () => {
+    const p = await rnProject();
+    androidManifest(p, {
+      serverUrl: server.url,
+      appId: p.appId,
+      runtimeVersion: '2.0.0',
+      publicKey: p.raw,
+    });
+    infoPlist(p, {
+      OTAServerURL: server.url,
+      OTAAppId: '$(OTA_APP_ID)',
+      OTARuntimeVersion: '2.0.0',
+      OTAPublicKey: p.raw,
+    });
+    const s = await status(p);
+    expect(s['ios appId']).toBe('warn');
+    expect(s['ios serverUrl']).toBe('ok');
+    expect(s['ios publicKey']).toBe('ok');
+    expect(await hints(p)).toContain('ios appId: set at build time, not checked');
+    infoPlist(p, {
+      OTAServerURL: server.url,
+      OTAAppId: p.appId,
+      OTARuntimeVersion: '2.0.0',
+      OTAPublicKey: 'AAAA',
+    });
+    expect((await status(p))['ios appId']).toBe('ok');
+    expect((await status(p))['ios publicKey']).toBe('fail');
+  });
+
   test('a good Expo project is all ✓', async () => {
     const p = await goodExpo();
     expect(Object.values(await status(p)).every((s) => s === 'ok')).toBe(true);

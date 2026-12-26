@@ -13,7 +13,15 @@ import { CliError } from '../core/errors.js';
 import { apiFor } from '../core/session.js';
 import { keyPaths } from '../core/signing.js';
 import { resolveServer } from './login.js';
-import { existsSync } from 'node:fs';
+import {
+  ANDROID_MANIFEST,
+  androidValues,
+  iosValues,
+  isBuildTimeValue,
+  nativeValues,
+  rawEd25519Base64,
+} from '../core/native-config.js';
+import { existsSync, readFileSync } from 'node:fs';
 
 interface AppView {
   id: string;
@@ -146,9 +154,27 @@ async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
       'After changing it, run `npx expo prebuild` and make a new build: the URL is baked into the native app.',
     );
   } else {
-    ctx.io.err(
-      `The React Native engine (build 5) will need: server ${server}, app id ${app.id}, and ${paths.publicKey} in the app.`,
-    );
+    const androidRt = (await androidValues(dir))?.runtimeVersion;
+    const iosRt = (await iosValues(dir))?.runtimeVersion;
+    const runtimeVersion = [androidRt, iosRt].find((v) => v && !isBuildTimeValue(v)) ?? '1.0.0';
+    const pubFile = path.join(dir, paths.publicKey);
+    const publicKey = existsSync(pubFile)
+      ? rawEd25519Base64(readFileSync(pubFile, 'utf8'))
+      : undefined;
+    const v = nativeValues({
+      server,
+      appId: app.id,
+      channel: 'production',
+      runtimeVersion,
+      publicKey,
+    });
+    ctx.io.err(`Then put these in ${ANDROID_MANIFEST}, inside <application>:`);
+    ctx.io.out(v.android);
+    ctx.io.err('And these in ios/<your app>/Info.plist:');
+    ctx.io.out(v.ios);
+    if (!publicKey)
+      ctx.io.err('`ota keys init` prints the dev.ota.publicKey / OTAPublicKey value to add.');
+    ctx.io.err('Change the channel to "<environment>/<channel>" to follow another channel.');
   }
 }
 

@@ -1,4 +1,5 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { generateKeyPairSync } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -57,7 +58,7 @@ describe('ota init', () => {
     expect(r.err).toMatch(/ota keys init/);
   });
 
-  test('a React Native folder → framework react-native and the build-5 note', async () => {
+  test('a React Native folder → framework react-native and the native values to paste', async () => {
     const p = await makeProject(server, 'react-native', { app: false, writeConfig: false });
     const r = await ota(
       [
@@ -80,7 +81,52 @@ describe('ota init', () => {
     expect(c.framework).toBe('react-native');
     expect(c.platforms).toEqual(['android', 'ios']);
     expect(c.signing).toEqual({ keyId: 'main', privateKey: 'keys/ota-main-private.pem' });
-    expect(r.err).toMatch(/build 5/i);
+    // No key yet: 4 meta-data lines and 4 Info.plist keys, and a pointer to `ota keys init`.
+    const appId = /dev\.ota\.appId" android:value="(app_[^"]+)"/.exec(r.out)?.[1];
+    expect(appId).toMatch(/^app_/);
+    expect(r.out.match(/<meta-data /g)).toHaveLength(4);
+    expect(r.out.match(/<key>OTA/g)).toHaveLength(4);
+    expect(r.out).toContain(
+      `<meta-data android:name="dev.ota.serverUrl" android:value="${server.url}" />`,
+    );
+    expect(r.out).toContain('<key>OTARuntimeVersion</key><string>2.0.0</string>');
+    expect(r.out).not.toContain('dev.ota.publicKey');
+    expect(r.err).toMatch(/AndroidManifest\.xml/);
+    expect(r.err).toMatch(/Info\.plist/);
+    expect(r.err).toMatch(/ota keys init/);
+  });
+
+  test('ota init on a React Native app prints the 5 Android meta-data lines and 5 Info.plist keys once the key exists', async () => {
+    const p = await makeProject(server, 'react-native', { app: false, writeConfig: false });
+    const { publicKey } = generateKeyPairSync('ed25519');
+    mkdirSync(path.join(p.dir, 'keys'), { recursive: true });
+    writeFileSync(
+      path.join(p.dir, 'keys/ota-main-public.pem'),
+      publicKey.export({ type: 'spki', format: 'pem' }),
+    );
+    const r = await ota(
+      [
+        'init',
+        '--server',
+        server.url,
+        '--org',
+        p.org,
+        '--project',
+        p.project,
+        '--app',
+        'rn-app',
+        '--create',
+      ],
+      { cwd: p.dir, env: p.env },
+    );
+    expect(r.code).toBe(0);
+    expect(r.out.match(/<meta-data /g)).toHaveLength(5);
+    expect(r.out.match(/<key>OTA/g)).toHaveLength(5);
+    const raw = publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
+    expect(r.out).toContain(
+      `<meta-data android:name="dev.ota.publicKey" android:value="${raw}" />`,
+    );
+    expect(r.out).toContain(`<key>OTAPublicKey</key><string>${raw}</string>`);
   });
 
   test('neither Expo nor React Native → exit 1 and no ota.json', async () => {

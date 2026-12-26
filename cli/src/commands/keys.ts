@@ -5,6 +5,7 @@ import { writeConfig } from '../core/config.js';
 import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
 import { appPath, session, type Session } from '../core/session.js';
+import { rawEd25519Base64 } from '../core/native-config.js';
 import { algorithmFor, generateKeys, keyPaths } from '../core/signing.js';
 
 interface KeyDetails {
@@ -67,6 +68,12 @@ async function createKey(
   ctx.io.err(
     `Registered key "${keyId}" (${algorithmFor(s.config.framework)}) for ${s.config.app}.`,
   );
+  if (s.config.framework === 'react-native') {
+    const raw = rawEd25519Base64(keys.publicPem);
+    ctx.io.err('Put the public key in the app (AndroidManifest.xml and Info.plist):');
+    ctx.io.out(`<meta-data android:name="dev.ota.publicKey" android:value="${raw}" />`);
+    ctx.io.out(`<key>OTAPublicKey</key><string>${raw}</string>`);
+  }
   return paths;
 }
 
