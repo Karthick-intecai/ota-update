@@ -1,12 +1,29 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, sign } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Permission } from '../../src/authz/permissions';
 import type { CiScope, EnvName, Role } from '../../src/authz/principal';
 import { withTenant } from '../../src/db/client';
-import { invitations, memberships, personalTokens, session } from '../../src/db/schema';
+import {
+  appSequences,
+  apps,
+  blobs,
+  channels,
+  deployments,
+  environments,
+  invitations,
+  memberships,
+  patchJobs,
+  patches,
+  personalTokens,
+  projects,
+  releaseFiles,
+  releases,
+  session,
+} from '../../src/db/schema';
 import { newPublicId } from '../../src/ids';
 import { DeviceService } from '../../src/tokens/device.service';
-import { ed25519 } from '../fixtures/keys';
+import { ed25519, rsa2048 } from '../fixtures/keys';
+import { expoDescription, expoRollback } from './signing';
 import type { TestApp } from './app';
 import { appDb, ownerDb } from './db';
 import { bearer, makeOrg, makePat, makeUser } from './fixtures';
@@ -112,7 +129,7 @@ export function callerIn(w: World, org: OrgKey, spec: CallerSpec): Caller {
 }
 
 export interface RouteCase {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** The route as Nest registers it, e.g. `/v1/orgs/:org/projects/:project`. */
   pattern: string;
   path(w: World, org: OrgKey, as: Caller): string;
@@ -141,6 +158,81 @@ async function asOwner<T>(w: World, org: OrgKey, path: string, body?: object): P
   const res = await request(w.t, path, { body, cookie: w[org].users.owner.cookie });
   if (res.status >= 300) throw new Error(`setup ${path}: ${res.status} ${await res.text()}`);
   return (await res.json()) as T;
+}
+
+/** A one-file draft of the org's `shop/customer` app (expo), opened and uploaded as the owner. */
+async function openUploadedDraft(w: World, org: OrgKey): Promise<{ id: string; commit: object }> {
+  const body = randomBytes(32);
+  const sha256 = createHash('sha256').update(body).digest('hex');
+  const file = {
+    path: 'index.bundle',
+    role: 'launch',
+    sha256,
+    size: body.length,
+    contentType: 'application/javascript',
+  };
+  const d = await asOwner<{
+    id: string;
+    sequence: number;
+    createdAt: string;
+    assetBaseUrl: string;
+    uploads: { url: string; headers: Record<string, string> }[];
+  }>(w, org, `${appUrl(w, org)}/releases`, {
+    platform: 'android',
+    runtimeVersion: '1',
+    files: [file],
+  });
+  for (const u of d.uploads) {
+    const res = await fetch(u.url, {
+      method: 'PUT',
+      body: new Uint8Array(body),
+      headers: u.headers,
+    });
+    if (!res.ok) throw new Error(`upload ${res.status}`);
+  }
+  const facts = {
+    releaseId: d.id,
+    sequence: d.sequence,
+    createdAt: new Date(d.createdAt),
+    runtimeVersion: '1',
+    platform: 'android' as const,
+    assetBaseUrl: d.assetBaseUrl,
+    files: [{ ord: 0, ...file, role: 'launch' as const }],
+  };
+  const signBytes = (b: Buffer) => sign('sha256', b, rsa2048().privateKey).toString('base64');
+  const description = expoDescription(facts);
+  const rollback = expoRollback(facts);
+  return {
+    id: d.id,
+    commit: {
+      keyId: 'expo',
+      description: description.toString('base64'),
+      descriptionSignature: signBytes(description),
+      rollback: rollback.toString('base64'),
+      rollbackSignature: signBytes(rollback),
+    },
+  };
+}
+
+/** A committed release of the org's `shop/customer` app (android, runtime 1); returns its id. */
+async function committedRelease(w: World, org: OrgKey): Promise<string> {
+  const d = await openUploadedDraft(w, org);
+  await asOwner(w, org, `${appUrl(w, org)}/releases/${d.id}/commit`, d.commit);
+  return d.id;
+}
+
+const deploymentUrl = (w: World, org: OrgKey, env: EnvName) =>
+  `${envUrl(w, org, env)}/channels/default/deployments/android/1`;
+
+/** Points the env's default channel at a fresh committed release, as the owner. */
+async function deployFresh(w: World, org: OrgKey, env: EnvName): Promise<void> {
+  const releaseId = await committedRelease(w, org);
+  const res = await request(w.t, deploymentUrl(w, org, env), {
+    method: 'PUT',
+    body: { releaseId },
+    cookie: w[org].users.owner.cookie,
+  });
+  if (res.status !== 200) throw new Error(`setup deploy: ${res.status} ${await res.text()}`);
 }
 
 async function setRole(orgId: string, userId: string, role: Role): Promise<void> {
@@ -181,6 +273,49 @@ const channelRoutes = (env: EnvName): RouteCase[] => [
       w.scratch.channel = unique('gone');
       await asOwner(w, org, `${envUrl(w, org, env)}/channels`, { name: w.scratch.channel });
     },
+  },
+];
+
+/** The deployment routes of one environment (ROUTES lists them once per environment). */
+const deploymentRoutes = (env: EnvName): RouteCase[] => [
+  {
+    method: 'GET',
+    pattern:
+      '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/channels/:channel/deployments',
+    path: (w, org) => `${envUrl(w, org, env)}/channels/default/deployments`,
+    permission: 'org.read',
+    env,
+  },
+  {
+    method: 'PUT',
+    pattern:
+      '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/channels/:channel/deployments/:platform/:runtime',
+    path: (w, org) => deploymentUrl(w, org, env),
+    body: (w) => ({ releaseId: w.scratch.release }),
+    permission: 'env.act',
+    env,
+    prepare: async (w, org) => {
+      w.scratch.release = await committedRelease(w, org);
+    },
+  },
+  {
+    method: 'PATCH',
+    pattern:
+      '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/channels/:channel/deployments/:platform/:runtime',
+    path: (w, org) => deploymentUrl(w, org, env),
+    body: () => ({ rolloutPercent: 50 }),
+    permission: 'env.act',
+    env,
+    prepare: (w, org) => deployFresh(w, org, env),
+  },
+  {
+    method: 'POST',
+    pattern:
+      '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/channels/:channel/deployments/:platform/:runtime/rollback',
+    path: (w, org) => `${deploymentUrl(w, org, env)}/rollback`,
+    permission: 'env.act',
+    env,
+    prepare: (w, org) => deployFresh(w, org, env),
   },
 ];
 
@@ -430,6 +565,9 @@ export const ROUTES: RouteCase[] = [
   ...channelRoutes('development'),
   ...channelRoutes('staging'),
   ...channelRoutes('production'),
+  ...deploymentRoutes('development'),
+  ...deploymentRoutes('staging'),
+  ...deploymentRoutes('production'),
   {
     method: 'POST',
     pattern: '/v1/orgs/:org/projects/:project/apps/:app/keys',
@@ -451,6 +589,52 @@ export const ROUTES: RouteCase[] = [
     prepare: async (w, org) => {
       const body = newKeyBody(unique('retired'));
       w.scratch.key = (await asOwner<{ id: string }>(w, org, `${appUrl(w, org)}/keys`, body)).id;
+    },
+  },
+  {
+    method: 'POST',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/releases',
+    path: (w, org) => `${appUrl(w, org)}/releases`,
+    body: () => ({
+      platform: 'android',
+      runtimeVersion: '1',
+      files: [
+        {
+          path: 'index.bundle',
+          role: 'launch',
+          sha256: createHash('sha256').update(unique('bundle')).digest('hex'),
+          size: 10,
+          contentType: 'application/javascript',
+        },
+      ],
+    }),
+    permission: 'release.create',
+  },
+  {
+    method: 'POST',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/releases/:id/commit',
+    path: (w, org) => `${appUrl(w, org)}/releases/${w.scratch.release}/commit`,
+    body: (w) => JSON.parse(w.scratch.commit!) as object,
+    permission: 'release.create',
+    prepare: async (w, org) => {
+      const d = await openUploadedDraft(w, org);
+      w.scratch.release = d.id;
+      w.scratch.commit = JSON.stringify(d.commit);
+    },
+  },
+  {
+    method: 'GET',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/releases',
+    path: (w, org) => `${appUrl(w, org)}/releases`,
+    permission: 'org.read',
+  },
+  {
+    method: 'GET',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/releases/:id',
+    path: (w, org) => `${appUrl(w, org)}/releases/${w.scratch.release}`,
+    permission: 'org.read',
+    prepare: async (w, org) => {
+      w.scratch.release = (await openUploadedDraft(w, org)).id;
     },
   },
   {
@@ -584,6 +768,11 @@ async function buildOrg(w: World, key: OrgKey): Promise<WorldOrg> {
     await asOwner(w, key, `${base}/${project}/apps`, newAppBody('customer'));
     const appBase = `${base}/${project}/apps/customer`;
     const keyRow = await asOwner<{ id: string }>(w, key, `${appBase}/keys`, newKeyBody('main'));
+    await asOwner(w, key, `${appBase}/keys`, {
+      algorithm: 'rsa-v1_5-sha256',
+      keyId: 'expo',
+      publicKey: rsa2048().publicPem,
+    });
     return { project, app: 'customer', keyId: keyRow.id };
   };
   org.catalog = await makeCatalog('shop');
@@ -606,7 +795,74 @@ async function buildOrg(w: World, key: OrgKey): Promise<WorldOrg> {
     staging: await ciToken(CI_SCOPES.staging),
     production: await ciToken(CI_SCOPES.production),
   };
+  await seedReleaseRows(id);
   return org;
+}
+
+/**
+ * One row in each release pipeline table for the org's `shop/customer` app (written as ota_owner),
+ * so the isolation snapshot covers those tables too.
+ */
+async function seedReleaseRows(orgId: string): Promise<void> {
+  const sha = (c: string) => c.repeat(64);
+  await withTenant(ownerDb(), orgId, async (tx) => {
+    const [app] = await tx
+      .select({ id: apps.id })
+      .from(apps)
+      .innerJoin(projects, eq(projects.id, apps.projectId))
+      .where(and(eq(projects.slug, 'shop'), eq(apps.slug, 'customer')));
+    const [channel] = await tx
+      .select({ id: channels.id })
+      .from(channels)
+      .innerJoin(environments, eq(environments.id, channels.environmentId))
+      .where(and(eq(environments.appId, app!.id), eq(environments.name, 'production')));
+    const [release] = await tx
+      .insert(releases)
+      .values({
+        id: crypto.randomUUID(),
+        orgId,
+        appId: app!.id,
+        platform: 'android',
+        runtimeVersion: 'world',
+        protocol: 'native-v1',
+        status: 'committed',
+        sequence: 0,
+        createdAt: new Date(),
+        expiresAt: new Date(),
+        createdBy: 'world-seed',
+      })
+      .returning({ id: releases.id });
+    await tx.insert(appSequences).values({ appId: app!.id, orgId, nextSequence: 2 });
+    await tx.insert(releaseFiles).values({
+      orgId,
+      releaseId: release!.id,
+      ord: 0,
+      role: 'launch',
+      path: 'index.android.bundle',
+      sha256: sha('a'),
+      size: 1,
+      contentType: 'application/javascript',
+    });
+    await tx.insert(blobs).values({ orgId, sha256: sha('a'), size: 1 });
+    await tx.insert(deployments).values({
+      orgId,
+      channelId: channel!.id,
+      platform: 'android',
+      runtimeVersion: 'world',
+      currentReleaseId: release!.id,
+    });
+    await tx
+      .insert(patchJobs)
+      .values({ orgId, appId: app!.id, fromSha256: sha('a'), toSha256: sha('b'), status: 'done' });
+    await tx.insert(patches).values({
+      orgId,
+      fromSha256: sha('a'),
+      toSha256: sha('b'),
+      algorithm: 'bsdiff',
+      patchSha256: sha('c'),
+      size: 1,
+    });
+  });
 }
 
 /** Builds organizations A and B (and the lobby) in an empty database. */

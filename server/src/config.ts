@@ -28,6 +28,19 @@ export interface Config {
    * one IP lockout). Fastify 5.12 ignores a hop count, so proxies are named by address.
    */
   trustProxy: string[];
+  /** S3-compatible object storage for release files (SeaweedFS locally; R2 or S3 later). */
+  s3: {
+    endpoint: string;
+    bucket: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    region: string;
+    forcePathStyle: boolean;
+  };
+  /** Base URL devices download release files from (`OTA_DELIVERY_URL`, default `publicUrl`). */
+  deliveryUrl: string;
+  /** Run the patch worker in this process (`PATCH_WORKER`, `on` by default, `off` to skip). */
+  patchWorker: boolean;
 }
 
 const MIN_SECRET_KEY_BYTES = 32;
@@ -96,6 +109,17 @@ const schema = z.object({
   GITHUB_CLIENT_ID: optional,
   GITHUB_CLIENT_SECRET: optional,
   OTA_TRUST_PROXY: trustProxy,
+  OTA_DELIVERY_URL: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).optional()),
+  PATCH_WORKER: z.enum(['on', 'off'], { error: 'must be on or off' }).default('on'),
+  S3_ENDPOINT: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' })),
+  S3_BUCKET: required,
+  S3_ACCESS_KEY_ID: required,
+  S3_SECRET_ACCESS_KEY: required,
+  S3_REGION: z.preprocess(blankToUndefined, z.string().default('us-east-1')),
+  S3_FORCE_PATH_STYLE: z.preprocess(
+    blankToUndefined,
+    z.enum(['true', 'false'], { error: 'must be true or false' }).default('true'),
+  ),
 });
 
 function provider(clientId?: string, clientSecret?: string) {
@@ -122,6 +146,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     github: provider(e.GITHUB_CLIENT_ID, e.GITHUB_CLIENT_SECRET),
     secureCookies: !(publicUrl.protocol === 'http:' && publicUrl.hostname === 'localhost'),
     trustProxy: e.OTA_TRUST_PROXY,
+    s3: {
+      endpoint: e.S3_ENDPOINT,
+      bucket: e.S3_BUCKET,
+      accessKeyId: e.S3_ACCESS_KEY_ID,
+      secretAccessKey: e.S3_SECRET_ACCESS_KEY,
+      region: e.S3_REGION,
+      forcePathStyle: e.S3_FORCE_PATH_STYLE === 'true',
+    },
+    deliveryUrl: e.OTA_DELIVERY_URL ?? e.OTA_PUBLIC_URL,
+    patchWorker: e.PATCH_WORKER === 'on',
   };
 }
 
