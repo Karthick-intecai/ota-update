@@ -1,0 +1,11 @@
+== run 30 fault=kill_download P=6b61064d-8ce0-4aea-9c3d-d974c3b0a65a (good)
+12-26 20:32:54.030 21021 21021 I OTA     : OTA_LAUNCH id=f09360c5-92c3-4aa5-94e9-05445a997108 pending=PendingLaunch(id=f09360c5-92c3-4aa5-94e9-05445a997108, startedUnhealthy=1, handlerFailed=false, pid=21021)
+12-26 20:32:54.194 21021 21050 I ReactNativeJS: Running "OtaRnExample"
+12-26 20:32:54.252 21021 21051 I OTA     : OTA_RENDERED id=f09360c5-92c3-4aa5-94e9-05445a997108
+12-26 20:32:54.256 21021 21051 I OTA     : OTA_HEALTHY id=f09360c5-92c3-4aa5-94e9-05445a997108
+-- fault done: kill after 6s
+12-26 20:33:03.191 21156 21156 I OTA     : OTA_LAUNCH id=f09360c5-92c3-4aa5-94e9-05445a997108 pending=null
+12-26 20:33:03.391 21156 21186 I ReactNativeJS: Running "OtaRnExample"
+12-26 20:33:03.605 21156 21187 I OTA     : OTA_RENDERED id=f09360c5-92c3-4aa5-94e9-05445a997108
+12-26 20:33:03.715 21156 21179 I OTA     : OTA_CHECK result=Installed(id=6b61064d-8ce0-4aea-9c3d-d974c3b0a65a)
+-- rendered 'f09360c5-92c3-4aa5-94e9-05445a997108' after 1 launch(es)

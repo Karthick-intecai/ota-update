@@ -1,0 +1,41 @@
+run,platform,device,fault,detail,launches_to_render,final_bundle,rolled_back,false_rollback,brick
+1,android,android-api37,corrupt,flipped byte,1,embedded,no,no,no
+2,android,android-api37,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+3,android,android-api37,quick_kill,kill 2s after cold start,1,new,no,no,no
+4,android,android-api37,crash,crashing update,2,older,yes,no,no
+5,android,android-api37,kill_download,kill after 6s,1,older,no,no,no
+6,android,android-api37,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+7,android,android-api37,crash,crashing update,2,older,yes,no,no
+8,android,android-api37,quick_kill,kill 4s after cold start,1,new,no,no,no
+9,android,android-api37,kill_download,kill after 6s,1,older,no,no,no
+10,android,android-api37,corrupt,flipped byte,1,older,no,no,no
+11,android,android-api37,kill_download,kill after 1s,1,older,no,no,no
+12,android,android-api37,corrupt,flipped byte,1,older,no,no,no
+13,android,android-api37,crash,crashing update,2,older,yes,no,no
+14,android,android-api37,quick_kill,kill 2s after cold start,1,new,no,no,no
+15,android,android-api37,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+16,android,android-api37,quick_kill,kill 2s after cold start,1,new,no,no,no
+17,android,android-api37,exact_step,AFTER_RENAME_BEFORE_STATE,1,older,no,no,no
+18,android,android-api37,corrupt,flipped byte,1,older,no,no,no
+19,android,android-api37,kill_download,kill after 5s,1,older,no,no,no
+20,android,android-api37,crash,crashing update,2,older,yes,no,no
+21,android,android-api37,exact_step,DURING_LAUNCH_DECISION,1,new,no,no,no
+22,android,android-api37,quick_kill,kill 6s after cold start,1,new,no,no,no
+23,android,android-api37,crash,crashing update,2,older,yes,no,no
+24,android,android-api37,kill_download,kill after 1s,1,older,no,no,no
+25,android,android-api37,corrupt,flipped byte,1,older,no,no,no
+26,android,android-api37,exact_step,AFTER_STATE_WRITE,1,new,no,no,no
+27,android,android-api37,quick_kill,kill 5s after cold start,1,new,no,no,no
+28,android,android-api37,crash,crashing update,2,older,yes,no,no
+29,android,android-api37,corrupt,flipped byte,1,older,no,no,no
+30,android,android-api37,kill_download,kill after 6s,1,older,no,no,no
+31,android,android-api37,exact_step,BEFORE_HEALTHY,1,new,no,no,no
+32,android,android-api37,crash,crashing update,2,older,yes,no,no
+33,android,android-api37,corrupt,flipped byte,1,older,no,no,no
+34,android,android-api37,quick_kill,kill 6s after cold start,1,new,no,no,no
+35,android,android-api37,kill_download,kill after 1s,1,older,no,no,no
+36,android,android-api37,exact_step,AFTER_DOWNLOAD,1,older,no,no,no
+37,android,android-api37,quick_kill,kill 5s after cold start,1,new,no,no,no
+38,android,android-api37,corrupt,flipped byte,1,older,no,no,no
+39,android,android-api37,crash,crashing update,2,older,yes,no,no
+40,android,android-api37,kill_download,kill after 6s,1,older,no,no,no

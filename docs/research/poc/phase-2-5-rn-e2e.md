@@ -46,3 +46,28 @@ every row, the CLI output (`ota-init.out`, `ota-keys.out`, `ota-doctor.out`), an
   therefore also in `ota.json`, which `ota release` reads.
 - Every release took two launches to show, by design: launch 1 downloads and installs in the
   background, launch 2 runs it.
+
+## Shortened torture run (Android)
+
+[`poc/rn-e2e/torture.sh`](../../../poc/rn-e2e/torture.sh) `40`: the fault-injection build of the demo
+app on the API 37 emulator, a new release published with `ota release --from` before every run (a
+good or a crashing prebuilt bundle), faults from the device and from proxy switches standing in for
+POC 2's test-server switches. Scoring as POC 2. Results:
+[`phase-2-5-torture.csv`](phase-2-5-torture.csv); logs of every slow recovery and a 1-in-10 sample in
+[`phase-2-5-rn-e2e/torture/`](phase-2-5-rn-e2e/torture/).
+
+**40 runs: 0 bricks, 0 false rollbacks.**
+
+| Fault (8 runs each) | What it does | Outcome |
+|---|---|---|
+| `kill_download` | downloads throttled to 30 KB/s, app killed 1–6 s in | 8 × previous bundle kept |
+| `corrupt` | one flipped byte in the downloaded file | 7 × previous bundle, 1 × built-in (first run) |
+| `exact_step` | engine kills itself at a named install step | 4 × new release, 4 × previous bundle |
+| `crash` | the new release throws at load | 8 × rolled back to the previous bundle by the 2nd launch |
+| `quick_kill` | user closes the app 2–6 s after the update's first launch | 8 × new release kept (Android 11+ exit reasons: not counted as a crash) |
+
+Not repeated from POC 2: `bad_sig_hash` and `server_down` (the release bytes are now signed by the
+customer and committed through the server's own checks, which the server tests cover), and the
+iOS and API 30 batches (POC 2's 500 runs stand for the unchanged launch logic). The `quick_kill`
+row exercises the new Android 11+ hardening; POC 2 saw 1 false rollback in 71 such runs, and 40 runs
+are too few to measure that rate, only to show none happened here.

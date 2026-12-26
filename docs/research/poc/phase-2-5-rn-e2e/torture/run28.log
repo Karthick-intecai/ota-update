@@ -1,0 +1,15 @@
+== run 28 fault=crash P=245c5d64-4740-4861-a17b-4e78757cf15f (crash)
+12-26 20:31:38.780 19971 19971 I OTA     : OTA_LAUNCH id=57c1ddf0-9b0d-4181-86b8-86656375c91d pending=null
+12-26 20:31:38.973 19971 20015 I ReactNativeJS: Running "OtaRnExample"
+12-26 20:31:39.048 19971 20008 I OTA     : OTA_CHECK result=Installed(id=245c5d64-4740-4861-a17b-4e78757cf15f)
+12-26 20:31:39.049 19971 20016 I OTA     : OTA_RENDERED id=57c1ddf0-9b0d-4181-86b8-86656375c91d
+-- fault done: crashing update
+12-26 20:31:45.842 20095 20095 I OTA     : OTA_LAUNCH id=245c5d64-4740-4861-a17b-4e78757cf15f pending=PendingLaunch(id=245c5d64-4740-4861-a17b-4e78757cf15f, startedUnhealthy=1, handlerFailed=false, pid=20095)
+12-26 20:31:45.895 20095 20118 I OTA     : OTA_CHECK result=NoUpdate
+12-26 20:31:46.073 20095 20126 W OTA     : OTA_LAUNCH_FAILED id=245c5d64-4740-4861-a17b-4e78757cf15f
+12-26 20:31:46.079 20095 20126 E ReactNativeJS: [runtime not ready]: Error: POC 2 crash update (torture-crash)
+12-26 20:32:34.217 20652 20652 I OTA     : OTA_LAUNCH id=57c1ddf0-9b0d-4181-86b8-86656375c91d pending=null
+12-26 20:32:34.284 20652 20674 I OTA     : OTA_CHECK result=NoUpdate
+12-26 20:32:34.332 20652 20681 I ReactNativeJS: Running "OtaRnExample"
+12-26 20:32:34.368 20652 20682 I OTA     : OTA_RENDERED id=57c1ddf0-9b0d-4181-86b8-86656375c91d
+-- rendered '57c1ddf0-9b0d-4181-86b8-86656375c91d' after 2 launch(es)
