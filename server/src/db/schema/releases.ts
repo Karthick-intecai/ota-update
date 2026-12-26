@@ -47,7 +47,7 @@ export const appSequences = pgTable(
   {
     appId: uuid('app_id').primaryKey(),
     orgId: uuid('org_id').notNull(),
-    nextSequence: big('next_sequence').notNull().default(0),
+    nextSequence: big('next_sequence').notNull().default(2),
     lastCreatedAt: timestamp('last_created_at', { withTimezone: true, precision: 3 }),
   },
   (t) => [

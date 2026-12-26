@@ -225,11 +225,11 @@ const errorOf = async (res: Response) =>
   ((await res.json()) as { error: { code: string; fields?: { path: string }[] } }).error;
 
 describe('draft', () => {
-  test('allocates sequence 0 then 2, rollbackSequence 1 then 3, createdAt strictly increasing by ≥ 2 ms', async () => {
+  test('allocates sequence 2 then 4, rollbackSequence 3 then 5, createdAt strictly increasing by ≥ 2 ms', async () => {
     const one = await openDraft(A, 'rn', [bundle()]);
     const two = await openDraft(A, 'rn', [bundle()]);
     expect([one.sequence, one.rollbackSequence, two.sequence, two.rollbackSequence]).toEqual([
-      0, 1, 2, 3,
+      2, 3, 4, 5,
     ]);
     expect(Date.parse(two.createdAt) - Date.parse(one.createdAt)).toBeGreaterThanOrEqual(2);
     expect(Date.parse(one.rollbackCommitTime) - Date.parse(one.createdAt)).toBe(1);
@@ -389,7 +389,10 @@ describe('commit', () => {
   test('upload via the returned links then commit → 200 committed; files become verified blobs; staging is empty', async () => {
     const files = [bundle(), image()];
     const { draft: d, release } = await publish(A, 'rn', files);
-    expect(release).toMatchObject({ id: d.id, status: 'committed', sequence: 0 });
+    // An app's first release is numbered 2 (release sequences are even): a fresh React Native engine
+    // has accepted sequence 0 ("nothing yet") and refuses anything <= it, so a first release at 0
+    // would never install.
+    expect(release).toMatchObject({ id: d.id, status: 'committed', sequence: 2 });
     const blobs = await withTenant(ownerDb(), A.id, (tx) =>
       tx.execute<{ sha256: string }>(sql`select sha256 from blobs order by sha256`),
     );
