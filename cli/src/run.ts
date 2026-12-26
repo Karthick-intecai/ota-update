@@ -61,3 +61,5 @@ type Action = <A extends unknown[]>(
 
 /** Command modules add themselves here (see commands/index.ts). */
 export const registrations: ((program: Command, action: Action) => void)[] = [];
+
+await import('./commands/index.js');

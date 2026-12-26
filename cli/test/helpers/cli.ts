@@ -16,6 +16,8 @@ export interface RunOptions {
   /** Answers for io.prompt, in order. */
   answers?: string[];
   opened?: string[];
+  /** Called (and awaited) when the CLI opens a browser URL. */
+  onOpen?: (url: string) => Promise<void>;
   /** Called with each stderr line as it is written (e.g. to approve a login mid-run). */
   onErr?: (line: string) => void;
 }
@@ -35,7 +37,10 @@ export async function ota(argv: string[], o: RunOptions = {}): Promise<CliResult
       err.push(l);
       o.onErr?.(l);
     },
-    openBrowser: async (u) => void o.opened?.push(u),
+    openBrowser: async (u) => {
+      o.opened?.push(u);
+      await o.onOpen?.(u);
+    },
     prompt: async (q) => {
       const a = answers.shift();
       if (a === undefined) throw new Error(`unexpected prompt: ${q}`);
