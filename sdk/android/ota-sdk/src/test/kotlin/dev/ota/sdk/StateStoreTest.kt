@@ -40,7 +40,8 @@ class StateStoreTest {
                 lastGood = "u1",
                 pending = PendingLaunch("u2", 1, true),
                 badIds = setOf("u0"),
-                rolledBackAtMillis = 123L,
+                rolledBackSequence = 123L,
+                deviceId = "d-1",
                 binaryId = "1|1.0",
             )
         store().write(s)

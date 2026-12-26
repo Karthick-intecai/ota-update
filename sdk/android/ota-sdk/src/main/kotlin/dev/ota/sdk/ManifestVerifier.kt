@@ -8,7 +8,7 @@ sealed interface Verified {
     ) : Verified
 
     data class RollBackToEmbedded(
-        val createdAtMillis: Long,
+        val sequence: Long,
     ) : Verified
 }
 
@@ -38,12 +38,17 @@ object ManifestVerifier {
             } catch (e: Exception) {
                 throw VerificationException("payload is not JSON", e)
             }
-        if (obj.optString("type") == "rollBackToEmbedded") {
-            return try {
-                Verified.RollBackToEmbedded(Manifest.parseIso(obj.getString("createdAt")))
-            } catch (e: Exception) {
-                throw VerificationException("bad directive", e)
-            }
+        if (obj.has("type")) {
+            if (obj.optString("type") != "rollBackToEmbedded") throw VerificationException("unknown directive")
+            val (seq, p, rv) =
+                try {
+                    Triple(obj.getLong("sequence"), obj.getString("platform"), obj.getString("runtimeVersion"))
+                } catch (e: Exception) {
+                    throw VerificationException("bad rollback", e)
+                }
+            if (p != platform) throw VerificationException("rollback is for $p")
+            if (rv != runtimeVersion) throw VerificationException("rollback is for runtime $rv")
+            return Verified.RollBackToEmbedded(seq)
         }
         val manifest =
             try {

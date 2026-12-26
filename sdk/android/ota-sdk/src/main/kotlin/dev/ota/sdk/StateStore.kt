@@ -47,8 +47,9 @@ class StateStore(
                 } ?: JSONObject.NULL,
             )
             put("badIds", JSONArray(s.badIds.sorted()))
-            put("rolledBackAt", s.rolledBackAtMillis ?: JSONObject.NULL)
+            put("rolledBackSequence", s.rolledBackSequence ?: JSONObject.NULL)
             put("binaryId", s.binaryId ?: JSONObject.NULL)
+            put("deviceId", s.deviceId ?: JSONObject.NULL)
         }
 
     private fun decode(o: JSONObject): EngineState {
@@ -60,8 +61,9 @@ class StateStore(
             lastGood = str("lastGood"),
             pending = p?.let { PendingLaunch(it.getString("id"), it.getInt("startedUnhealthy"), it.getBoolean("handlerFailed")) },
             badIds = (0 until bad.length()).map { bad.getString(it) }.toSet(),
-            rolledBackAtMillis = if (o.isNull("rolledBackAt")) null else o.getLong("rolledBackAt"),
+            rolledBackSequence = if (o.isNull("rolledBackSequence")) null else o.getLong("rolledBackSequence"),
             binaryId = str("binaryId"),
+            deviceId = if (o.has("deviceId")) str("deviceId") else null,
         )
     }
 }

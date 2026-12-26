@@ -23,7 +23,7 @@ class HealthTransitionTest {
     @Test
     fun nothingChangesAfterAServerRollback() {
         // The rollback directive cleared current, lastGood and pending: A must not come back.
-        val s = EngineState.EMPTY.copy(rolledBackAtMillis = 5L)
+        val s = EngineState.EMPTY.copy(rolledBackSequence = 5L)
         assertNull(HealthTransition.healthy(s, "A"))
     }
 

@@ -10,6 +10,8 @@ data class ManifestFile(
     val path: String,
     val sha256: String,
     val size: Long,
+    /** Where to download it from: covered by the signature, like every other field. */
+    val url: String,
 )
 
 /**
@@ -21,6 +23,8 @@ data class Manifest(
     val createdAtMillis: Long,
     val runtimeVersion: String,
     val platform: String,
+    /** The server's per-app commit order (native-v1); higher is newer. */
+    val sequence: Long,
     val launchAsset: ManifestFile,
     val assets: List<ManifestFile>,
 ) {
@@ -43,7 +47,9 @@ data class Manifest(
                 require(sha.length == 64 && sha.all { it in '0'..'9' || it in 'a'..'f' }) { "bad sha256" }
                 val size = f.getLong("size")
                 require(size >= 0) { "bad size" }
-                return ManifestFile(path, sha, size)
+                val url = f.getString("url")
+                require(url.startsWith("https://") || url.startsWith("http://")) { "bad url" }
+                return ManifestFile(path, sha, size, url)
             }
             val assets = o.getJSONArray("assets")
             return Manifest(
@@ -51,6 +57,7 @@ data class Manifest(
                 createdAtMillis = parseIso(o.getString("createdAt")),
                 runtimeVersion = o.getString("runtimeVersion"),
                 platform = o.getString("platform"),
+                sequence = o.getLong("sequence"),
                 launchAsset = file(o.getJSONObject("launchAsset")),
                 assets = (0 until assets.length()).map { file(assets.getJSONObject(it)) },
             )

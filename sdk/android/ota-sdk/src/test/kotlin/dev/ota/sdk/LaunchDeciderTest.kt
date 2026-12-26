@@ -22,7 +22,16 @@ class LaunchDeciderTest {
     ) {
         val dir = File(updatesDir, id).apply { mkdirs() }
         File(dir, "index.android.bundle").writeBytes(ByteArray(writeBytes))
-        manifests[id] = Manifest(id, 0L, "poc-2", "android", ManifestFile("index.android.bundle", "00", size), emptyList())
+        manifests[id] =
+            Manifest(
+                id,
+                0L,
+                "poc-2",
+                "android",
+                1L,
+                ManifestFile("index.android.bundle", "00", size, "http://unused.invalid/00"),
+                emptyList(),
+            )
     }
 
     private fun decide(state: EngineState) = LaunchDecider.decide(state, bin, updatesDir) { manifests[it] }

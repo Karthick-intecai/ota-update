@@ -6,7 +6,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class ManifestVerifierTest {
-    private val vectors = Vectors.json("manifests.json")
+    private val vectors = Vectors.json("native-v1.json")
     private val publicKey = Vectors.b64(vectors.getString("publicKeyB64"))
 
     @Test
@@ -25,8 +25,8 @@ class ManifestVerifierTest {
                             c.getString("runtimeVersion"),
                         )
                     ) {
-                        is Verified.Update -> "update"
-                        is Verified.RollBackToEmbedded -> "directive"
+                        is Verified.Update -> "release"
+                        is Verified.RollBackToEmbedded -> "rollback"
                     }
                 } catch (e: VerificationException) {
                     "reject"
@@ -44,12 +44,28 @@ class ManifestVerifierTest {
                 Vectors.b64(c.getString("signatureB64")),
                 publicKey,
                 "android",
-                "poc-2",
+                "1.0.0",
             ) as Verified.Update
         assertEquals("33333333-3333-4333-8333-333333333333", v.manifest.id)
         assertEquals("index.android.bundle", v.manifest.launchAsset.path)
         assertEquals(10L, v.manifest.launchAsset.size)
         assertEquals(1796256000000L, v.manifest.createdAtMillis)
+        assertEquals(5L, v.manifest.sequence)
+        assertEquals("https://ota.example.com/v1/assets/app_x/" + "ab".repeat(32), v.manifest.launchAsset.url)
+    }
+
+    @Test
+    fun rollbackCarriesItsSequence() {
+        val c = vectors.getJSONArray("cases").getJSONObject(2)
+        val v =
+            ManifestVerifier.verify(
+                Vectors.b64(c.getString("payloadB64")),
+                Vectors.b64(c.getString("signatureB64")),
+                publicKey,
+                "android",
+                "1.0.0",
+            ) as Verified.RollBackToEmbedded
+        assertEquals(6L, v.sequence)
     }
 
     @Test

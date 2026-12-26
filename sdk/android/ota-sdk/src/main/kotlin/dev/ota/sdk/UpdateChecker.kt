@@ -4,6 +4,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
+import java.util.UUID
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -53,17 +54,26 @@ class UpdateChecker(
         val CHECK_LOCK = Any()
     }
 
+    /** The per-install id, created and saved on first use. */
+    private fun deviceId(): String =
+        synchronized(lock) {
+            val s = store.read()
+            s.deviceId ?: UUID.randomUUID().toString().also { store.write(s.copy(deviceId = it)) }
+        }
+
     private fun check(runningId: String?): CheckResult {
         val url =
-            "${config.serverUrl}/api/manifest?platform=${config.platform}&runtimeVersion=${enc(config.runtimeVersion)}" +
-                "&currentUpdateId=${enc(runningId ?: "")}"
-        val (payload, signature) =
+            "${config.serverUrl}/v1/native/${enc(config.appId)}/manifest?platform=${config.platform}" +
+                "&runtimeVersion=${enc(config.runtimeVersion)}&channel=${enc(config.channel)}&deviceId=${enc(deviceId())}" +
+                (runningId?.let { "&currentUpdateId=${enc(it)}" } ?: "")
+        val (kind, payload, signature) =
             fetcher.get(url).use { r ->
                 if (r.code == 204) return CheckResult.NoUpdate
                 if (r.code != 200) return CheckResult.Failed("HTTP ${r.code}")
                 val env = JSONObject(r.body.readBytes().toString(Charsets.UTF_8))
-                decodeB64(env.getString("payload")) to decodeB64(env.getString("signature"))
+                Triple(env.getString("kind"), decodeB64(env.getString("payload")), decodeB64(env.getString("signature")))
             }
+        if (kind != "release" && kind != "rollback") return CheckResult.Rejected("unknown kind $kind")
         val verified =
             try {
                 ManifestVerifier.verify(payload, signature, config.publicKey, config.platform, config.runtimeVersion, ed25519)
@@ -71,16 +81,24 @@ class UpdateChecker(
                 return CheckResult.Rejected(e.message ?: "verification failed")
             }
         return when (verified) {
-            is Verified.RollBackToEmbedded -> applyRollback(verified.createdAtMillis)
-            is Verified.Update -> install(verified.manifest, payload, runningId)
+            is Verified.RollBackToEmbedded ->
+                if (kind == "rollback") applyRollback(verified.sequence) else CheckResult.Rejected("release reply is a rollback")
+            is Verified.Update ->
+                if (kind ==
+                    "release"
+                ) {
+                    install(verified.manifest, payload, runningId)
+                } else {
+                    CheckResult.Rejected("rollback reply is a release")
+                }
         }
     }
 
-    private fun applyRollback(createdAt: Long): CheckResult =
+    private fun applyRollback(sequence: Long): CheckResult =
         synchronized(lock) {
             val s = store.read()
-            if (s.rolledBackAtMillis != null && createdAt <= s.rolledBackAtMillis) return CheckResult.NoUpdate
-            store.write(s.copy(current = null, lastGood = null, pending = null, rolledBackAtMillis = createdAt))
+            if (s.rolledBackSequence != null && sequence <= s.rolledBackSequence) return CheckResult.NoUpdate
+            store.write(s.copy(current = null, lastGood = null, pending = null, rolledBackSequence = sequence))
             CheckResult.RolledBack
         }
 
@@ -94,12 +112,12 @@ class UpdateChecker(
         if (m.id in s.badIds ||
             m.id == s.current ||
             (currentCreated != null && m.createdAtMillis <= currentCreated) ||
-            (s.rolledBackAtMillis != null && m.createdAtMillis <= s.rolledBackAtMillis)
+            (s.rolledBackSequence != null && m.sequence <= s.rolledBackSequence)
         ) {
             return CheckResult.NoUpdate
         }
         try {
-            downloader.download(m, payload) { f -> assetUrl(m, f) }
+            downloader.download(m, payload) { f -> f.url }
         } catch (e: HashMismatchException) {
             File(store.otaDir, "downloads/${m.id}").deleteRecursively()
             return CheckResult.Rejected(e.message ?: "hash mismatch")
@@ -118,12 +136,6 @@ class UpdateChecker(
     // java.util.Base64 needs API 26; minSdk is 24, so use Kotlin's pure implementation.
     @OptIn(ExperimentalEncodingApi::class)
     private fun decodeB64(s: String): ByteArray = Base64.Default.decode(s)
-
-    private fun assetUrl(
-        m: Manifest,
-        f: ManifestFile,
-    ) = "${config.serverUrl}/api/assets?runtimeVersion=${enc(m.runtimeVersion)}&updateId=${enc(m.id)}" +
-        "&platform=${config.platform}&path=${enc(f.path)}"
 
     private fun readInstalledManifest(id: String): Manifest? =
         runCatching { Manifest.parse(File(store.otaDir, "updates/$id/manifest.json").readText()) }.getOrNull()
