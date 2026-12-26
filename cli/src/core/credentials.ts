@@ -51,3 +51,8 @@ export function deleteToken(env: NodeJS.ProcessEnv, server: string): boolean {
   write(env, store);
   return true;
 }
+
+/** The servers with a saved login. */
+export function savedServers(env: NodeJS.ProcessEnv): string[] {
+  return Object.keys(read(env));
+}

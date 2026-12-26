@@ -157,6 +157,16 @@ describe('ota init', () => {
     expect(r.err).toMatch(/react-native/);
   });
 
+  test('without --server it uses the one server you are logged in to', async () => {
+    const p = await makeProject(server, 'expo', { writeConfig: false });
+    const { saveToken } = await import('../src/core/credentials.js');
+    const env = { ...p.env, OTA_TOKEN: '' };
+    saveToken(env, server.url, p.token, new Date(Date.now() + 60_000));
+    const r = await ota(['init', '--org', p.org, '--project', p.project, '--app', p.app], { cwd: p.dir, env });
+    expect(r.err).not.toMatch(/error:/);
+    expect(readConfig(p.dir).server).toBe(server.url);
+  });
+
   test('without flags it asks, choosing by slug', async () => {
     const p = await makeProject(server, 'expo', { writeConfig: false });
     const r = await ota(['init', '--server', server.url], {

@@ -1,0 +1,1 @@
+[32m[Nest] 6138  - [39m26/12/2026, 4:52:25 PM [32m    LOG[39m [38;5;3m[AssetsService] [39m[32m226 bsdiff 175c2a3743bb7c25ffc5b2324d0a84caf9bae3ca944fdc06420b6f790fa7d1e0 from release 498d6750-6ec5-4cd8-86c2-88d2da6af420 (311 bytes)[39m

@@ -1,0 +1,3 @@
+Wrote keys/ota-main-private.pem (git-ignored; keep it secret and backed up)
+Wrote keys/ota-main-public.pem and keys/ota-main-certificate.pem
+Registered key "main" (rsa-v1_5-sha256) for sdk58.

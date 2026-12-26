@@ -15,12 +15,18 @@ interface ExportMetadata {
   >;
 }
 
-/** The public Expo config: OTA_EXPO_CONFIG_FILE, else `expo config --json --type public`. */
-export async function expoConfig(ctx: AdapterContext): Promise<Record<string, unknown>> {
+/**
+ * The Expo config: OTA_EXPO_CONFIG_FILE, else `expo config --json --type <type>`. `public` is what
+ * goes into manifests; `prebuild` also has updates.codeSigningCertificate/-Metadata (doctor).
+ */
+export async function expoConfig(
+  ctx: AdapterContext,
+  type: 'public' | 'prebuild' = 'public',
+): Promise<Record<string, unknown>> {
   if (ctx.expoConfigFile)
     return JSON.parse(await readFile(ctx.expoConfigFile, 'utf8')) as Record<string, unknown>;
   try {
-    const { stdout } = await run('npx', ['expo', 'config', '--json', '--type', 'public'], {
+    const { stdout } = await run('npx', ['expo', 'config', '--json', '--type', type], {
       cwd: ctx.projectDir,
       maxBuffer: 16 * 1024 * 1024,
     });

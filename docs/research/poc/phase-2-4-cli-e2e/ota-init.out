@@ -1,0 +1,6 @@
+"updates": {
+  "url": "http://localhost:4000/v1/expo/app_rkmzte6otpw2ob5eiqa4i76tnt/manifest",
+  "codeSigningCertificate": "./keys/ota-main-certificate.pem",
+  "codeSigningMetadata": { "keyid": "main", "alg": "rsa-v1_5-sha256" }
+},
+"runtimeVersion": "1.0.0"

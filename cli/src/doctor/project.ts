@@ -161,7 +161,7 @@ async function expoChecks(
   const want = `${config.server}/v1/expo/${appId}/manifest`;
   let cfg: Record<string, unknown>;
   try {
-    cfg = await expoConfig(adapterContext(ctx, { dir, config }));
+    cfg = await expoConfig(adapterContext(ctx, { dir, config }), 'prebuild');
   } catch (err) {
     out.push(fail('updates.url', (err as Error).message));
     return out;

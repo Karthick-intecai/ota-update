@@ -18,7 +18,8 @@ const config: ExpoConfig = {
     enabled: true,
     checkAutomatically: 'ON_LOAD',
     fallbackToCacheTimeout: 0,
-    codeSigningCertificate: '../../expo-server/keys/certificate.pem',
+    // Phase 2.4's device run signs with the certificate `ota keys init` made.
+    codeSigningCertificate: process.env.OTA_POC_CERT ?? '../../expo-server/keys/certificate.pem',
     codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
   },
   ios: {

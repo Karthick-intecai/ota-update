@@ -1,0 +1,4 @@
+Open http://localhost:3000/device?user_code=VQT3-Z8QC
+and check that it shows the code VQT3-Z8QC.
+Waiting for approval…
+Logged in to http://localhost:4000.

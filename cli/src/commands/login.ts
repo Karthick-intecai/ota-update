@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE, loadConfig } from '../core/config.js';
-import { deleteToken, saveToken } from '../core/credentials.js';
+import { deleteToken, savedServers, saveToken } from '../core/credentials.js';
 import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
 
@@ -26,8 +26,12 @@ export async function resolveServer(ctx: Ctx, flag?: string): Promise<string> {
     if (parent === dir) break;
     dir = parent;
   }
+  const saved = savedServers(ctx.env);
+  if (saved.length === 1) return saved[0]!;
   throw new CliError(
-    'Which server? Pass --server <url> (or run this inside a folder with ota.json).',
+    saved.length
+      ? `Which server? You are logged in to ${saved.join(', ')}: pass --server <url>.`
+      : 'Which server? Pass --server <url> (or run this inside a folder with ota.json).',
   );
 }
 

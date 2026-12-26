@@ -1,0 +1,20 @@
+✓ Node >= 22.13  v26.13.0
+✓ pnpm           11.13.0
+✓ Docker CLI     Docker version 29.8.2, build 7fc2dff
+✓ Docker daemon  running
+✓ Java 17+       openjdk version "17.0.19" 2026-04-21
+✓ Android SDK    /Users/abcom/Library/Android/sdk
+✓ adb            Android Debug Bridge version 1.0.41
+✓ Xcode          Xcode 26.5
+✓ CocoaPods      1.16.2
+
+Project
+✓ login                logged in to http://localhost:4000
+✓ app                  e2e-1798283559/shop/sdk58 (app_rkmzte6otpw2ob5eiqa4i76tnt)
+✓ signing key          keys/ota-main-private.pem
+✓ server key           "main" is active on the server
+✓ certificate          keys/ota-main-certificate.pem matches the signing key
+✓ updates.url          http://localhost:4000/v1/expo/app_rkmzte6otpw2ob5eiqa4i76tnt/manifest
+✗ codeSigningMetadata  keyid is not set
+                       → Set updates.codeSigningMetadata.keyid to "main".
+✓ android prebuild     AndroidManifest.xml has the update URL
