@@ -171,3 +171,12 @@ export async function deviceResolveApp(
     ? { orgId: row.org_id, appId: row.app_id, framework: row.framework, platforms: row.platforms }
     : null;
 }
+
+/** Organizations with funnel rows older than `days` (`funnel_cleanup_orgs`): ids only. */
+export async function funnelCleanupOrgs(db: Executor, days: number): Promise<string[]> {
+  const result = await rows<{ funnel_cleanup_orgs: string }>(
+    db,
+    sql`select funnel_cleanup_orgs(${days})`,
+  );
+  return result.map((r) => r.funnel_cleanup_orgs);
+}

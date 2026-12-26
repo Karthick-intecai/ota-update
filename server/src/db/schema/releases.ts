@@ -126,6 +126,8 @@ export const releaseFiles = pgTable(
       foreignColumns: [releases.id, releases.orgId],
     }).onDelete('cascade'),
     check('release_files_role_check', sql`${t.role} in ('launch', 'asset')`),
+    // The asset route's download counter finds a launch file by hash (Phase 2.6 §8.5).
+    index('release_files_org_sha256_idx').on(t.orgId, t.sha256),
   ],
 );
 
