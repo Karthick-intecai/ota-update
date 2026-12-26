@@ -25,6 +25,9 @@ export interface TestServer {
   ): Promise<T>;
 }
 
+/** A random TEST-NET-3 address, so per-IP rate limits never trip across tests. */
+const fakeIp = () => `203.0.113.${1 + Math.floor(Math.random() * 254)}`;
+
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const s = createServer();
@@ -85,6 +88,7 @@ export function testServer(): TestServer {
       redirect: 'manual',
       headers: {
         origin: DASHBOARD,
+        'x-forwarded-for': fakeIp(),
         ...(auth.cookie && { cookie: auth.cookie }),
         ...(auth.token && { authorization: `Bearer ${auth.token}` }),
         ...(body !== undefined && { 'content-type': 'application/json' }),
@@ -119,7 +123,7 @@ export function testServer(): TestServer {
     await fetch(await verificationLink(email), { redirect: 'manual' });
     const res = await fetch(`${url}/api/auth/sign-in/email`, {
       method: 'POST',
-      headers: { origin: DASHBOARD, 'content-type': 'application/json' },
+      headers: { origin: DASHBOARD, 'x-forwarded-for': fakeIp(), 'content-type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
     if (!res.ok) throw new Error(`sign-in → ${res.status}`);

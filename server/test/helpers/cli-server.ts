@@ -33,7 +33,9 @@ async function main(): Promise<void> {
 
   const port = Number(process.env.CLI_TEST_PORT);
   const url = `http://localhost:${port}`;
-  const config = loadConfig({ ...env, OTA_PUBLIC_URL: url });
+  // Test helpers send a random X-Forwarded-For per call, so the per-IP sign-in and login-code
+  // limits don't trip across a whole run; the CLI's own requests use the socket address.
+  const config = loadConfig({ ...env, OTA_PUBLIC_URL: url, OTA_TRUST_PROXY: 'loopback' });
   const app = await createApp(config, { patchWorker: false });
   await app.listen(port, 'localhost');
   process.stdout.write(`READY ${url}\n`);

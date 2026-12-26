@@ -19,6 +19,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@expo/code-signing-certificates": "0.0.7",
     "commander": "^15.1.0"
   },
   "devDependencies": {
