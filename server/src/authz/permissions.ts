@@ -34,6 +34,7 @@ export type Permission =
   | 'key.write'
   | 'ci_token.manage'
   | 'env.act'
+  | 'release.create'
   | 'user.self'
   /** Accept an invitation, as the invited user: a browser session only. */
   | 'invitation.accept'
@@ -48,6 +49,7 @@ const DEVELOPER: Permission[] = [
   'app.write',
   'channel.write',
   'env.act',
+  'release.create',
 ];
 const ADMIN: Permission[] = [
   ...DEVELOPER,
@@ -146,7 +148,8 @@ export function decide(input: {
 
 /**
  * A CI token acts only through its scopes, whatever role its creator had (spec 5.5): `org.read`
- * needs `read` (on `env` when given, else on any environment), `env.act` needs `publish` on `env`.
+ * needs `read` (on `env` when given, else on any environment), `env.act` needs `publish` on `env`,
+ * `release.create` needs `publish` on any environment.
  * Everything else, `member.read` and `audit.read` included, is forbidden.
  */
 function decideCi(scopes: CiScope[], permission: Permission, env: EnvName | undefined): Decision {
@@ -154,5 +157,10 @@ function decideCi(scopes: CiScope[], permission: Permission, env: EnvName | unde
     scopes.some((s) => (env === undefined || s.env === env) && s.actions.includes(action));
   if (permission === 'org.read') return can('read') ? 'allow' : 'forbidden';
   if (permission === 'env.act') return env !== undefined && can('publish') ? 'allow' : 'forbidden';
+  // Creating a release targets no environment yet: publish on any environment of the token's
+  // project is enough (deploying it still needs env.act on the target environment).
+  if (permission === 'release.create') {
+    return scopes.some((s) => s.actions.includes('publish')) ? 'allow' : 'forbidden';
+  }
   return 'forbidden';
 }

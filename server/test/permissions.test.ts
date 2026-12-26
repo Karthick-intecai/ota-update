@@ -232,6 +232,40 @@ describe('decide', () => {
   });
 });
 
+describe('release.create', () => {
+  test('developer may release.create, viewer may not', () => {
+    expect(
+      decide({ principal: freshSession, role: 'developer', permission: 'release.create' }),
+    ).toBe('allow');
+    expect(decide({ principal: freshSession, role: 'viewer', permission: 'release.create' })).toBe(
+      'forbidden',
+    );
+  });
+
+  test('a CI token with publish on staging only may release.create', () => {
+    expect(decide({ principal: ci, permission: 'release.create' })).toBe('allow');
+  });
+
+  test('a CI token with publish on production only may release.create', () => {
+    const prod: Principal = { ...ci, scopes: [{ env: 'production', actions: ['publish'] }] };
+    expect(decide({ principal: prod, permission: 'release.create' })).toBe('allow');
+  });
+
+  test('a CI token with read only may not release.create', () => {
+    const readOnly: Principal = { ...ci, scopes: [{ env: 'staging', actions: ['read'] }] };
+    expect(decide({ principal: readOnly, permission: 'release.create' })).toBe('forbidden');
+  });
+
+  test('a PAT may release.create for a developer, and a stale session needs no re-auth', () => {
+    expect(decide({ principal: pat, role: 'developer', permission: 'release.create' })).toBe(
+      'allow',
+    );
+    expect(
+      decide({ principal: staleSession, role: 'developer', permission: 'release.create' }),
+    ).toBe('allow');
+  });
+});
+
 describe('the permission table', () => {
   test('is spec 5.3: each role has what the role below has, plus its own', () => {
     expect(ROLE_ALLOWS.viewer).toEqual(['org.read', 'member.read', 'audit.read', 'member.leave']);
@@ -245,6 +279,7 @@ describe('the permission table', () => {
         'app.write',
         'channel.write',
         'env.act',
+        'release.create',
       ]),
     );
     expect(new Set(ROLE_ALLOWS.admin)).toEqual(
