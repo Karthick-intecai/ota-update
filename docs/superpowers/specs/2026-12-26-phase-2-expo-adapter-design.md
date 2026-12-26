@@ -100,6 +100,15 @@ A device-run script (`poc/expo-e2e/`, throwaway until the CLI replaces its publi
 - db-guard: `device_resolve_app` allowlisted, owned by ota_owner, pinned search_path, EXECUTE only to ota_app; returns nothing beyond the four columns.
 - Isolation: device routes are public, so they're listed in `PUBLIC_ROUTES`; a test confirms an app public id of org A never yields org B's release or file.
 
+### 6.8 Builder-check answers (my calls)
+
+1. **Rollback reaches every device on every check** (lookup as built in Phase 2.2). The directive's `commitTime` is fixed (release createdAt + 1 ms), so the client applies it once and treats repeats as already applied; a device already on embedded stays there. A newer release's `createdAt` is later than that `commitTime` (createdAt is strictly increasing per app), so D4 installs. The adapter adds no suppression logic.
+2. **Patches are built by the worker.** Tests call `new PatchWorker(...).runOnce()` before asserting `226`, and use a bundle pair known to diff small (a one-word edit, as POC 1). The device run starts the server with `PATCH_WORKER=on` and waits until the `patches` row exists (polling `patch_jobs` status, up to 60 s) before relaunching for D2; a `dropped` job fails D2 loudly rather than passing as a full download.
+3. **Client IP is `request.ip`**, which honours `OTA_TRUST_PROXY`. Behind a proxy at beta, the proxy must be listed there; documented. The per-device bucket is the one that matters. Limits are constructor options so tests can use small numbers on their own app instance.
+4. **Unknown channel → 204** on purpose: an app can ship before its channel exists. A malformed `expo-channel-name` → 400 with a JSON error; the Expo client logs it and keeps running its current update, so a typo is loud in logs without breaking the app.
+5. **Assets of any committed release of the app are servable**, deployed or not. Files are content-addressed and already hash-checked by the client; the "never older" guarantee is about what the manifest offers.
+6. **Content type:** taken from the newest committed release of the app that lists the sha. **Patch eligibility:** the requested sha must be the launch file of a committed release of the app with the base release's platform and runtime, and differ from the base's launch sha.
+
 ## 7. Approaches considered
 
 - **A. Relay stored signed bytes; resolve the app with a definer function (chosen).** Small, keeps the server keyless, reuses lookup/patches. Cost: an 8th definer function.
