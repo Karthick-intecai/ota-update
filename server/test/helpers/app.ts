@@ -3,6 +3,7 @@ import type { Type } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { loadConfig, type Config } from '../../src/config';
 import type { PoolOptions } from '../../src/db/client';
+import type { DeviceLimits } from '../../src/delivery/rate-limit';
 import { createApp } from '../../src/main';
 import { testEnv } from './env';
 
@@ -35,7 +36,7 @@ function freePort(): Promise<number> {
  */
 export async function startTestApp(
   env: NodeJS.ProcessEnv = {},
-  options: { pool?: PoolOptions; controllers?: Type[] } = {},
+  options: { pool?: PoolOptions; controllers?: Type[]; deviceLimits?: DeviceLimits } = {},
 ): Promise<TestApp> {
   const port = await freePort();
   const url = `http://localhost:${port}`;
@@ -43,6 +44,7 @@ export async function startTestApp(
   const app = await createApp(config, {
     pool: options.pool,
     extraControllers: options.controllers,
+    deviceLimits: options.deviceLimits,
   });
   await app.listen(port, 'localhost');
   return { app, url, config, close: () => app.close() };

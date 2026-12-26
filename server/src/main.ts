@@ -4,6 +4,7 @@ import type { Type } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { PatchWorker } from './patches/worker';
+import type { DeviceLimits } from './delivery/rate-limit';
 import { BlobStore } from './storage/blob-store';
 import { AppModule } from './app.module';
 import { pendingSignInEmail } from './auth/account-security';
@@ -23,7 +24,12 @@ import { createMailer } from './mail/mailer';
  */
 export async function createApp(
   config: Config = loadConfig(),
-  options: { pool?: PoolOptions; extraControllers?: Type[]; patchWorker?: boolean } = {},
+  options: {
+    pool?: PoolOptions;
+    extraControllers?: Type[];
+    patchWorker?: boolean;
+    deviceLimits?: DeviceLimits;
+  } = {},
 ): Promise<NestFastifyApplication> {
   const { db, pool } = createDb(config.databaseUrl, options.pool);
   const mailer = createMailer(
@@ -40,6 +46,7 @@ export async function createApp(
       auth,
       mailer,
       store,
+      deviceLimits: options.deviceLimits,
       extraControllers: options.extraControllers,
     }),
     // No trusted proxy: the socket address is the client, and X-Forwarded-For is ignored.

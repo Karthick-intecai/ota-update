@@ -55,3 +55,16 @@ export class RateLimiter {
     return { ok: true };
   }
 }
+
+/** The device routes' limiters, one per bucket kind; one shared instance per app. */
+export class DeviceLimiters {
+  readonly manifestPerDevice: RateLimiter;
+  readonly manifestPerIp: RateLimiter;
+  readonly assetsPerIp: RateLimiter;
+
+  constructor(limits: DeviceLimits = DEFAULT_DEVICE_LIMITS) {
+    this.manifestPerDevice = new RateLimiter(limits.manifestPerDevice);
+    this.manifestPerIp = new RateLimiter(limits.manifestPerIp);
+    this.assetsPerIp = new RateLimiter(limits.assetsPerIp);
+  }
+}
