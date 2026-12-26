@@ -4,6 +4,7 @@ import { startServer } from './helpers/server.js';
 declare module 'vitest' {
   export interface ProvidedContext {
     serverUrl: string;
+    databaseUrl: string;
   }
 }
 
@@ -11,5 +12,6 @@ declare module 'vitest' {
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   const server = await startServer();
   project.provide('serverUrl', server.url);
+  project.provide('databaseUrl', server.databaseUrl);
   return () => server.close();
 }

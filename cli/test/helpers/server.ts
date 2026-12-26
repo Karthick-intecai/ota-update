@@ -2,10 +2,10 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 import { inject } from 'vitest';
 
 const SERVER_DIR = fileURLToPath(new URL('../../../server/', import.meta.url));
-const MAILPIT = 'http://127.0.0.1:8025';
 const DASHBOARD = 'http://localhost:3000';
 
 export interface TestServer {
@@ -41,7 +41,11 @@ function freePort(): Promise<number> {
 }
 
 /** Starts the real server (server/test/helpers/cli-server.ts) on database ota_cli_test. */
-export async function startServer(): Promise<{ url: string; close(): Promise<void> }> {
+export async function startServer(): Promise<{
+  url: string;
+  databaseUrl: string;
+  close(): Promise<void>;
+}> {
   const port = await freePort();
   const child: ChildProcess = spawn(
     process.execPath,
@@ -54,17 +58,18 @@ export async function startServer(): Promise<{ url: string; close(): Promise<voi
   );
   let errOut = '';
   child.stderr!.on('data', (d: Buffer) => (errOut += d.toString()));
-  const url = await new Promise<string>((resolve, reject) => {
+  const [url, databaseUrl] = await new Promise<[string, string]>((resolve, reject) => {
     let out = '';
     child.stdout!.on('data', (d: Buffer) => {
       out += d.toString();
-      const m = /READY (\S+)/.exec(out);
-      if (m) resolve(m[1]!);
+      const m = /READY (\S+) (\S+)\n/.exec(out);
+      if (m) resolve([m[1]!, m[2]!]);
     });
     child.once('exit', (code) => reject(new Error(`server exited ${code}: ${errOut}`)));
   });
   return {
     url,
+    databaseUrl,
     close: () =>
       new Promise<void>((resolve) => {
         child.once('exit', () => resolve());
@@ -100,27 +105,25 @@ export function testServer(): TestServer {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
-  async function verificationLink(email: string): Promise<string> {
-    for (let i = 0; i < 50; i++) {
-      const list = (await (await fetch(`${MAILPIT}/api/v1/search?query=to:${email}`)).json()) as {
-        messages: { ID: string }[];
-      };
-      if (list.messages.length) {
-        const msg = (await (
-          await fetch(`${MAILPIT}/api/v1/message/${list.messages[0]!.ID}`)
-        ).json()) as { Text: string };
-        const link = /https?:\/\/\S*verify-email\S*/.exec(msg.Text)?.[0];
-        if (link) return link;
-      }
-      await new Promise((r) => setTimeout(r, 200));
+  /**
+   * Marks a new user's email verified in ota_cli_test. CLI tests don't test email, and on CI the
+   * server suite's mail flood (in the same Mailpit) delayed verification emails past any wait.
+   */
+  async function verify(email: string): Promise<void> {
+    const db = new pg.Client({ connectionString: inject('databaseUrl') });
+    await db.connect();
+    try {
+      const r = await db.query('update "user" set email_verified = true where email = $1', [email]);
+      if (r.rowCount !== 1) throw new Error(`no user ${email} to verify`);
+    } finally {
+      await db.end();
     }
-    throw new Error(`no verification email for ${email}`);
   }
 
   async function user(email = `cli-${randomBytes(6).toString('hex')}@example.com`) {
     const password = 'cli-test-password-1';
     await call('POST', '/api/auth/sign-up/email', {}, { email, password, name: 'CLI Test' });
-    await fetch(await verificationLink(email), { redirect: 'manual' });
+    await verify(email);
     const res = await fetch(`${url}/api/auth/sign-in/email`, {
       method: 'POST',
       headers: {

@@ -38,7 +38,9 @@ async function main(): Promise<void> {
   const config = loadConfig({ ...env, OTA_PUBLIC_URL: url, OTA_TRUST_PROXY: 'loopback' });
   const app = await createApp(config, { patchWorker: false });
   await app.listen(port, 'localhost');
-  process.stdout.write(`READY ${url}\n`);
+  // The owner URL lets CLI test helpers mark a new user's email verified (local test creds only,
+  // read from this pipe by cli/test/helpers/server.ts, never printed).
+  process.stdout.write(`READY ${url} ${env.DATABASE_OWNER_URL}\n`);
   const stop = () => void app.close().then(() => process.exit(0));
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
