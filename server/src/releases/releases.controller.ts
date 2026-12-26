@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
+import type { Funnel } from '../funnel/read';
 import * as z from 'zod';
 import { Requires } from '../authz/requires.decorator';
 import { pageQuery } from '../http/pagination';
@@ -98,6 +99,17 @@ export class ReleasesController {
     @Query(new ZodPipe(listQuery)) query: z.output<typeof listQuery>,
   ): Promise<{ items: ReleaseView[]; nextCursor: string | null }> {
     return this.releases.list(ctx, { project, app }, query);
+  }
+
+  @Get(':id/funnel')
+  @Requires('org.read')
+  funnel(
+    @Ctx() ctx: RequestContext,
+    @Param('project') project: string,
+    @Param('app') app: string,
+    @Param('id') id: string,
+  ): Promise<Funnel> {
+    return this.releases.funnel(ctx, { project, app }, id);
   }
 
   @Get(':id')

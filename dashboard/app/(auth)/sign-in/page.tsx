@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorText } from '../../../lib/api';
 import { authClient, normalizeEmail } from '../../../lib/auth-client';
+import { safeNext } from '../../../lib/session';
 
 /** `GET /v1/auth/providers`: the sign-in methods the server has on. */
 interface Providers {
@@ -12,6 +13,9 @@ interface Providers {
   github: boolean;
   emailPassword: boolean;
 }
+
+/** Where to go after signing in: `?next=` when it is a path on this site. */
+const nextPath = () => safeNext(new URLSearchParams(window.location.search).get('next'));
 
 /** Sign in with Google or GitHub (when the server has them on), or email and password. */
 export default function SignInPage() {
@@ -31,7 +35,7 @@ export default function SignInPage() {
     try {
       const { error } = await authClient.signIn.social({
         provider,
-        callbackURL: `${window.location.origin}/`,
+        callbackURL: `${window.location.origin}${nextPath()}`,
       });
       if (error) setError(errorText(error));
     } catch (e) {
@@ -55,7 +59,7 @@ export default function SignInPage() {
       }
       // With two-factor on, there is no session yet: the code is asked on /two-factor.
       const needsCode = !!data && 'twoFactorRedirect' in data && data.twoFactorRedirect === true;
-      router.push(needsCode ? '/two-factor' : '/');
+      router.push(needsCode ? '/two-factor' : nextPath());
     } catch (e) {
       // No HTTP answer at all (server down, network, CORS): the client rejects.
       setError(errorText(e));

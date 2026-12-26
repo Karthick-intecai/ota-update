@@ -17,6 +17,8 @@ import {
   personalTokens,
   projects,
   releaseFiles,
+  releaseDevices,
+  releaseDownloads,
   releases,
   session,
 } from '../../src/db/schema';
@@ -630,6 +632,21 @@ export const ROUTES: RouteCase[] = [
   },
   {
     method: 'GET',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/releases/:id/funnel',
+    path: (w, org) => `${appUrl(w, org)}/releases/${w.scratch.release}/funnel`,
+    permission: 'org.read',
+    prepare: async (w, org) => {
+      w.scratch.release = await committedRelease(w, org);
+    },
+  },
+  {
+    method: 'GET',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/deployments',
+    path: (w, org) => `${appUrl(w, org)}/deployments`,
+    permission: 'org.read',
+  },
+  {
+    method: 'GET',
     pattern: '/v1/orgs/:org/projects/:project/apps/:app/releases/:id',
     path: (w, org) => `${appUrl(w, org)}/releases/${w.scratch.release}`,
     permission: 'org.read',
@@ -847,6 +864,18 @@ async function seedReleaseRows(orgId: string): Promise<void> {
       contentType: 'application/javascript',
     });
     await tx.insert(blobs).values({ orgId, sha256: sha('a'), size: 1 });
+    await tx.insert(releaseDevices).values({
+      orgId,
+      releaseId: release!.id,
+      deviceId: 'world-device',
+      offeredAt: new Date(),
+    });
+    await tx.insert(releaseDownloads).values({
+      orgId,
+      releaseId: release!.id,
+      day: new Date().toISOString().slice(0, 10),
+      count: 1,
+    });
     await tx.insert(deployments).values({
       orgId,
       channelId: channel!.id,

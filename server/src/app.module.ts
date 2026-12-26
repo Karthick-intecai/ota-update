@@ -27,9 +27,11 @@ import { DeploymentsController } from './deployments/deployments.controller';
 import { DeploymentsService } from './deployments/deployments.service';
 import { ReleasesController } from './releases/releases.controller';
 import { ReleasesService } from './releases/releases.service';
+import { AppDeploymentsController } from './deployments/app-deployments.controller';
 import { AssetsController } from './delivery/assets.controller';
 import { AssetsService } from './delivery/assets.service';
 import { DeviceLimiters, type DeviceLimits } from './delivery/rate-limit';
+import { FunnelRecorder } from './funnel/funnel-recorder.service';
 import { ExpoController } from './expo/expo.controller';
 import { NativeController } from './native/native.controller';
 import { BlobStore } from './storage/blob-store';
@@ -50,6 +52,8 @@ export interface AppDeps {
   deviceLimits?: DeviceLimits;
   /** Test-only routes registered next to the real ones (under the same guard and filter). */
   extraControllers?: Type[];
+  /** The device routes' funnel recorder (tests swap in a failing one). */
+  funnel?: FunnelRecorder;
 }
 
 @Module({})
@@ -74,6 +78,7 @@ export class AppModule {
         KeysController,
         ReleasesController,
         DeploymentsController,
+        AppDeploymentsController,
         CiTokensController,
         PersonalTokensController,
         DeviceController,
@@ -94,6 +99,7 @@ export class AppModule {
         { provide: MAILER, useValue: deps.mailer },
         { provide: BlobStore, useValue: deps.store },
         { provide: DeviceLimiters, useValue: new DeviceLimiters(deps.deviceLimits) },
+        { provide: FunnelRecorder, useValue: deps.funnel ?? new FunnelRecorder() },
         OrgsService,
         InvitationsService,
         CatalogService,

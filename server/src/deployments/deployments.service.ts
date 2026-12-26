@@ -4,10 +4,10 @@ import { audit } from '../audit/audit';
 import type { EnvName } from '../authz/principal';
 import { tenantTx } from '../authz/tenant';
 import type { Db, Tx } from '../db/client';
-import { channels, deployments, releases } from '../db/schema';
+import { channels, deployments, environments, releases } from '../db/schema';
 import { ApiError, notFound } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
-import { resolveEnvironment, type Platform } from '../projects/catalog.service';
+import { resolveApp, resolveEnvironment, type Platform } from '../projects/catalog.service';
 import { DB } from '../tokens';
 
 export type DeploymentRow = typeof deployments.$inferSelect;
@@ -28,6 +28,12 @@ export interface DeploymentView {
   paused: boolean;
   rolledBackAt: string | null;
   updatedAt: string;
+}
+
+/** A deployment with the names of its environment and channel (app-wide list). */
+export interface AppDeploymentView extends DeploymentView {
+  environment: string;
+  channel: string;
 }
 
 const toView = (d: DeploymentRow): DeploymentView => ({
@@ -82,6 +88,37 @@ export class DeploymentsService {
         .where(eq(deployments.channelId, channelId))
         .orderBy(asc(deployments.platform), asc(deployments.runtimeVersion));
       return rows.map(toView);
+    });
+  }
+
+  /**
+   * Every deployment of the app with its environment and channel (spec Phase 2.6 §8.6), sorted by
+   * environment, channel, platform, runtime. A CI token sees only environments it can read.
+   */
+  listForApp(
+    ctx: RequestContext,
+    path: { project: string; app: string },
+  ): Promise<AppDeploymentView[]> {
+    return tenantTx(this.db, ctx, async (tx) => {
+      const app = await resolveApp(tx, ctx, path.project, path.app);
+      const rows = await tx
+        .select({ d: deployments, environment: environments.name, channel: channels.name })
+        .from(deployments)
+        .innerJoin(channels, eq(channels.id, deployments.channelId))
+        .innerJoin(environments, eq(environments.id, channels.environmentId))
+        .where(eq(environments.appId, app.internalId))
+        .orderBy(
+          asc(environments.name),
+          asc(channels.name),
+          asc(deployments.platform),
+          asc(deployments.runtimeVersion),
+        );
+      const readable = (env: string) =>
+        ctx.principal.kind !== 'ci' ||
+        ctx.principal.scopes.some((s) => s.env === env && s.actions.includes('read'));
+      return rows
+        .filter((r) => readable(r.environment))
+        .map((r) => ({ ...toView(r.d), environment: r.environment, channel: r.channel }));
     });
   }
 

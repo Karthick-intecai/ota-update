@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 import type { Readable } from 'node:stream';
+import { FunnelRecorder } from '../funnel/funnel-recorder.service';
 import { withTenant, type Db, type Tx } from '../db/client';
 import { deviceResolveApp } from '../db/definer';
 import { releaseFiles, releases } from '../db/schema';
@@ -34,6 +35,7 @@ export class AssetsService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(BlobStore) private readonly store: BlobStore,
+    @Inject(FunnelRecorder) private readonly funnel: FunnelRecorder,
   ) {}
 
   /** The file or patch to send, or null (404). */
@@ -70,6 +72,7 @@ export class AssetsService {
         this.logger.log(
           `226 bsdiff ${sha256} from release ${plan.patch.baseReleaseId} (${got.size} bytes)`,
         );
+        await this.funnel.download(this.db, { orgId: app.orgId, appId: app.appId, sha256 });
         return { kind: 'patch', ...got, baseReleaseId: plan.patch.baseReleaseId };
       }
       this.logger.warn(`patch object missing: ${plan.patch.key}`);
@@ -80,6 +83,7 @@ export class AssetsService {
       this.logger.error(`release file missing from storage: ${key}`);
       return null;
     }
+    await this.funnel.download(this.db, { orgId: app.orgId, appId: app.appId, sha256 });
     return { kind: 'file', ...got, contentType: plan.contentType };
   }
 

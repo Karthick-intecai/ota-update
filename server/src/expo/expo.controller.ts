@@ -1,6 +1,7 @@
 import { Controller, Get, Inject, Param, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../authz/requires.decorator';
+import { FunnelRecorder } from '../funnel/funnel-recorder.service';
 import { withTenant, type Db } from '../db/client';
 import { deviceResolveApp } from '../db/definer';
 import { DeviceLimiters, type RateLimiter } from '../delivery/rate-limit';
@@ -35,6 +36,7 @@ export class ExpoController {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(DeviceLimiters) private readonly limiters: DeviceLimiters,
+    @Inject(FunnelRecorder) private readonly funnel: FunnelRecorder,
   ) {}
 
   @Get(':appId/manifest')
@@ -53,9 +55,21 @@ export class ExpoController {
     if (!app || app.framework !== 'expo' || !app.platforms.includes(q.platform)) {
       throw notFound('No such Expo app for this platform.');
     }
-    const found = await withTenant(this.db, app.orgId, (tx) =>
-      lookup(tx, { appId: app.appId, ...q }),
-    );
+    const found = await withTenant(this.db, app.orgId, async (tx) => {
+      const result = await lookup(tx, { appId: app.appId, ...q });
+      await this.funnel.check(tx, {
+        orgId: app.orgId,
+        appId: app.appId,
+        platform: q.platform,
+        runtimeVersion: q.runtimeVersion,
+        deviceId: q.deviceId,
+        environment: q.environment,
+        channel: q.channel,
+        currentReleaseId: q.currentReleaseId,
+        offeredReleaseId: result.kind === 'release' ? result.release.id : undefined,
+      });
+      return result;
+    });
     if (found.kind === 'none') {
       await reply.status(204).send();
       return;

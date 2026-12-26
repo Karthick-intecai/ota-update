@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { funnelFor, type Funnel } from '../funnel/read';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, inArray, lt, lte } from 'drizzle-orm';
 import { audit } from '../audit/audit';
@@ -88,6 +89,8 @@ export interface ReleaseView {
   /** The `keyId` of the app key that signed it (e.g. `main`), as in Expo's signature header. */
   keyId: string | null;
   files: { path: string; role: string; sha256: string; size: number; contentType: string }[];
+  /** Update funnel numbers (list and detail only; spec Phase 2.6 §4). */
+  funnel?: Funnel;
 }
 
 export interface ReleaseDetails extends ReleaseView {
@@ -538,13 +541,18 @@ export class ReleasesService {
             .orderBy(asc(releaseFiles.ord))
         : [];
       const keyIds = await this.keyPublicIds(tx, page);
-      const items = page.map((r) =>
-        toView(
+      const funnels = await funnelFor(
+        tx,
+        page.map((r) => r.id),
+      );
+      const items = page.map((r) => ({
+        ...toView(
           r,
           files.filter((f) => f.releaseId === r.id),
           r.keyId ? (keyIds.get(r.keyId) ?? null) : null,
         ),
-      );
+        funnel: funnels.get(r.id)!,
+      }));
       return { items, nextCursor: rows.length > limit ? page[page.length - 1]!.id : null };
     });
   }
@@ -555,13 +563,24 @@ export class ReleasesService {
       const release = await this.findRelease(tx, app, id);
       const files = await this.filesOf(tx, id);
       const keyIds = await this.keyPublicIds(tx, [release]);
+      const funnels = await funnelFor(tx, [release.id]);
       return {
         ...toView(release, files, release.keyId ? (keyIds.get(release.keyId) ?? null) : null),
+        funnel: funnels.get(release.id)!,
         description: release.description?.toString('base64') ?? null,
         descriptionSignature: release.descriptionSignature,
         rollback: release.rollback?.toString('base64') ?? null,
         rollbackSignature: release.rollbackSignature,
       };
+    });
+  }
+
+  /** The update funnel of one release of the app (spec Phase 2.6 §4). */
+  funnel(ctx: RequestContext, path: AppPath, id: string): Promise<Funnel> {
+    return tenantTx(this.db, ctx, async (tx) => {
+      const app = await resolveApp(tx, ctx, path.project, path.app);
+      const release = await this.findRelease(tx, app, id);
+      return (await funnelFor(tx, [release.id])).get(release.id)!;
     });
   }
 

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { cleanupFunnel } from '../funnel/recorder';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -53,6 +54,7 @@ export async function findPatch(
  */
 export class PatchWorker {
   private timer: NodeJS.Timeout | null = null;
+  private lastFunnelCleanup = 0;
   private running: Promise<unknown> | null = null;
   private readonly bsdiffPath: string;
 
@@ -82,11 +84,21 @@ export class PatchWorker {
     return 'idle';
   }
 
+  /** Deletes funnel rows past retention (spec Phase 2.6 §8.9), at most once a day; true if it ran. */
+  async cleanFunnelIfDue(now: Date = new Date()): Promise<boolean> {
+    if (now.getTime() - this.lastFunnelCleanup < 24 * 3600_000) return false;
+    this.lastFunnelCleanup = now.getTime();
+    await cleanupFunnel(this.db);
+    return true;
+  }
+
   /** Runs `runOnce` every `intervalMs` until `stop`, never two at once. */
   start(intervalMs = 5000): void {
     if (this.timer) return;
     const tick = async () => {
-      this.running = this.runOnce().catch((err: unknown) => console.error('patch worker:', err));
+      this.running = this.cleanFunnelIfDue()
+        .then(() => this.runOnce())
+        .catch((err: unknown) => console.error('patch worker:', err));
       await this.running;
       this.running = null;
       if (this.timer) this.timer = setTimeout(() => void tick(), intervalMs);

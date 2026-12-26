@@ -71,6 +71,13 @@
       "when": 1798294087543,
       "tag": "0009_sequence_starts_at_two",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798303925914,
+      "tag": "0010_release_funnel",
+      "breakpoints": true
     }
   ]
 }

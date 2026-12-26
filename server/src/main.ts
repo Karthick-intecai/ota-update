@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import type { FunnelRecorder } from './funnel/funnel-recorder.service';
 import { randomUUID } from 'node:crypto';
 import type { Type } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -29,6 +30,7 @@ export async function createApp(
     extraControllers?: Type[];
     patchWorker?: boolean;
     deviceLimits?: DeviceLimits;
+    funnel?: FunnelRecorder;
   } = {},
 ): Promise<NestFastifyApplication> {
   const { db, pool } = createDb(config.databaseUrl, options.pool);
@@ -48,6 +50,7 @@ export async function createApp(
       store,
       deviceLimits: options.deviceLimits,
       extraControllers: options.extraControllers,
+      funnel: options.funnel,
     }),
     // No trusted proxy: the socket address is the client, and X-Forwarded-For is ignored.
     // Request IDs are UUIDs, so audit rows can be matched to logs across restarts.

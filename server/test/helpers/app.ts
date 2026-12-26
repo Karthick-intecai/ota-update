@@ -1,4 +1,5 @@
 import { createServer } from 'node:net';
+import type { FunnelRecorder } from '../../src/funnel/funnel-recorder.service';
 import type { Type } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { loadConfig, type Config } from '../../src/config';
@@ -36,7 +37,12 @@ function freePort(): Promise<number> {
  */
 export async function startTestApp(
   env: NodeJS.ProcessEnv = {},
-  options: { pool?: PoolOptions; controllers?: Type[]; deviceLimits?: DeviceLimits } = {},
+  options: {
+    pool?: PoolOptions;
+    controllers?: Type[];
+    deviceLimits?: DeviceLimits;
+    funnel?: FunnelRecorder;
+  } = {},
 ): Promise<TestApp> {
   const port = await freePort();
   const url = `http://localhost:${port}`;
@@ -45,6 +51,7 @@ export async function startTestApp(
     pool: options.pool,
     extraControllers: options.controllers,
     deviceLimits: options.deviceLimits,
+    funnel: options.funnel,
   });
   await app.listen(port, 'localhost');
   return { app, url, config, close: () => app.close() };
