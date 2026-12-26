@@ -23,6 +23,8 @@ import { AppsController } from './projects/apps.controller';
 import { CatalogService } from './projects/catalog.service';
 import { ChannelsController } from './projects/channels.controller';
 import { ProjectsController } from './projects/projects.controller';
+import { DeploymentsController } from './deployments/deployments.controller';
+import { DeploymentsService } from './deployments/deployments.service';
 import { ReleasesController } from './releases/releases.controller';
 import { ReleasesService } from './releases/releases.service';
 import { BlobStore } from './storage/blob-store';
@@ -64,6 +66,7 @@ export class AppModule {
         ChannelsController,
         KeysController,
         ReleasesController,
+        DeploymentsController,
         CiTokensController,
         PersonalTokensController,
         DeviceController,
@@ -85,6 +88,7 @@ export class AppModule {
         CatalogService,
         KeysService,
         ReleasesService,
+        DeploymentsService,
         DeviceService,
       ],
     };

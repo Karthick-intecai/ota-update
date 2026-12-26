@@ -129,7 +129,7 @@ export function callerIn(w: World, org: OrgKey, spec: CallerSpec): Caller {
 }
 
 export interface RouteCase {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** The route as Nest registers it, e.g. `/v1/orgs/:org/projects/:project`. */
   pattern: string;
   path(w: World, org: OrgKey, as: Caller): string;
@@ -214,6 +214,27 @@ async function openUploadedDraft(w: World, org: OrgKey): Promise<{ id: string; c
   };
 }
 
+/** A committed release of the org's `shop/customer` app (android, runtime 1); returns its id. */
+async function committedRelease(w: World, org: OrgKey): Promise<string> {
+  const d = await openUploadedDraft(w, org);
+  await asOwner(w, org, `${appUrl(w, org)}/releases/${d.id}/commit`, d.commit);
+  return d.id;
+}
+
+const deploymentUrl = (w: World, org: OrgKey, env: EnvName) =>
+  `${envUrl(w, org, env)}/channels/default/deployments/android/1`;
+
+/** Points the env's default channel at a fresh committed release, as the owner. */
+async function deployFresh(w: World, org: OrgKey, env: EnvName): Promise<void> {
+  const releaseId = await committedRelease(w, org);
+  const res = await request(w.t, deploymentUrl(w, org, env), {
+    method: 'PUT',
+    body: { releaseId },
+    cookie: w[org].users.owner.cookie,
+  });
+  if (res.status !== 200) throw new Error(`setup deploy: ${res.status} ${await res.text()}`);
+}
+
 async function setRole(orgId: string, userId: string, role: Role): Promise<void> {
   await withTenant(appDb(), orgId, (tx) =>
     tx.update(memberships).set({ role }).where(eq(memberships.userId, userId)),
@@ -252,6 +273,49 @@ const channelRoutes = (env: EnvName): RouteCase[] => [
       w.scratch.channel = unique('gone');
       await asOwner(w, org, `${envUrl(w, org, env)}/channels`, { name: w.scratch.channel });
     },
+  },
+];
+
+/** The deployment routes of one environment (ROUTES lists them once per environment). */
+const deploymentRoutes = (env: EnvName): RouteCase[] => [
+  {
+    method: 'GET',
+    pattern:
+      '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/channels/:channel/deployments',
+    path: (w, org) => `${envUrl(w, org, env)}/channels/default/deployments`,
+    permission: 'org.read',
+    env,
+  },
+  {
+    method: 'PUT',
+    pattern:
+      '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/channels/:channel/deployments/:platform/:runtime',
+    path: (w, org) => deploymentUrl(w, org, env),
+    body: (w) => ({ releaseId: w.scratch.release }),
+    permission: 'env.act',
+    env,
+    prepare: async (w, org) => {
+      w.scratch.release = await committedRelease(w, org);
+    },
+  },
+  {
+    method: 'PATCH',
+    pattern:
+      '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/channels/:channel/deployments/:platform/:runtime',
+    path: (w, org) => deploymentUrl(w, org, env),
+    body: () => ({ rolloutPercent: 50 }),
+    permission: 'env.act',
+    env,
+    prepare: (w, org) => deployFresh(w, org, env),
+  },
+  {
+    method: 'POST',
+    pattern:
+      '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/channels/:channel/deployments/:platform/:runtime/rollback',
+    path: (w, org) => `${deploymentUrl(w, org, env)}/rollback`,
+    permission: 'env.act',
+    env,
+    prepare: (w, org) => deployFresh(w, org, env),
   },
 ];
 
@@ -501,6 +565,9 @@ export const ROUTES: RouteCase[] = [
   ...channelRoutes('development'),
   ...channelRoutes('staging'),
   ...channelRoutes('production'),
+  ...deploymentRoutes('development'),
+  ...deploymentRoutes('staging'),
+  ...deploymentRoutes('production'),
   {
     method: 'POST',
     pattern: '/v1/orgs/:org/projects/:project/apps/:app/keys',

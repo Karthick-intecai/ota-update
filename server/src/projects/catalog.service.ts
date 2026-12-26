@@ -344,14 +344,14 @@ export async function resolveApp(
 }
 
 /** The environment `env` of the app, or 404. */
-async function resolveEnvironment(
+export async function resolveEnvironment(
   tx: Tx,
   ctx: RequestContext,
   path: { project: string; app: string; env: EnvName },
-): Promise<{ id: string }> {
+): Promise<{ id: string; appId: string }> {
   const app = await resolveApp(tx, ctx, path.project, path.app);
   const [row] = await tx
-    .select({ id: environments.id })
+    .select({ id: environments.id, appId: environments.appId })
     .from(environments)
     .where(and(eq(environments.appId, app.internalId), eq(environments.name, path.env)));
   if (!row) throw notFound('No such environment.');
