@@ -38,6 +38,11 @@ describe('scripts/setup-env.sh', () => {
     expect(config.databaseUrl).toBe(env.DATABASE_URL);
     expect(config.databaseOwnerUrl).toBe(env.DATABASE_OWNER_URL);
     expect(config.secretKey.length).toBe(32);
+    expect(config.s3).toMatchObject({
+      endpoint: 'http://127.0.0.1:8333',
+      bucket: 'ota-artifacts',
+      accessKeyId: 'otaadmin',
+    });
   });
 
   test('builds the URLs from the port and passwords in infra/.env, percent-encoding the passwords', () => {

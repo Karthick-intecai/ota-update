@@ -23,6 +23,7 @@ import { AppsController } from './projects/apps.controller';
 import { CatalogService } from './projects/catalog.service';
 import { ChannelsController } from './projects/channels.controller';
 import { ProjectsController } from './projects/projects.controller';
+import { BlobStore } from './storage/blob-store';
 import { AUTH, CONFIG, DB, MAILER } from './tokens';
 import { CiTokensController } from './tokens/ci-tokens.controller';
 import { DeviceController } from './tokens/device.controller';
@@ -34,6 +35,8 @@ export interface AppDeps {
   db: Db;
   auth: Auth;
   mailer: Mailer;
+  /** Release-file storage. */
+  store: BlobStore;
   /** Test-only routes registered next to the real ones (under the same guard and filter). */
   extraControllers?: Type[];
 }
@@ -73,6 +76,7 @@ export class AppModule {
         { provide: DB, useValue: deps.db },
         { provide: AUTH, useValue: deps.auth },
         { provide: MAILER, useValue: deps.mailer },
+        { provide: BlobStore, useValue: deps.store },
         OrgsService,
         InvitationsService,
         CatalogService,

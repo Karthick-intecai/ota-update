@@ -189,3 +189,44 @@ test('loadConfig reads process.env by default', () => {
     Object.assign(process.env, saved);
   }
 });
+
+describe('S3 storage', () => {
+  test('loads S3 settings and defaults forcePathStyle to true, region to us-east-1', () => {
+    const config = loadConfig(
+      envWith({
+        S3_ENDPOINT: 'http://127.0.0.1:8333',
+        S3_BUCKET: 'b',
+        S3_ACCESS_KEY_ID: 'k',
+        S3_SECRET_ACCESS_KEY: 's',
+        S3_REGION: undefined,
+        S3_FORCE_PATH_STYLE: undefined,
+      }),
+    );
+    expect(config.s3).toEqual({
+      endpoint: 'http://127.0.0.1:8333',
+      bucket: 'b',
+      accessKeyId: 'k',
+      secretAccessKey: 's',
+      region: 'us-east-1',
+      forcePathStyle: true,
+    });
+  });
+
+  test('S3_FORCE_PATH_STYLE=false turns path style off', () => {
+    expect(loadConfig(envWith({ S3_FORCE_PATH_STYLE: 'false' })).s3.forcePathStyle).toBe(false);
+  });
+
+  test('refuses a missing S3_ENDPOINT with ConfigError naming it', () => {
+    expect(configErrorOf(() => loadConfig(envWith({ S3_ENDPOINT: '' }))).message).toContain(
+      'S3_ENDPOINT',
+    );
+  });
+
+  test('deliveryUrl defaults to publicUrl', () => {
+    const config = loadConfig(envWith({ OTA_PUBLIC_URL: 'https://api.example.com' }));
+    expect(config.deliveryUrl).toBe('https://api.example.com');
+    expect(loadConfig(envWith({ OTA_DELIVERY_URL: 'https://cdn.example.com' })).deliveryUrl).toBe(
+      'https://cdn.example.com',
+    );
+  });
+});

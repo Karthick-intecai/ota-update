@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Type } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { BlobStore } from './storage/blob-store';
 import { AppModule } from './app.module';
 import { pendingSignInEmail } from './auth/account-security';
 import { createAuth } from './auth/auth';
@@ -30,7 +31,14 @@ export async function createApp(
   const auth = createAuth(config, db, mailer);
 
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule.forRoot({ config, db, auth, mailer, extraControllers: options.extraControllers }),
+    AppModule.forRoot({
+      config,
+      db,
+      auth,
+      mailer,
+      store: new BlobStore(config.s3),
+      extraControllers: options.extraControllers,
+    }),
     // No trusted proxy: the socket address is the client, and X-Forwarded-For is ignored.
     // Request IDs are UUIDs, so audit rows can be matched to logs across restarts.
     new FastifyAdapter({
