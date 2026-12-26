@@ -149,3 +149,9 @@ export async function auditMirrorSecurityEvent(
   );
   return row!.count;
 }
+
+/** Organizations with patch jobs or draft expiries due (`patch_due_orgs`): ids only, at most `max`. */
+export async function patchDueOrgs(db: Executor, max: number): Promise<string[]> {
+  const result = await rows<{ patch_due_orgs: string }>(db, sql`select patch_due_orgs(${max})`);
+  return result.map((r) => r.patch_due_orgs);
+}

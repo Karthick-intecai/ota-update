@@ -50,6 +50,13 @@
       "when": 1798258178348,
       "tag": "0006_release_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798260770129,
+      "tag": "0007_patch_due_orgs",
+      "breakpoints": true
     }
   ]
 }

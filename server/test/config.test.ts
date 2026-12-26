@@ -230,3 +230,12 @@ describe('S3 storage', () => {
     );
   });
 });
+
+describe('patch worker switch', () => {
+  test('PATCH_WORKER defaults to on; "off" turns it off; anything else is refused', () => {
+    expect(loadConfig(envWith({})).patchWorker).toBe(true);
+    expect(loadConfig(envWith({ PATCH_WORKER: 'off' })).patchWorker).toBe(false);
+    expect(loadConfig(envWith({ PATCH_WORKER: 'on' })).patchWorker).toBe(true);
+    expect(() => loadConfig(envWith({ PATCH_WORKER: 'maybe' }))).toThrow(/PATCH_WORKER/);
+  });
+});

@@ -39,6 +39,8 @@ export interface Config {
   };
   /** Base URL devices download release files from (`OTA_DELIVERY_URL`, default `publicUrl`). */
   deliveryUrl: string;
+  /** Run the patch worker in this process (`PATCH_WORKER`, `on` by default, `off` to skip). */
+  patchWorker: boolean;
 }
 
 const MIN_SECRET_KEY_BYTES = 32;
@@ -108,6 +110,7 @@ const schema = z.object({
   GITHUB_CLIENT_SECRET: optional,
   OTA_TRUST_PROXY: trustProxy,
   OTA_DELIVERY_URL: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).optional()),
+  PATCH_WORKER: z.enum(['on', 'off'], { error: 'must be on or off' }).default('on'),
   S3_ENDPOINT: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' })),
   S3_BUCKET: required,
   S3_ACCESS_KEY_ID: required,
@@ -152,6 +155,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       forcePathStyle: e.S3_FORCE_PATH_STYLE === 'true',
     },
     deliveryUrl: e.OTA_DELIVERY_URL ?? e.OTA_PUBLIC_URL,
+    patchWorker: e.PATCH_WORKER === 'on',
   };
 }
 

@@ -25,6 +25,8 @@ export interface PublishOptions {
   platform?: 'android' | 'ios';
   runtimeVersion?: string;
   as?: Member;
+  /** The launch file's bytes (default: a fresh random bundle). */
+  bytes?: Buffer;
 }
 
 /** Test helpers that drive the release API the way the CLI will (native-v1). */
@@ -72,7 +74,7 @@ export function releaseFlow(t: TestApp) {
     const platform = opts.platform ?? 'android';
     const runtimeVersion = opts.runtimeVersion ?? '1.0.0';
     const as = opts.as ?? org.members.developer;
-    const bytes = Buffer.from(`// bundle ${randomBytes(16).toString('hex')}`);
+    const bytes = opts.bytes ?? Buffer.from(`// bundle ${randomBytes(16).toString('hex')}`);
     const file = {
       path: `index.${platform}.bundle`,
       role: 'launch' as const,

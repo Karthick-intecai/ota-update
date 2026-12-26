@@ -28,6 +28,7 @@ const DEFINER_ALLOWLIST = [
   'auth_member_orgs',
   'auth_resolve_ci_token',
   'auth_resolve_membership',
+  'patch_due_orgs',
 ];
 
 /** SECURITY DEFINER functions in every schema but Postgres's own. */
@@ -176,7 +177,7 @@ describe('schema guard', () => {
     expect(grants.map((g) => g.table)).toEqual(expect.arrayContaining(APPEND_ONLY));
   });
 
-  test('the only SECURITY DEFINER functions are the six allowlisted ones', async () => {
+  test('the only SECURITY DEFINER functions are the seven allowlisted ones', async () => {
     const functions = await rows<{ name: string }>(DEFINER_FUNCTIONS);
     expect(functions.map((f) => f.name)).toEqual(DEFINER_ALLOWLIST);
   });
