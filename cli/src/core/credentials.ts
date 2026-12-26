@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { CliError } from './errors.js';
 
 type Store = Record<string, { token: string; expiresAt: string }>;
 
@@ -12,7 +13,12 @@ export function credentialsPath(env: NodeJS.ProcessEnv): string {
 
 function read(env: NodeJS.ProcessEnv): Store {
   const file = credentialsPath(env);
-  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Store) : {};
+  if (!existsSync(file)) return {};
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as Store;
+  } catch {
+    throw new CliError(`${file} is not valid JSON. Delete it and run \`ota login\` again.`);
+  }
 }
 
 function write(env: NodeJS.ProcessEnv, store: Store): void {

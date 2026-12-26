@@ -35,6 +35,20 @@ async function createKey(
     throw new CliError(
       `${paths.privateKey} already exists. Use another --key-id, or delete it first.`,
     );
+  const onServer = await s.api.get<KeyDetails[]>(`${appPath(s.config)}/keys`);
+  if (onServer.some((k) => k.keyId === keyId)) {
+    throw new CliError(
+      `The app already has a key "${keyId}" on the server. Get its private key from whoever made it ` +
+        `(or OTA_SIGNING_KEY), or make a new one with \`ota keys rotate --key-id <new>\`.`,
+    );
+  }
+  for (const p of [paths.publicKey, paths.certificate]) {
+    if (existsSync(path.join(s.dir, p))) {
+      throw new CliError(
+        `${p} already exists (committed for key "${keyId}"?). Use another --key-id, or delete it first.`,
+      );
+    }
+  }
   const keys = generateKeys(s.config.framework, `${s.config.app} OTA signing (${keyId})`);
   await mkdir(path.join(s.dir, 'keys'), { recursive: true });
   // Ignore before writing, so a crash in between never leaves the key trackable.

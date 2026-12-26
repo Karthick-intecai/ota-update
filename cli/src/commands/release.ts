@@ -52,7 +52,12 @@ async function release(ctx: Ctx, opts: ReleaseOpts): Promise<number> {
       ctx.io.err(
         `Nothing was deployed because ${failed.join(', ')} failed.` +
           (committed.length
-            ? ` Deploy what committed with: ${committed.map((c) => `ota deploy ${c.id}`).join(' ; ')}`
+            ? ` Deploy what committed with: ${committed
+                .map(
+                  (c) =>
+                    `ota deploy ${c.id} --env ${target.env} --channel ${target.channel} --rollout ${rollout}`,
+                )
+                .join(' ; ')}`
             : ''),
       );
     }

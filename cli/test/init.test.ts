@@ -162,7 +162,10 @@ describe('ota init', () => {
     const { saveToken } = await import('../src/core/credentials.js');
     const env = { ...p.env, OTA_TOKEN: '' };
     saveToken(env, server.url, p.token, new Date(Date.now() + 60_000));
-    const r = await ota(['init', '--org', p.org, '--project', p.project, '--app', p.app], { cwd: p.dir, env });
+    const r = await ota(['init', '--org', p.org, '--project', p.project, '--app', p.app], {
+      cwd: p.dir,
+      env,
+    });
     expect(r.err).not.toMatch(/error:/);
     expect(readConfig(p.dir).server).toBe(server.url);
   });

@@ -53,6 +53,7 @@ async function listFiles(dir: string, prefix = ''): Promise<string[]> {
 
 async function mapBundle(outDir: string, platform: Platform): Promise<ArtifactFile[]> {
   const launch = LAUNCH_FILE[platform];
+  if (!existsSync(outDir)) throw new CliError(`${outDir} doesn't exist.`);
   const all = await listFiles(outDir);
   if (!all.includes(launch)) throw new CliError(`${outDir} has no ${launch}.`);
   const files = [

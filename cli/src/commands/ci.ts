@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,17 @@ function cliRef(): string {
   }
 }
 
+function gitRoot(dir: string): string | null {
+  try {
+    return execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
 function packageManager(dir: string): PackageManager {
   if (existsSync(path.join(dir, 'pnpm-lock.yaml'))) return 'pnpm';
   if (existsSync(path.join(dir, 'yarn.lock'))) return 'yarn';
@@ -55,7 +66,12 @@ async function ciGithub(ctx: Ctx, opts: CiOpts): Promise<void> {
   const days = Number(opts.expiresInDays);
   if (!Number.isInteger(days) || days < 1 || days > 365)
     throw new CliError('--expires-in-days must be 1 to 365.');
-  const file = path.join(s.dir, WORKFLOW);
+  // GitHub only reads workflows at the repository root; the steps then run in the app's folder.
+  // Real paths: git prints the resolved root (macOS /var is /private/var).
+  const dir = realpathSync(s.dir);
+  const root = gitRoot(dir) ?? dir;
+  const appDir = path.relative(root, dir) || '.';
+  const file = path.join(root, WORKFLOW);
   if (existsSync(file) && !opts.force)
     throw new CliError(`${WORKFLOW} already exists. Use --force to replace it.`);
 
@@ -69,9 +85,12 @@ async function ciGithub(ctx: Ctx, opts: CiOpts): Promise<void> {
       branch: opts.branch,
       deploy,
       packageManager: packageManager(s.dir),
+      appDir,
     }),
   );
-  ctx.io.err(`Wrote ${WORKFLOW} (release --deploy ${deploy} on every push to ${opts.branch}).`);
+  ctx.io.err(
+    `Wrote ${path.relative(ctx.io.cwd, file) || file} (release --deploy ${deploy} on every push to ${opts.branch}).`,
+  );
 
   let token: string | undefined;
   try {

@@ -44,7 +44,15 @@ export class Api {
       throw new CliError(`Can't reach ${this.server}: ${(err as Error).message}`);
     }
     const text = await res.text();
-    if (res.ok) return (text ? JSON.parse(text) : undefined) as T;
+    if (res.ok) {
+      try {
+        return (text ? JSON.parse(text) : undefined) as T;
+      } catch {
+        throw new CliError(
+          `${this.server} answered ${path} with something that isn't JSON: is it the OTA server's URL?`,
+        );
+      }
+    }
     if (res.status === 401) {
       throw new CliError(
         this.source === 'env'

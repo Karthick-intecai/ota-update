@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { CliError } from '../core/errors.js';
 import type { ArtifactFile } from './types.js';
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -50,9 +51,11 @@ export async function describeFile(
 export async function dependencies(projectDir: string): Promise<Record<string, string>> {
   const file = path.join(projectDir, 'package.json');
   if (!existsSync(file)) return {};
-  const pkg = JSON.parse(await readFile(file, 'utf8')) as {
-    dependencies?: Record<string, string>;
-    devDependencies?: Record<string, string>;
-  };
+  let pkg: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+  try {
+    pkg = JSON.parse(await readFile(file, 'utf8')) as typeof pkg;
+  } catch {
+    throw new CliError(`${file} is not valid JSON.`);
+  }
   return { ...pkg.devDependencies, ...pkg.dependencies };
 }

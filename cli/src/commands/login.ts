@@ -52,7 +52,13 @@ async function post(
     throw new CliError(`Can't reach ${new URL(url).origin}: ${(err as Error).message}`);
   }
   const text = await res.text();
-  return { status: res.status, json: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
+  try {
+    return { status: res.status, json: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
+  } catch {
+    throw new CliError(
+      `${new URL(url).origin} is not an OTA server (it didn't answer with JSON). Check --server.`,
+    );
+  }
 }
 
 /** Device flow (RFC 8628): show the code, open the browser, poll until approved, save the token. */

@@ -39,12 +39,13 @@ async function forEachDeployment(
   const list = await s.api.get<DeploymentView[]>(base);
   let failed = 0;
   for (const platform of platformsFor(s.config.platforms, opts.platform)) {
-    const runtime =
-      opts.runtime ??
-      (await adapters[s.config.framework].runtimeVersion(adapterContext(ctx, s), platform));
-    const where = describeTarget(t, platform, runtime);
-    const current = list.find((d) => d.platform === platform && d.runtimeVersion === runtime);
+    let where = `${t.env}/${t.channel} ${platform}`;
     try {
+      const runtime =
+        opts.runtime ??
+        (await adapters[s.config.framework].runtimeVersion(adapterContext(ctx, s), platform));
+      where = describeTarget(t, platform, runtime);
+      const current = list.find((d) => d.platform === platform && d.runtimeVersion === runtime);
       if (!current) throw new CliError(`Nothing is deployed to ${where}.`);
       const after = await change(s, `${base}/${platform}/${encodeURIComponent(runtime)}`, current);
       ctx.io.out(`${describeDeployment(t, after)}${suffix ? suffix(current) : ''}`);

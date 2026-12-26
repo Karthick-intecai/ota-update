@@ -23,8 +23,15 @@ export async function expoConfig(
   ctx: AdapterContext,
   type: 'public' | 'prebuild' = 'public',
 ): Promise<Record<string, unknown>> {
-  if (ctx.expoConfigFile)
-    return JSON.parse(await readFile(ctx.expoConfigFile, 'utf8')) as Record<string, unknown>;
+  if (ctx.expoConfigFile) {
+    try {
+      return JSON.parse(await readFile(ctx.expoConfigFile, 'utf8')) as Record<string, unknown>;
+    } catch (err) {
+      throw new CliError(
+        `Can't read OTA_EXPO_CONFIG_FILE ${ctx.expoConfigFile}: ${(err as Error).message}`,
+      );
+    }
+  }
   try {
     const { stdout } = await run('npx', ['expo', 'config', '--json', '--type', type], {
       cwd: ctx.projectDir,

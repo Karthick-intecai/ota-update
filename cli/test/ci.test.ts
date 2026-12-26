@@ -16,6 +16,7 @@ describe('github workflow template', () => {
     branch: 'main',
     deploy: 'production',
     packageManager: 'pnpm',
+    appDir: '.',
   });
 
   test('checks out ota-update at OTA_CLI_REF, builds the CLI and runs release --deploy', () => {
@@ -23,7 +24,9 @@ describe('github workflow template', () => {
     expect(wf).toContain('repository: Karthick-intecai/ota-update');
     expect(wf).toContain('ref: ${{ env.OTA_CLI_REF }}');
     expect(wf).toContain('pnpm --filter @ota/cli build');
-    expect(wf).toContain('node .ota-cli/cli/dist/index.js release --deploy production');
+    expect(wf).toContain(
+      'node "$GITHUB_WORKSPACE/.ota-cli/cli/dist/index.js" release --deploy production',
+    );
     expect(wf).toContain('branches: [main]');
   });
 
@@ -34,10 +37,22 @@ describe('github workflow template', () => {
 
   test('installs the app with its own package manager', () => {
     expect(
-      githubWorkflow({ cliRef: 'x', branch: 'main', deploy: 'production', packageManager: 'npm' }),
+      githubWorkflow({
+        cliRef: 'x',
+        branch: 'main',
+        deploy: 'production',
+        packageManager: 'npm',
+        appDir: '.',
+      }),
     ).toContain('npm ci');
     expect(
-      githubWorkflow({ cliRef: 'x', branch: 'main', deploy: 'production', packageManager: 'yarn' }),
+      githubWorkflow({
+        cliRef: 'x',
+        branch: 'main',
+        deploy: 'production',
+        packageManager: 'yarn',
+        appDir: '.',
+      }),
     ).toContain('yarn install --frozen-lockfile');
     expect(wf).toContain('pnpm install --frozen-lockfile');
   });

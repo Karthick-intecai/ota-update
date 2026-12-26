@@ -48,7 +48,11 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv, io: Io): Promi
       io.err(`error: ${err.message}`);
       return 1;
     }
-    throw err;
+    // Anything else is a bug or an unexpected environment: one line, the stack only on request.
+    io.err(`error: ${err instanceof Error ? err.message : String(err)}`);
+    if (env.OTA_DEBUG && err instanceof Error && err.stack) io.err(err.stack);
+    else io.err('(set OTA_DEBUG=1 for details)');
+    return 1;
   }
   return code;
 }

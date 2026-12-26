@@ -66,6 +66,8 @@ export async function publish(
       method: 'PUT',
       body: new Uint8Array(await readFile(f.localPath)),
       headers: u.headers,
+    }).catch((err: Error) => {
+      throw new CliError(`Uploading ${f.path} failed: ${err.message}`);
     });
     if (!res.ok) throw new CliError(`Uploading ${f.path} failed with ${res.status}.`);
   }
