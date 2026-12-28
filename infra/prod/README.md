@@ -88,8 +88,8 @@ without 2 unseal shares) and `manifest.json` (time, sizes, migration level, row 
 only by you (`backups/` is 700, files 600). Keeps the newest 7. It also renews the key safe tokens
 (periodic, one year), so a daily backup keeps them alive.
 
-With `OTA_OFFSITE_REMOTE=r2` (and the `R2_*` settings) each backup is also copied to Cloudflare R2,
-encrypted by rclone `crypt` with `OTA_BACKUP_PASSWORD` (contents and file names); copies older than
+With `OTA_OFFSITE_REMOTE=s3` (and the `OFFSITE_S3_*` settings) each backup is also copied to
+S3-compatible storage (Backblaze B2, Cloudflare R2, ...), encrypted by rclone `crypt` with `OTA_BACKUP_PASSWORD` (contents and file names); copies older than
 30 days are deleted there. Exit status 2 means the local backup is fine but something is missing (a
 sealed key safe, so no snapshot; a failed off-site copy).
 
@@ -119,7 +119,7 @@ backup on a fresh machine, the refusal, and file permissions, on its own throwaw
 - Client IPs: behind Cloudflare, Caddy passes `CF-Connecting-IP` so rate limits see real clients
   (locally, Docker Desktop shows every client as its gateway; accepted).
 - Real email: `SMTP_URL` to the provider instead of Mailpit.
-- Backups: `backup.sh` from cron, plus a copy off the VM (Cloudflare R2). A restore test that
+- Backups: `backup.sh` from cron, plus an encrypted copy off the VM (S3-compatible storage). A restore test that
   needs no seed account (latest backup → throwaway stack), so it can run regularly on the VM.
 - `smoke.sh`, `restore-test.sh` and `emulator-proof.sh` reach the stack as `*.ota.localhost`; on the
   VM they must connect to `127.0.0.1` with the real host names (`curl --connect-to`).

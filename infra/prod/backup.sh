@@ -55,8 +55,8 @@ JSON
 ls -1d backups/*/ | sort | awk -v k="$KEEP" '{a[NR]=$0} END {for (i = 1; i <= NR - k; i++) print a[i]}' |
   while IFS= read -r old; do rm -rf "$old"; done
 
-# Off-site copy: OTA_OFFSITE_REMOTE=r2 (Cloudflare R2, R2_* settings) or an absolute folder (a
-# mounted disk; the tests use a temp folder). Encrypted file contents and names (rclone crypt).
+# Off-site copy: OTA_OFFSITE_REMOTE=s3 (any S3-compatible storage: Backblaze B2, Cloudflare R2, ...;
+# OFFSITE_S3_* settings) or an absolute folder (a mounted disk; the tests use a temp folder). Encrypted file contents and names (rclone crypt).
 if [ -n "${OTA_OFFSITE_REMOTE:-}" ]; then
   if [ -z "${OTA_BACKUP_PASSWORD:-}" ]; then note "OTA_OFFSITE_REMOTE set but OTA_BACKUP_PASSWORD empty: no off-site copy"
   else
@@ -64,13 +64,14 @@ if [ -n "${OTA_OFFSITE_REMOTE:-}" ]; then
     obscured=$(printf '%s' "$OTA_BACKUP_PASSWORD" | docker run --rm -i "$RCLONE_IMAGE" obscure -)
     mounts=(-v "$(pwd)/$dir:/backup:ro")
     case "$OTA_OFFSITE_REMOTE" in
-      r2) { echo "RCLONE_CONFIG_R2_TYPE=s3"; echo "RCLONE_CONFIG_R2_PROVIDER=Cloudflare"
-            echo "RCLONE_CONFIG_R2_ENDPOINT=${R2_ENDPOINT:-}"; echo "RCLONE_CONFIG_R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}"
-            echo "RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}"
-            echo "RCLONE_CONFIG_OFF_REMOTE=r2:${R2_BUCKET:-}/ota-backups"; } > "$cfg" ;;
+      s3) { echo "RCLONE_CONFIG_REMOTE_TYPE=s3"; echo "RCLONE_CONFIG_REMOTE_PROVIDER=${OFFSITE_S3_PROVIDER:-Other}"
+            echo "RCLONE_CONFIG_REMOTE_ENDPOINT=${OFFSITE_S3_ENDPOINT:-}"; echo "RCLONE_CONFIG_REMOTE_REGION=${OFFSITE_S3_REGION:-auto}"
+            echo "RCLONE_CONFIG_REMOTE_ACCESS_KEY_ID=${OFFSITE_S3_ACCESS_KEY_ID:-}"
+            echo "RCLONE_CONFIG_REMOTE_SECRET_ACCESS_KEY=${OFFSITE_S3_SECRET_ACCESS_KEY:-}"
+            echo "RCLONE_CONFIG_OFF_REMOTE=remote:${OFFSITE_S3_BUCKET:-}/ota-backups"; } > "$cfg" ;;
       /*) mkdir -p "$OTA_OFFSITE_REMOTE"; mounts+=(-v "$OTA_OFFSITE_REMOTE:/offsite")
           echo "RCLONE_CONFIG_OFF_REMOTE=/offsite" > "$cfg" ;;
-      *) note "OTA_OFFSITE_REMOTE must be r2 or an absolute folder" ;;
+      *) note "OTA_OFFSITE_REMOTE must be s3 or an absolute folder" ;;
     esac
     { echo "RCLONE_CONFIG_OFF_TYPE=crypt"; echo "RCLONE_CONFIG_OFF_PASSWORD=$obscured"; } >> "$cfg"
     name=$(basename "$dir")
