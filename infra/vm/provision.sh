@@ -54,6 +54,19 @@ if [ -n "$want_root" ] && [ "$current_root" != "$want_root" ]; then
     mkdir -p "$want_root"
   fi
 fi
+# Docker 29+ keeps images in containerd's own root (the containerd image store), not data-root:
+# move that to the big disk too, but only while it holds no images.
+if [ -n "$BIG" ] && [ -f /etc/containerd/config.toml ] && ! grep -q '^root *=' /etc/containerd/config.toml; then
+  if [ -z "$(docker images -q 2>/dev/null)" ]; then
+    systemctl stop docker.socket docker containerd 2>/dev/null || true
+    mkdir -p "$BIG/containerd"
+    [ -d /var/lib/containerd ] && cp -a /var/lib/containerd/. "$BIG/containerd/" && rm -rf /var/lib/containerd
+    sed -i "1i root = \"$BIG/containerd\"" /etc/containerd/config.toml
+    systemctl start containerd
+  else
+    echo "! Docker already has images in /var/lib/containerd: containerd root NOT moved" >&2
+  fi
+fi
 systemctl enable docker >/dev/null 2>&1 || true
 systemctl restart docker
 usermod -aG docker "$DEPLOY_USER"
