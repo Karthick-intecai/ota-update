@@ -72,7 +72,10 @@ try {
 
   const init = ota('init', '--org', org, '--project', 'seed', '--app', 'rn-app', '--create');
   const appId = /app_[a-z0-9]+/.exec(init)?.[0];
-  ota('keys', 'init');
+  // With a key safe the new app already has a managed key ("managed" in ota.json): nothing to
+  // create. Without one, make a key on disk the old way.
+  const config = JSON.parse(readFileSync(path.join(appDir, 'ota.json'), 'utf8'));
+  if (config.signing?.custody !== 'managed') ota('keys', 'init');
   const releaseId = ota('release', '--platform', 'android', '--from', 'bundle-android', '--message', 'seed').trim().split(' ')[1];
   const launch = readFileSync(path.join(appDir, 'bundle-android/index.android.bundle'));
   const launchSha = createHash('sha256').update(launch).digest('hex');
