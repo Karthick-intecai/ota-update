@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { startTestApp, type TestApp } from './helpers/app';
-import { eq, sql } from 'drizzle-orm';
-import { session } from '../src/db/schema';
+import { and, eq, sql } from 'drizzle-orm';
+import { withTenant } from '../src/db/client';
+import { memberships, session } from '../src/db/schema';
 import { closeDbs, ownerDb, resetDb } from './helpers/db';
 import { auditRows } from './helpers/fixtures';
 import { releaseFlow, type ReleaseOrg } from './helpers/release-flow';
@@ -130,5 +131,29 @@ describe('release rules API', () => {
     });
     expect(res.status).toBe(403);
     expect(await errorOf(res)).toBe('reauth_required');
+  });
+
+  test('a picked developer promoted to admin no longer blocks saving the rules', async () => {
+    const dev = A.members.developer.userId;
+    const put = (body: object) =>
+      request(t, rulesUrl('production'), { method: 'PUT', cookie: A.members.owner.cookie, body });
+    expect(
+      (await put({ releaseAccess: 'selected', requireApproval: false, releaserIds: [dev] })).status,
+    ).toBe(200);
+    await withTenant(ownerDb(), A.id, (tx) =>
+      tx
+        .update(memberships)
+        .set({ role: 'admin' })
+        .where(and(eq(memberships.orgId, A.id), eq(memberships.userId, dev))),
+    );
+    // The list shows only current developers.
+    const got = (await (
+      await request(t, rulesUrl('production'), { cookie: A.members.owner.cookie })
+    ).json()) as { releasers: unknown[] };
+    expect(got.releasers).toEqual([]);
+    // Saving with what an older page still holds works; the stale pick is dropped.
+    const res = await put({ releaseAccess: 'admins', requireApproval: true, releaserIds: [dev] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ releaseAccess: 'admins', releasers: [] });
   });
 });

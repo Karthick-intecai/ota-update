@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { audit } from '../audit/audit';
 import type { EnvName } from '../authz/principal';
@@ -90,6 +90,11 @@ export class RequestsService {
       eq(deploymentRequests.platform, target.platform),
       eq(deploymentRequests.runtimeVersion, target.runtimeVersion),
       eq(deploymentRequests.status, 'pending'),
+    );
+    // One request at a time per target: concurrent deploys queue here instead of both inserting
+    // and the second hitting the one-pending index.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`deployment-request:${target.channelId}:${target.platform}:${target.runtimeVersion}`}))`,
     );
     await tx.update(deploymentRequests).set({ status: 'superseded' }).where(sameTarget);
     const [row] = await tx

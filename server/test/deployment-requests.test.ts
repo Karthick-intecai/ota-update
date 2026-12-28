@@ -309,4 +309,17 @@ describe('deployments that need approval', () => {
     });
     expect(res.status).toBe(404);
   });
+
+  test('two deploys of the same target at once both wait; one request stays pending', async () => {
+    await approvalOn();
+    const r = await flow.publish(A);
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => deploy(r.id, A.members.developer)),
+    );
+    expect(results.map((x) => x.status)).toEqual([202, 202, 202, 202]);
+    const pending = (await (
+      await request(t, requestsUrl(), { cookie: A.members.viewer.cookie })
+    ).json()) as RequestView[];
+    expect(pending).toHaveLength(1);
+  });
 });

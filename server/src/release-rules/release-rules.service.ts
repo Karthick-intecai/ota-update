@@ -39,31 +39,41 @@ export class ReleaseRulesService {
 
   /**
    * Replaces the rules. Picked developers must be current developers of the organization
-   * (`422 validation_failed` on `releaserIds` otherwise); they are kept whatever the access, so
-   * switching back to `selected` restores them.
+   * (`422 validation_failed` on `releaserIds` otherwise), except earlier picks whose role has
+   * changed, which are dropped. Picks are kept whatever the access, so switching back to
+   * `selected` restores them.
    */
   set(ctx: RequestContext, path: EnvPath, input: ReleaseRulesInput): Promise<ReleaseRulesView> {
     return tenantTx(this.db, ctx, async (tx) => {
       const env = await resolveEnvironment(tx, ctx, path);
-      const ids = [...new Set(input.releaserIds)].sort();
-      if (ids.length > 0) {
-        const developers = await tx
-          .select({ userId: memberships.userId })
-          .from(memberships)
-          .where(
-            and(
-              eq(memberships.orgId, ctx.org!.id),
-              eq(memberships.role, 'developer'),
-              inArray(memberships.userId, ids),
-            ),
-          );
-        if (developers.length !== ids.length) {
-          const message = 'Pick developers of this organization.';
-          throw new ApiError('validation_failed', 422, 'The request is not valid.', [
-            { path: 'releaserIds', message },
-          ]);
-        }
+      const asked = [...new Set(input.releaserIds)];
+      const developers = asked.length
+        ? await tx
+            .select({ userId: memberships.userId })
+            .from(memberships)
+            .where(
+              and(
+                eq(memberships.orgId, ctx.org!.id),
+                eq(memberships.role, 'developer'),
+                inArray(memberships.userId, asked),
+              ),
+            )
+        : [];
+      const stored = await tx
+        .select({ userId: environmentReleasers.userId })
+        .from(environmentReleasers)
+        .where(eq(environmentReleasers.environmentId, env.id));
+      const isDeveloper = new Set(developers.map((d) => d.userId));
+      const wasPicked = new Set(stored.map((r) => r.userId));
+      // A stale pick (someone promoted or demoted since) a page still sends is dropped; anyone
+      // else who isn't a developer of the organization is refused.
+      if (asked.some((id) => !isDeveloper.has(id) && !wasPicked.has(id))) {
+        const message = 'Pick developers of this organization.';
+        throw new ApiError('validation_failed', 422, 'The request is not valid.', [
+          { path: 'releaserIds', message },
+        ]);
       }
+      const ids = asked.filter((id) => isDeveloper.has(id)).sort();
       const before = await read(tx, env.id);
       const beforeIds = before.releasers.map((r) => r.userId).sort();
       await tx
@@ -104,6 +114,15 @@ async function read(tx: Tx, environmentId: string): Promise<ReleaseRulesView> {
     .select({ userId: user.id, email: user.email, name: user.name })
     .from(environmentReleasers)
     .innerJoin(user, eq(user.id, environmentReleasers.userId))
+    // Only current developers: a pick whose role changed since no longer counts (D10).
+    .innerJoin(
+      memberships,
+      and(
+        eq(memberships.orgId, environmentReleasers.orgId),
+        eq(memberships.userId, environmentReleasers.userId),
+        eq(memberships.role, 'developer'),
+      ),
+    )
     .where(eq(environmentReleasers.environmentId, environmentId))
     .orderBy(user.email);
   return {
