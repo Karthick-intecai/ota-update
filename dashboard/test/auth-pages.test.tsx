@@ -22,6 +22,7 @@ const auth = vi.hoisted(() => ({
   sendVerificationEmail: vi.fn(),
   requestPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
+  signOut: vi.fn(),
 }));
 /** The options of every `createAuthClient` call, kept across `vi.clearAllMocks()`. */
 const authClientOptions = vi.hoisted(() => [] as unknown[]);
@@ -473,27 +474,71 @@ describe('device', () => {
 });
 
 describe('invite', () => {
-  test('shows the organization and role, and Accept posts accept', async () => {
+  const preview = { orgName: 'Acme', role: 'developer', email: 'dev@example.com' };
+  const unauthenticated = { error: { code: 'unauthenticated', message: 'Sign in first.' } };
+  /** Answers the preview and `/v1/me` by path; `me` is a user's email, or an error to reject with. */
+  function serve(me: string | object, accept?: object) {
+    api.mockImplementation((path: string) => {
+      if (path === '/v1/me') {
+        return typeof me === 'string'
+          ? Promise.resolve({ user: { id: 'u1', email: me, name: 'U' }, orgs: [] })
+          : Promise.reject(me);
+      }
+      if (path.endsWith('/accept')) return Promise.resolve(accept);
+      return Promise.resolve(preview);
+    });
+  }
+
+  test('signed in as the invited email: shows the organization and role, and Accept posts accept', async () => {
     nav.params = { token: 'org.tok' };
-    api.mockResolvedValueOnce({ orgName: 'Acme', role: 'developer', email: 'dev@example.com' });
-    api.mockResolvedValueOnce({ org: { slug: 'acme', name: 'Acme' }, role: 'developer' });
+    serve('Dev@Example.com', { org: { slug: 'acme', name: 'Acme' }, role: 'developer' });
     render(<InvitePage />);
 
     expect(await screen.findByText(/Acme/)).toBeDefined();
     expect(screen.getByText(/developer/)).toBeDefined();
     expect(api).toHaveBeenCalledWith('/v1/invitations/org.tok');
+    await screen.findByRole('button', { name: 'Accept' });
     click('Accept');
 
     expect(await screen.findByText(/you joined acme/i)).toBeDefined();
     expect(api).toHaveBeenLastCalledWith('/v1/invitations/org.tok/accept', { method: 'POST' });
   });
 
-  test('an unknown or expired invitation shows the error', async () => {
+  test('signed out: says which email to use, links to sign-in and back, and has no Accept', async () => {
+    nav.params = { token: 'org.tok' };
+    serve(unauthenticated);
+    render(<InvitePage />);
+
+    const signIn = await screen.findByRole('link', { name: /sign in as dev@example.com/i });
+    expect(signIn.getAttribute('href')).toBe('/sign-in?next=%2Finvite%2Forg.tok');
+    expect(screen.getByRole('link', { name: /create an account/i }).getAttribute('href')).toBe(
+      '/sign-up',
+    );
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+  });
+
+  test('signed in as another account: names both emails, offers Sign out, and has no Accept', async () => {
+    nav.params = { token: 'org.tok' };
+    serve('owner@example.com');
+    auth.signOut.mockResolvedValue({});
+    render(<InvitePage />);
+
+    expect(await screen.findByText(/signed in as owner@example\.com/i)).toBeDefined();
+    expect(screen.getByText(/this invitation is for dev@example\.com/i)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+    click('Sign out and switch account');
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/sign-in?next=%2Finvite%2Forg.tok'));
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  test('an unknown, expired or replaced link shows the error and says only the newest email works', async () => {
     nav.params = { token: 'org.tok' };
     api.mockRejectedValue({ error: { code: 'not_found', message: 'No such invitation.' } });
     render(<InvitePage />);
 
     expect((await screen.findByRole('alert')).textContent).toBe('No such invitation.');
+    expect(screen.getByText(/only the newest invitation email works/i)).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
   });
 });
