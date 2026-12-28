@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
 import { audit } from '../audit/audit';
-import type { EnvName } from '../authz/principal';
 import { tenantTx } from '../authz/tenant';
 import type { Db, Tx } from '../db/client';
 import { channels, deployments, environments, releases } from '../db/schema';
@@ -9,67 +8,24 @@ import { ApiError, notFound } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
 import { resolveApp, resolveEnvironment, type Platform } from '../projects/catalog.service';
 import { DB } from '../tokens';
+import {
+  applySet,
+  findDeployable,
+  findDeployment,
+  toView,
+  type AppDeploymentView,
+  type ChannelPath,
+  type DeploymentRow,
+  type DeploymentView,
+} from './deploy-ops';
+import { RequestsService, type RequestView } from './requests.service';
 
-export type DeploymentRow = typeof deployments.$inferSelect;
+export type { AppDeploymentView, ChannelPath, DeploymentRow, DeploymentView };
+export { findDeployment };
 
-export interface ChannelPath {
-  project: string;
-  app: string;
-  env: EnvName;
-  channel: string;
-}
-
-export interface DeploymentView {
-  platform: string;
-  runtimeVersion: string;
-  currentReleaseId: string;
-  previousReleaseId: string | null;
-  rolloutPercent: number;
-  paused: boolean;
-  rolledBackAt: string | null;
-  updatedAt: string;
-}
-
-/** A deployment with the names of its environment and channel (app-wide list). */
-export interface AppDeploymentView extends DeploymentView {
-  environment: string;
-  channel: string;
-}
-
-const toView = (d: DeploymentRow): DeploymentView => ({
-  platform: d.platform,
-  runtimeVersion: d.runtimeVersion,
-  currentReleaseId: d.currentReleaseId,
-  previousReleaseId: d.previousReleaseId,
-  rolloutPercent: d.rolloutPercent,
-  paused: d.paused,
-  rolledBackAt: d.rolledBackAt?.toISOString() ?? null,
-  updatedAt: d.updatedAt.toISOString(),
-});
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The deployment of a channel for one platform and runtime, or null. */
-export async function findDeployment(
-  tx: Tx,
-  channelId: string,
-  platform: string,
-  runtimeVersion: string,
-  forUpdate = false,
-): Promise<DeploymentRow | null> {
-  const query = tx
-    .select()
-    .from(deployments)
-    .where(
-      and(
-        eq(deployments.channelId, channelId),
-        eq(deployments.platform, platform),
-        eq(deployments.runtimeVersion, runtimeVersion),
-      ),
-    );
-  const [row] = forUpdate ? await query.for('update') : await query;
-  return row ?? null;
-}
+/** A direct deployment, or a request waiting for approval. */
+export type SetResult =
+  { kind: 'live'; deployment: DeploymentView } | { kind: 'pending'; request: RequestView };
 
 /**
  * What a channel serves (spec §6.3): point it at a committed release for a share of devices,
@@ -77,7 +33,10 @@ export async function findDeployment(
  */
 @Injectable()
 export class DeploymentsService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(RequestsService) private readonly requests: RequestsService,
+  ) {}
 
   list(ctx: RequestContext, path: ChannelPath): Promise<DeploymentView[]> {
     return tenantTx(this.db, ctx, async (tx) => {
@@ -122,29 +81,21 @@ export class DeploymentsService {
     });
   }
 
-  set(
+  /**
+   * Points the channel at a release (live), or, where approval is on and the caller is a
+   * developer or a CI token, saves a request for an admin or the owner to approve (release rules).
+   */
+  async set(
     ctx: RequestContext,
     path: ChannelPath,
     platform: Platform,
     runtimeVersion: string,
     input: { releaseId: string; rolloutPercent: number },
-  ): Promise<DeploymentView> {
-    return tenantTx(this.db, ctx, async (tx) => {
-      const { channelId, appId } = await this.resolveChannel(tx, ctx, path);
-      const release = UUID.test(input.releaseId)
-        ? (
-            await tx
-              .select()
-              .from(releases)
-              .where(and(eq(releases.id, input.releaseId), eq(releases.appId, appId)))
-          )[0]
-        : undefined;
-      if (
-        !release ||
-        release.status !== 'committed' ||
-        release.platform !== platform ||
-        release.runtimeVersion !== runtimeVersion
-      ) {
+  ): Promise<SetResult> {
+    const result = await tenantTx(this.db, ctx, async (tx): Promise<SetResult> => {
+      const { channelId, appId, requireApproval } = await this.resolveChannel(tx, ctx, path);
+      const release = await findDeployable(tx, appId, input.releaseId, platform, runtimeVersion);
+      if (!release) {
         throw new ApiError(
           'release_not_deployable',
           422,
@@ -152,56 +103,32 @@ export class DeploymentsService {
           [{ path: 'releaseId', message: 'Is not a committed release for this deployment.' }],
         );
       }
-      const existing = await findDeployment(tx, channelId, platform, runtimeVersion, true);
-      if (existing?.rollbackSequence != null && release.sequence <= existing.rollbackSequence) {
-        throw new ApiError(
-          'superseded_by_rollback',
-          409,
-          'Devices on this deployment already applied a newer rollback and would ignore this release. Re-release it instead.',
+      const gated =
+        requireApproval && (ctx.principal.kind === 'ci' || ctx.org?.role === 'developer');
+      if (gated) {
+        const request = await this.requests.create(
+          tx,
+          ctx,
+          { channelId, platform, runtimeVersion },
+          release.id,
+          input.rolloutPercent,
         );
+        return { kind: 'pending', request };
       }
-      let row: DeploymentRow;
-      if (!existing) {
-        [row] = (await tx
-          .insert(deployments)
-          .values({
-            orgId: ctx.org!.id,
-            channelId,
-            platform,
-            runtimeVersion,
-            currentReleaseId: release.id,
-            rolloutPercent: input.rolloutPercent,
-          })
-          .returning()) as [DeploymentRow];
-      } else {
-        const same = existing.currentReleaseId === release.id;
-        [row] = (await tx
-          .update(deployments)
-          .set({
-            currentReleaseId: release.id,
-            previousReleaseId: same ? existing.previousReleaseId : existing.currentReleaseId,
-            rolloutPercent: input.rolloutPercent,
-            paused: same ? existing.paused : false,
-            rolledBackAt: null,
-            // Kept: devices that applied that rollback ignore anything at or below it.
-            updatedAt: new Date(),
-          })
-          .where(eq(deployments.id, existing.id))
-          .returning()) as [DeploymentRow];
-      }
-      await audit(
+      const deployment = await applySet(
         tx,
         ctx,
-        'deployment.set',
-        { type: 'deployment', id: row.id },
-        {
-          currentReleaseId: { from: existing?.currentReleaseId, to: row.currentReleaseId },
-          rolloutPercent: { from: existing?.rolloutPercent, to: row.rolloutPercent },
-          channel: { to: `${path.env}/${path.channel}` },
-        },
+        path,
+        channelId,
+        platform,
+        runtimeVersion,
+        release,
+        input.rolloutPercent,
       );
-      return toView(row);
+      return { kind: 'live', deployment };
     });
+    if (result.kind === 'pending') await this.requests.notifyRequested(ctx, path, result.request);
+    return result;
   }
 
   update(
@@ -279,13 +206,14 @@ export class DeploymentsService {
     tx: Tx,
     ctx: RequestContext,
     path: ChannelPath,
-  ): Promise<{ channelId: string; appId: string }> {
+  ): Promise<{ channelId: string; appId: string; requireApproval: boolean }> {
     const env = await resolveEnvironment(tx, ctx, path);
     const [row] = await tx
-      .select({ id: channels.id })
+      .select({ id: channels.id, requireApproval: environments.requireApproval })
       .from(channels)
+      .innerJoin(environments, eq(environments.id, channels.environmentId))
       .where(and(eq(channels.environmentId, env.id), eq(channels.name, path.channel)));
     if (!row) throw notFound('No such channel.');
-    return { channelId: row.id, appId: env.appId };
+    return { channelId: row.id, appId: env.appId, requireApproval: row.requireApproval };
   }
 }
