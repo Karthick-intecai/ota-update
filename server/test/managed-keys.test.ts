@@ -51,12 +51,12 @@ const createApp = (app: TestApp, slug: string, framework: 'expo' | 'react-native
   });
 
 describe('managed keys', () => {
-  test('a new React Native app gets managed Ed25519 key ota-main, no certificate', async () => {
+  test('a new React Native app gets managed Ed25519 key managed, no certificate', async () => {
     expect((await createApp(t, 'rn2', 'react-native')).status).toBe(201);
     const keys = await keysOf('/v1/orgs/acme/projects/shop/apps/rn2');
     expect(keys).toEqual([
       expect.objectContaining({
-        keyId: 'ota-main',
+        keyId: 'managed',
         algorithm: 'ed25519',
         status: 'active',
         custody: 'managed',
@@ -70,7 +70,7 @@ describe('managed keys', () => {
     expect((await createApp(t, 'ex2', 'expo')).status).toBe(201);
     const [key] = await keysOf('/v1/orgs/acme/projects/shop/apps/ex2');
     expect(key).toMatchObject({
-      keyId: 'ota-main',
+      keyId: 'managed',
       algorithm: 'rsa-v1_5-sha256',
       custody: 'managed',
     });
@@ -80,7 +80,7 @@ describe('managed keys', () => {
     const now = new Date();
     expect(cert.validity.notBefore <= now && now < cert.validity.notAfter).toBe(true);
     expect((cert.getExtension('extKeyUsage') as { codeSigning?: boolean }).codeSigning).toBe(true);
-    expect(cert.subject.getField('CN').value).toBe('ex2 OTA signing (ota-main)');
+    expect(cert.subject.getField('CN').value).toBe('ex2 OTA signing (managed)');
     expect(spki(forge.pki.publicKeyToPem(cert.publicKey))).toBe(spki(key!.publicKey));
   });
 

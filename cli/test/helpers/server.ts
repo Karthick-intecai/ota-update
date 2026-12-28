@@ -40,8 +40,11 @@ function freePort(): Promise<number> {
   });
 }
 
-/** Starts the real server (server/test/helpers/cli-server.ts) on database ota_cli_test. */
-export async function startServer(): Promise<{
+/**
+ * Starts the real server (server/test/helpers/cli-server.ts) on database ota_cli_test, or with
+ * `managed` on ota_cli_managed_test with the compose key safe (new apps get a managed key).
+ */
+export async function startServer(opts: { managed?: boolean } = {}): Promise<{
   url: string;
   databaseUrl: string;
   close(): Promise<void>;
@@ -52,7 +55,11 @@ export async function startServer(): Promise<{
     ['-r', '@swc-node/register', 'test/helpers/cli-server.ts'],
     {
       cwd: SERVER_DIR,
-      env: { ...process.env, CLI_TEST_PORT: String(port) },
+      env: {
+        ...process.env,
+        CLI_TEST_PORT: String(port),
+        ...(opts.managed && { CLI_TEST_DATABASE: 'ota_cli_managed_test', CLI_TEST_KEY_SAFE: '1' }),
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
@@ -78,9 +85,10 @@ export async function startServer(): Promise<{
   };
 }
 
-/** Helpers that drive the test server started by the global setup. */
-export function testServer(): TestServer {
-  const url = inject('serverUrl');
+/** Helpers that drive a test server started by the global setup (`managed`: the key-safe one). */
+export function testServer(kind: 'plain' | 'managed' = 'plain'): TestServer {
+  const url = inject(kind === 'managed' ? 'managedServerUrl' : 'serverUrl');
+  const databaseUrl = inject(kind === 'managed' ? 'managedDatabaseUrl' : 'databaseUrl');
 
   async function call<T>(
     method: string,
@@ -110,7 +118,7 @@ export function testServer(): TestServer {
    * server suite's mail flood (in the same Mailpit) delayed verification emails past any wait.
    */
   async function verify(email: string): Promise<void> {
-    const db = new pg.Client({ connectionString: inject('databaseUrl') });
+    const db = new pg.Client({ connectionString: databaseUrl });
     await db.connect();
     try {
       const r = await db.query('update "user" set email_verified = true where email = $1', [email]);

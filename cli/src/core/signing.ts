@@ -62,10 +62,21 @@ export interface Signer {
   sign(bytes: Buffer): string;
 }
 
-/** The release signer: OTA_SIGNING_KEY (PEM text) if set, else ota.json's private key file. */
-export function loadSigner(env: NodeJS.ProcessEnv, config: OtaConfig, dir: string): Signer {
+export const isManaged = (config: OtaConfig): boolean => config.signing.custody === 'managed';
+
+/**
+ * The release signer: OTA_SIGNING_KEY (PEM text) if set, else ota.json's private key file. `null`
+ * for a managed key: the server signs, and no private key is read (OTA_SIGNING_KEY is ignored).
+ */
+export function loadSigner(env: NodeJS.ProcessEnv, config: OtaConfig, dir: string): Signer | null {
+  if (isManaged(config)) return null;
   let pem = env.OTA_SIGNING_KEY;
   if (!pem) {
+    if (!config.signing.privateKey) {
+      throw new CliError(
+        'ota.json signing has no privateKey. Run `ota keys init`, or set OTA_SIGNING_KEY in CI.',
+      );
+    }
     const file = path.resolve(dir, config.signing.privateKey);
     if (!existsSync(file)) {
       throw new CliError(

@@ -5,7 +5,7 @@ import { transitKeyName } from './key-safe';
 import type { KeyAlgorithm } from './parse-public-key';
 
 /** The key ID of the managed key every new app gets. */
-export const DEFAULT_MANAGED_KEY_ID = 'ota-main';
+export const DEFAULT_MANAGED_KEY_ID = 'managed';
 
 export interface ManagedKey {
   algorithm: KeyAlgorithm;

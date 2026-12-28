@@ -8,14 +8,16 @@ import { loadConfig } from '../../src/config';
 import { runMigrations } from '../../src/db/migrate';
 import { composeSuperuserUrl, setupRoles } from '../../src/db/setup-roles';
 import { createApp } from '../../src/main';
-import { testEnv } from './env';
+import { keySafeEnv, testEnv } from './env';
 
-const DATABASE = 'ota_cli_test';
+// CLI_TEST_DATABASE / CLI_TEST_KEY_SAFE: the second server, for managed-signing tests.
+const DATABASE = process.env.CLI_TEST_DATABASE ?? 'ota_cli_test';
 
 async function main(): Promise<void> {
   const base = testEnv();
   const env: NodeJS.ProcessEnv = {
     ...base,
+    ...(process.env.CLI_TEST_KEY_SAFE === '1' && keySafeEnv()),
     DATABASE_URL: base.DATABASE_URL!.replace(/\/[^/]+$/, `/${DATABASE}`),
     DATABASE_OWNER_URL: base.DATABASE_OWNER_URL!.replace(/\/[^/]+$/, `/${DATABASE}`),
   };

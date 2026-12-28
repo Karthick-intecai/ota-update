@@ -139,7 +139,7 @@ export class CatalogService {
   /**
    * Creates an app with its three environments, each with a `default` channel, in one transaction.
    * A slug taken in the project, including by a parallel request, is 409. With a key safe
-   * configured, the app also gets managed signing key `ota-main`, made before the transaction
+   * configured, the app also gets managed signing key `managed`, made before the transaction
    * (503 `key_safe_unavailable` and no app if the key safe can't).
    */
   async createApp(

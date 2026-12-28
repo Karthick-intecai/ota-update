@@ -11,6 +11,8 @@ import {
 import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
 import { apiFor } from '../core/session.js';
+import { managedLine, pickManagedKey, writeManagedKey } from '../core/managed.js';
+import type { KeyDetails } from '../core/publish.js';
 import { keyPaths } from '../core/signing.js';
 import { resolveServer } from './login.js';
 import {
@@ -129,8 +131,18 @@ async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
   );
   const app = await findOrCreateApp(api, base, slug, framework, opts);
 
-  const keyId = 'main';
+  // A managed key (made by the server with the app): write its public half, no private key.
+  const appKeys = await api.get<KeyDetails[]>(`${base}/apps/${encodeURIComponent(app.slug)}/keys`);
+  const managed = pickManagedKey(appKeys);
+  const keyId = managed?.keyId ?? 'main';
   const paths = keyPaths(keyId);
+  const signing: OtaConfig['signing'] = managed
+    ? await writeManagedKey(dir, framework, managed, { force: opts.force })
+    : {
+        keyId,
+        privateKey: paths.privateKey,
+        ...(framework === 'expo' && { certificate: paths.certificate }),
+      };
   const config: OtaConfig = {
     server,
     org,
@@ -138,15 +150,12 @@ async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
     app: app.slug,
     framework,
     platforms: app.platforms,
-    signing: {
-      keyId,
-      privateKey: paths.privateKey,
-      ...(framework === 'expo' && { certificate: paths.certificate }),
-    },
+    signing,
   };
   const file = await writeConfig(dir, config, { force: opts.force });
   ctx.io.err(`Wrote ${file} for ${framework} app "${app.slug}" (${app.platforms.join(', ')}).`);
-  ctx.io.err('Next: `ota keys init` creates the signing key.');
+  if (managed) ctx.io.err(managedLine(keyId));
+  else ctx.io.err('Next: `ota keys init` creates the signing key.');
   if (framework === 'expo') {
     ctx.io.err('Then put this in the "expo" section of app.json (or app.config):');
     ctx.io.out(expoBlock(server, app, keyId));
@@ -157,7 +166,7 @@ async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
     const androidRt = (await androidValues(dir))?.runtimeVersion;
     const iosRt = (await iosValues(dir))?.runtimeVersion;
     const runtimeVersion = [androidRt, iosRt].find((v) => v && !isBuildTimeValue(v)) ?? '1.0.0';
-    const pubFile = path.join(dir, paths.publicKey);
+    const pubFile = path.join(dir, signing.publicKey ?? paths.publicKey);
     const publicKey = existsSync(pubFile)
       ? rawEd25519Base64(readFileSync(pubFile, 'utf8'))
       : undefined;

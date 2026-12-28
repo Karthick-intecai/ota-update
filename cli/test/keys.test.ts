@@ -115,7 +115,7 @@ describe('ota keys list / rotate', () => {
   test('rotate --key-id k2 writes new files, registers k2, updates ota.json and warns about store builds', async () => {
     const p = await makeProject(server, 'expo');
     await ota(['keys', 'init'], { cwd: p.dir, env: p.env });
-    const r = await ota(['keys', 'rotate', '--key-id', 'k2'], { cwd: p.dir, env: p.env });
+    const r = await ota(['keys', 'rotate', '--key-id', 'k2', '--own-key'], { cwd: p.dir, env: p.env });
     expect(r.code).toBe(0);
     expect(existsSync(path.join(p.dir, 'keys/ota-k2-private.pem'))).toBe(true);
     expect(existsSync(path.join(p.dir, 'keys/ota-k2-certificate.pem'))).toBe(true);
@@ -138,7 +138,7 @@ describe('loadSigner', () => {
     for (const fw of ['expo', 'react-native'] as const) {
       const p = await makeProject(server, fw);
       await ota(['keys', 'init'], { cwd: p.dir, env: p.env });
-      const signer = loadSigner({}, p.config, p.dir);
+      const signer = loadSigner({}, p.config, p.dir)!;
       const bytes = Buffer.from('hello');
       const sig = Buffer.from(signer.sign(bytes), 'base64');
       const pub = readFileSync(path.join(p.dir, 'keys/ota-main-public.pem'), 'utf8');
@@ -147,7 +147,7 @@ describe('loadSigner', () => {
         { OTA_SIGNING_KEY: readFileSync(path.join(p.dir, 'keys/ota-main-private.pem'), 'utf8') },
         { ...p.config, signing: { ...p.config.signing, privateKey: 'keys/missing.pem' } },
         p.dir,
-      );
+      )!;
       expect(createHash('sha256').update(fromEnv.publicPem).digest('hex')).toBe(
         createHash('sha256').update(signer.publicPem).digest('hex'),
       );

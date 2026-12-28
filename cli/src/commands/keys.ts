@@ -1,18 +1,22 @@
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { writeConfig } from '../core/config.js';
+import { writeConfig, type OtaConfig } from '../core/config.js';
+import { managedLine, writeManagedKey } from '../core/managed.js';
 import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
 import { appPath, session, type Session } from '../core/session.js';
 import { rawEd25519Base64 } from '../core/native-config.js';
-import { algorithmFor, generateKeys, keyPaths } from '../core/signing.js';
+import { algorithmFor, generateKeys, isManaged, keyPaths } from '../core/signing.js';
 
 interface KeyDetails {
   id: string;
   keyId: string;
   algorithm: string;
   status: string;
+  custody: 'managed' | 'customer';
+  publicKey: string;
+  certificate: string | null;
 }
 
 /** Adds `line` to the project's .gitignore once, on a line of its own. */
@@ -88,6 +92,12 @@ export const register: Register = (program, action) => {
     .action(
       action(async (ctx) => {
         const s = await session(ctx);
+        if (isManaged(s.config)) {
+          throw new CliError(
+            `This app's signing key "${s.config.signing.keyId}" is managed by OTA: there is no key to create. ` +
+              '`ota release` signs with it.',
+          );
+        }
         const paths = await createKey(ctx, s, s.config.signing.keyId);
         if (
           s.config.signing.privateKey !== paths.privateKey ||
@@ -110,8 +120,12 @@ export const register: Register = (program, action) => {
         const s = await session(ctx);
         const list = await s.api.get<KeyDetails[]>(`${appPath(s.config)}/keys`);
         if (list.length === 0) ctx.io.err('No keys yet. Run `ota keys init`.');
-        for (const k of list)
-          ctx.io.out(`${k.keyId.padEnd(16)} ${k.algorithm.padEnd(16)} ${k.status}`);
+        for (const k of list) {
+          const who = k.custody === 'managed' ? 'managed by OTA' : 'your own key';
+          ctx.io.out(
+            `${k.keyId.padEnd(16)} ${k.algorithm.padEnd(16)} ${k.status.padEnd(8)} ${who}`,
+          );
+        }
       }),
     );
 
@@ -119,17 +133,36 @@ export const register: Register = (program, action) => {
     .command('rotate')
     .description('Create and register a new key, and sign future releases with it')
     .requiredOption('--key-id <id>', 'the new key id')
+    .option(
+      '--own-key',
+      'make the key on this machine and keep the private key (default: OTA holds it)',
+    )
     .action(
-      action(async (ctx, opts: { keyId: string }) => {
+      action(async (ctx, opts: { keyId: string; ownKey?: boolean }) => {
         const s = await session(ctx);
         if (opts.keyId === s.config.signing.keyId)
           throw new CliError(`"${opts.keyId}" is already the current key.`);
-        await createKey(ctx, s, opts.keyId);
-        await writeConfig(
-          s.dir,
-          { ...s.config, signing: signingFor(s, opts.keyId) },
-          { force: true },
-        );
+        let signing: OtaConfig['signing'];
+        if (opts.ownKey) {
+          await createKey(ctx, s, opts.keyId);
+          signing = signingFor(s, opts.keyId);
+        } else {
+          await s.api.post(`${appPath(s.config)}/keys`, { keyId: opts.keyId, custody: 'managed' });
+          const key = (await s.api.get<KeyDetails[]>(`${appPath(s.config)}/keys`)).find(
+            (k) => k.keyId === opts.keyId,
+          );
+          if (!key) throw new CliError(`Key "${opts.keyId}" was not found after creating it.`);
+          signing = await writeManagedKey(s.dir, s.config.framework, key);
+          ctx.io.err(managedLine(opts.keyId));
+          ctx.io.err(`Wrote ${signing.certificate ?? signing.publicKey}`);
+          if (s.config.framework === 'react-native') {
+            const raw = rawEd25519Base64(key.publicKey);
+            ctx.io.err('Put the public key in the app (AndroidManifest.xml and Info.plist):');
+            ctx.io.out(`<meta-data android:name="dev.ota.publicKey" android:value="${raw}" />`);
+            ctx.io.out(`<key>OTAPublicKey</key><string>${raw}</string>`);
+          }
+        }
+        await writeConfig(s.dir, { ...s.config, signing }, { force: true });
         ctx.io.err(`ota.json now signs with "${opts.keyId}".`);
         ctx.io.err(
           'Apps only accept releases signed with a key they were built with: ship a new store build with the new ' +

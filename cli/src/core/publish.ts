@@ -15,10 +15,12 @@ interface DraftView {
   uploads: { sha256: string; url: string; headers: Record<string, string> }[];
 }
 
-interface KeyDetails {
+export interface KeyDetails {
   keyId: string;
   status: string;
+  custody: 'managed' | 'customer';
   publicKey: string;
+  certificate: string | null;
 }
 
 const spki = (pem: string) => {
@@ -43,13 +45,36 @@ export async function checkSigner(api: Api, appPath: string, signer: Signer): Pr
   }
 }
 
-/** Draft → upload missing files → describe → sign → commit. Returns the committed release. */
+/** Fails unless `keyId` is an active managed key of the app; returns it. */
+export async function checkManagedKey(
+  api: Api,
+  appPath: string,
+  keyId: string,
+): Promise<KeyDetails> {
+  const keys = await api.get<KeyDetails[]>(`${appPath}/keys`);
+  const key = keys.find((k) => k.keyId === keyId && k.status === 'active');
+  if (!key)
+    throw new CliError(
+      `The app has no active key "${keyId}". Run \`ota keys list\`, and fix ota.json signing.keyId.`,
+    );
+  if (key.custody !== 'managed')
+    throw new CliError(
+      `Key "${keyId}" is your own key, not managed by OTA: put its privateKey in ota.json signing.`,
+    );
+  return key;
+}
+
+/**
+ * Draft → upload missing files → describe → sign → commit. With no signer (a managed key) the
+ * commit carries no signatures and the server's key safe signs. Returns the committed release.
+ */
 export async function publish(
   api: Api,
   appPath: string,
   adapter: FrameworkAdapter,
   set: ArtifactSet,
-  signer: Signer,
+  keyId: string,
+  signer: Signer | null,
   message?: string,
 ): Promise<{ id: string; files: number; uploaded: number }> {
   const draft = await api.post<DraftView>(`${appPath}/releases`, {
@@ -85,11 +110,13 @@ export async function publish(
     set,
   );
   await api.post(`${appPath}/releases/${draft.id}/commit`, {
-    keyId: signer.keyId,
+    keyId,
     description: description.toString('base64'),
-    descriptionSignature: signer.sign(description),
     rollback: rollback.toString('base64'),
-    rollbackSignature: signer.sign(rollback),
+    ...(signer && {
+      descriptionSignature: signer.sign(description),
+      rollbackSignature: signer.sign(rollback),
+    }),
   });
   return { id: draft.id, files: set.files.length, uploaded: draft.uploads.length };
 }

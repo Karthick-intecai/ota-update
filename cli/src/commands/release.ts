@@ -3,7 +3,7 @@ import type { Platform } from '../core/config.js';
 import { describeSet, parsePercent, parseTarget, setDeployment } from '../core/deploy.js';
 import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
-import { checkSigner, publish } from '../core/publish.js';
+import { checkManagedKey, checkSigner, publish } from '../core/publish.js';
 import { appPath, session } from '../core/session.js';
 import { loadSigner } from '../core/signing.js';
 import { adapterContext, platformsFor } from '../core/context.js';
@@ -28,14 +28,23 @@ async function release(ctx: Ctx, opts: ReleaseOpts): Promise<number> {
     throw new CliError('--message is at most 1000 characters.');
 
   const signer = loadSigner(ctx.env, s.config, s.dir);
-  await checkSigner(s.api, base, signer);
+  if (signer) await checkSigner(s.api, base, signer);
+  else await checkManagedKey(s.api, base, s.config.signing.keyId);
 
   const committed: { platform: Platform; runtime: string; id: string }[] = [];
   const failed: string[] = [];
   for (const platform of platforms) {
     try {
       const set = await adapter.build(adapterContext(ctx, s, opts.from), platform);
-      const r = await publish(s.api, base, adapter, set, signer, opts.message);
+      const r = await publish(
+        s.api,
+        base,
+        adapter,
+        set,
+        s.config.signing.keyId,
+        signer,
+        opts.message,
+      );
       ctx.io.err(
         `${platform}: ${r.files} files (${r.uploaded} uploaded), release ${r.id} (runtime ${set.runtimeVersion})`,
       );

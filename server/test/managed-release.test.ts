@@ -43,7 +43,7 @@ beforeEach(async () => {
   B = await flow.makeReleaseOrg('bravo');
 });
 
-const managed = { keyId: 'ota-main', unsigned: true } as const;
+const managed = { keyId: 'managed', unsigned: true } as const;
 const code = async (res: Response) =>
   ((await res.json()) as { error: { code: string } }).error.code;
 const managedKey = async (org: ReleaseOrg) =>
@@ -51,7 +51,7 @@ const managedKey = async (org: ReleaseOrg) =>
     (await (
       await request(t, `${org.appUrl}/keys`, { cookie: org.members.viewer.cookie })
     ).json()) as Key[]
-  ).find((k) => k.keyId === 'ota-main')!;
+  ).find((k) => k.keyId === 'managed')!;
 const details = async (id: string) =>
   (await (
     await request(t, `${A.appUrl}/releases/${id}`, { cookie: A.members.viewer.cookie })
@@ -62,7 +62,7 @@ describe('releases signed by the key safe', () => {
     const r = await flow.publish(A, managed);
     const key = await managedKey(A);
     const d = await details(r.id);
-    expect(d).toMatchObject({ status: 'committed', keyId: 'ota-main' });
+    expect(d).toMatchObject({ status: 'committed', keyId: 'managed' });
     const pub = createPublicKey(key.publicKey);
     expect(verify(null, r.description, pub, Buffer.from(d.descriptionSignature, 'base64'))).toBe(
       true,
@@ -85,7 +85,7 @@ describe('releases signed by the key safe', () => {
   });
 
   test('signatures sent for a managed key are refused', async () => {
-    const r = await flow.publish(A, { keyId: 'ota-main', expectCommit: 422 });
+    const r = await flow.publish(A, { keyId: 'managed', expectCommit: 422 });
     expect(await code(r.commit)).toBe('signature_not_expected');
     expect((await details(r.id)).status).toBe('draft');
   });
@@ -122,7 +122,7 @@ describe('releases signed by the key safe', () => {
     const again = await request(t, `${A.appUrl}/releases/${r.id}/commit`, {
       cookie: A.members.developer.cookie,
       body: {
-        keyId: 'ota-main',
+        keyId: 'managed',
         description: r.description.toString('base64'),
         rollback: r.rollback.toString('base64'),
       },
