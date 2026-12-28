@@ -27,6 +27,7 @@ import {
 import { newPublicId } from '../../src/ids';
 import { DeviceService } from '../../src/tokens/device.service';
 import { ed25519, rsa2048 } from '../fixtures/keys';
+import { checkMessage, edSign, makeRecoverySet, type TestRecoverySet } from './recovery';
 import { expoDescription, expoRollback } from './signing';
 import type { TestApp } from './app';
 import { appDb, ownerDb } from './db';
@@ -162,6 +163,15 @@ async function asOwner<T>(w: World, org: OrgKey, path: string, body?: object): P
   const res = await request(w.t, path, { body, cookie: w[org].users.owner.cookie });
   if (res.status >= 300) throw new Error(`setup ${path}: ${res.status} ${await res.text()}`);
   return (await res.json()) as T;
+}
+
+let sharedRecoverySet: TestRecoverySet | undefined;
+/** One recovery set for every matrix case (RSA key generation is slow). */
+const recoverySet = (): TestRecoverySet => (sharedRecoverySet ??= makeRecoverySet());
+
+/** Registers the shared recovery set for the organization, replacing whatever it has. */
+async function ensureRecoverySet(w: World, org: OrgKey): Promise<void> {
+  await asOwner(w, org, `${orgUrl(w, org)}/recovery`, { ...recoverySet().body, replace: true });
 }
 
 /** A one-file draft of the org's `shop/customer` app (expo), opened and uploaded as the owner. */
@@ -534,6 +544,51 @@ export const ROUTES: RouteCase[] = [
     path: (w, org) => `${orgUrl(w, org)}/security`,
     body: () => ({ requireTwoFactor: false }),
     permission: 'org.security',
+  },
+  {
+    method: 'GET',
+    pattern: '/v1/orgs/:org/recovery',
+    path: (w, org) => `${orgUrl(w, org)}/recovery`,
+    permission: 'org.read',
+    prepare: (w, org) => ensureRecoverySet(w, org),
+  },
+  {
+    // replace: true, so every allowed caller gets 201 whether or not a set exists.
+    method: 'POST',
+    pattern: '/v1/orgs/:org/recovery',
+    path: (w, org) => `${orgUrl(w, org)}/recovery`,
+    body: () => ({ ...recoverySet().body, replace: true }),
+    permission: 'recovery.admin',
+  },
+  {
+    method: 'POST',
+    pattern: '/v1/orgs/:org/recovery/challenge',
+    path: (w, org) => `${orgUrl(w, org)}/recovery/challenge`,
+    body: () => ({ holder: 1 }),
+    permission: 'recovery.use',
+    prepare: (w, org) => ensureRecoverySet(w, org),
+  },
+  {
+    method: 'POST',
+    pattern: '/v1/orgs/:org/recovery/check',
+    path: (w, org) => `${orgUrl(w, org)}/recovery/check`,
+    body: (w) => ({ holder: 1, nonce: w.scratch.nonce, signature: w.scratch.signature }),
+    permission: 'recovery.use',
+    // A fresh challenge, signed by holder 1, before each request.
+    prepare: async (w, org) => {
+      await ensureRecoverySet(w, org);
+      const { nonce } = await asOwner<{ nonce: string }>(
+        w,
+        org,
+        `${orgUrl(w, org)}/recovery/challenge`,
+        { holder: 1 },
+      );
+      w.scratch.nonce = nonce;
+      w.scratch.signature = edSign(
+        recoverySet().holders[0].edPrivate,
+        checkMessage(w[org].slug, 1, nonce),
+      );
+    },
   },
   {
     method: 'GET',

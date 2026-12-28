@@ -10,11 +10,13 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { user } from './auth';
@@ -233,5 +235,41 @@ export const appKeys = pgTable(
     check('app_keys_algorithm_check', sql`${t.algorithm} in ('ed25519', 'rsa-v1_5-sha256')`),
     check('app_keys_status_check', sql`${t.status} in ('active', 'retired')`),
     check('app_keys_custody_check', sql`${t.custody} in ('managed', 'customer')`),
+  ],
+);
+
+/**
+ * An organization's offline recovery set (recovery keys): one row per holder. Only public halves
+ * are stored; the private keys stay in the holders' encrypted files.
+ */
+export const recoveryKeys = pgTable(
+  'recovery_keys',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    holder: integer('holder').notNull(),
+    /** React Native: raw Ed25519 public key, base64. */
+    ed25519PublicKey: text('ed25519_public_key').notNull(),
+    /** Expo: holder 1 the self-signed root certificate, holder 2 an intermediate issued by it. */
+    certificatePem: text('certificate_pem').notNull(),
+    status: text('status').notNull().default('active'),
+    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+    /** The open possession check: single use, 5 minutes. */
+    challengeNonce: text('challenge_nonce'),
+    challengeExpiresAt: timestamp('challenge_expires_at', { withTimezone: true }),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    createdAt: createdAt(),
+    retiredAt: timestamp('retired_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('recovery_keys_one_active_holder')
+      .on(t.orgId, t.holder)
+      .where(sql`${t.status} = 'active'`),
+    check('recovery_keys_holder_check', sql`${t.holder} in (1, 2)`),
+    check('recovery_keys_status_check', sql`${t.status} in ('active', 'retired')`),
   ],
 );

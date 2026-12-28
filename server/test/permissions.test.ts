@@ -292,6 +292,7 @@ describe('the permission table', () => {
         'catalog.delete',
         'release_rules.manage',
         'deployment.approve',
+        'recovery.use',
       ]),
     );
     expect(new Set(ROLE_ALLOWS.owner)).toEqual(
@@ -301,6 +302,7 @@ describe('the permission table', () => {
         'org.rename',
         'org.transfer',
         'org.security',
+        'recovery.admin',
       ]),
     );
   });
@@ -331,6 +333,8 @@ describe('the permission table', () => {
       'key.write',
       'account.manage',
       'release_rules.manage',
+      'recovery.admin',
+      'recovery.use',
     ]);
   });
 });

@@ -120,6 +120,13 @@
       "when": 1798474830056,
       "tag": "0016_managed_signing",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798479227099,
+      "tag": "0017_recovery_keys",
+      "breakpoints": true
     }
   ]
 }
