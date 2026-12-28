@@ -14,7 +14,7 @@ through a Cloudflare Tunnel: the VM accepts SSH and nothing else.
    VM without a public address doesn't need). Log out and in again.
 3. **Settings** (on the VM, in `/opt/ota`): `infra/prod/setup.sh`, then set the domain values in
    `infra/prod/.env.prod` (`OTA_DOMAIN=thedev.dpdns.org`, `OTA_PUBLIC_SCHEME=https`,
-   `OTA_PUBLIC_PORT_SUFFIX=` empty, `MAIL_FROM=OTA <no-reply@thedev.dpdns.org>`,
+   `OTA_PUBLIC_PORT_SUFFIX=` empty, `MAIL_FROM="OTA <no-reply@thedev.dpdns.org>"` (quoted: the scripts read this file as shell),
    `OTA_OFFSITE_REMOTE=s3`, `OFFSITE_S3_ENDPOINT`, `OFFSITE_S3_BUCKET`) and the secrets with hidden
    prompts: `infra/prod/setup.sh --set TUNNEL_TOKEN`, `--set SMTP_URL`,
    `--set OFFSITE_S3_ACCESS_KEY_ID`, `--set OFFSITE_S3_SECRET_ACCESS_KEY`, `--set OTA_BACKUP_PASSWORD`.
