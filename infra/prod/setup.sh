@@ -29,6 +29,14 @@ if [ "${1:-}" = "--set" ]; then
   IFS= read -rs value; echo >&2
   [ -n "$value" ] || { echo "empty: nothing changed" >&2; exit 1; }
   case "$value" in *$'\n'*) echo "one line only: nothing changed" >&2; exit 1 ;; esac
+  value=$(printf '%s' "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+  case "$name:$value" in
+    MAIL_FROM:*[\"\$\`\\]*) echo "MAIL_FROM can't contain \" \$ \` or \\: nothing changed" >&2; exit 1 ;;
+    MAIL_FROM:*[[:space:]\<\>]*) value="\"$value\"" ;; # a display name: quoted, the file is read as shell
+    SMTP_URL:*[[:space:]]*) value=${value//[[:space:]]/}
+      echo "removed spaces (app passwords are shown in groups; the spaces aren't part of them)" >&2 ;;
+    *:*[[:space:]]*) echo "$name can't contain spaces: nothing changed" >&2; exit 1 ;;
+  esac
   put "$name" "$value"
   chmod 600 "$ENV"
   echo "set $name"
