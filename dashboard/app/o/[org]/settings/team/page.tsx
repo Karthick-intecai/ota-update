@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../../../../../components/confirm-dialog';
+import { RecoveryKeys } from '../../../../../components/recovery-keys';
 import {
   Button,
   Card,
@@ -385,6 +386,7 @@ export default function TeamPage() {
         </ConfirmDialog>
       )}
       <p className="text-[13px] text-zinc-600">Invitations expire after 7 days.</p>
+      <RecoveryKeys org={org} />
     </>
   );
 }

@@ -12,7 +12,9 @@ import {
   PageTitle,
   inputClass,
 } from '../../../components/ui';
+import { checkDue, useRecoverySet } from '../../../components/recovery-keys';
 import { api, fieldError } from '../../../lib/api';
+import type { Me } from '../../../lib/session';
 import { isNotFound, useApi } from '../../../lib/use-api';
 
 interface Project {
@@ -25,6 +27,13 @@ interface Project {
 export default function OrgPage() {
   const { org } = useParams<{ org: string }>();
   const projects = useApi<Project[]>(`/v1/orgs/${org}/projects`);
+  const me = useApi<Me>('/v1/me');
+  const recovery = useRecoverySet(org);
+  const role = me.data?.orgs.find((o) => o.slug === org)?.role;
+  const recoveryDue =
+    (role === 'owner' || role === 'admin') &&
+    !recovery.none &&
+    (recovery.data?.holders.some((h) => checkDue(h.lastCheckedAt)) ?? false);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [error, setError] = useState<unknown>();
@@ -54,6 +63,14 @@ export default function OrgPage() {
   return (
     <>
       <PageTitle>Projects</PageTitle>
+      {recoveryDue && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+          A recovery key check is due.{' '}
+          <Link href={`/o/${org}/settings/team`} className="font-medium underline">
+            See recovery keys
+          </Link>
+        </p>
+      )}
       {projects.loading && !projects.data && <Loading />}
       <ErrorText error={projects.error} />
       {projects.data && projects.data.length === 0 && (

@@ -224,3 +224,46 @@ describe('project settings: CI tokens', () => {
     );
   });
 });
+
+describe('app settings: recovery column', () => {
+  const inDays = (n: number) => new Date(Date.now() + n * 86_400_000 + 3_600_000).toISOString();
+  const key = (keyId: string, extra: object) => ({
+    id: `key_${keyId}`,
+    algorithm: 'ed25519',
+    keyId,
+    status: 'active',
+    custody: 'managed',
+    publicKey: 'MCow…',
+    certificate: null,
+    serial: null,
+    certificateNotAfter: null,
+    createdAt: '2026-12-20T00:00:00Z',
+    retiredAt: null,
+    ...extra,
+  });
+
+  beforeEach(() => {
+    nav.params = { org: 'acme', project: 'shop', app: 'rn-app' };
+    routes.set(`GET ${APP_URL}`, APP);
+  });
+
+  test('protected, not certified, expiring and expired keys', async () => {
+    routes.set(`GET ${KEYS}`, [
+      key('rn', { serial: 2 }),
+      key('fresh', {}),
+      key('soon', { serial: 1, certificateNotAfter: inDays(41) }),
+      key('later', { serial: 1, certificateNotAfter: inDays(200) }),
+      key('gone', { serial: 1, certificateNotAfter: inDays(-3) }),
+      key('own', { custody: 'customer' }),
+    ]);
+    render(<AppSettings />);
+    const table = within(await screen.findByRole('table', { name: 'Signing keys' }));
+    const cell = (keyId: string) => within(table.getByText(keyId).closest('tr')!);
+    expect(cell('rn').getByText('Serial 2, protected')).toBeDefined();
+    expect(cell('fresh').getByText('Not certified')).toBeDefined();
+    expect(cell('soon').getByText('Expires in 41 days').className).toMatch(/amber/);
+    expect(cell('later').getByText('Serial 1, protected')).toBeDefined();
+    expect(cell('gone').getByText('Expired').className).toMatch(/red/);
+    expect(cell('own').queryByText(/protected|certified|Expire/)).toBeNull();
+  });
+});
