@@ -6,7 +6,7 @@ import * as z from 'zod';
 import type { Auth } from '../auth/auth';
 import { toWebHeaders } from '../auth/mount';
 import { withTenant, type Db } from '../db/client';
-import { resolveCiToken, resolveMembership } from '../db/definer';
+import { envReleaseRule, resolveCiToken, resolveMembership } from '../db/definer';
 import { ciTokens, organizations, personalTokens, user } from '../db/schema';
 import { ApiError, notFound, unauthenticated } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
@@ -80,7 +80,19 @@ export class AuthzGuard implements CanActivate {
         );
       }
     }
-    enforce(decide({ principal, role: org?.role, permission: requirement.permission, env }));
+    // Who can release: read the environment's rule (people only; CI tokens act by their scopes).
+    const releaseRule =
+      requirement.permission === 'env.act' &&
+      env !== undefined &&
+      org &&
+      principal.kind !== 'ci' &&
+      params.project !== undefined &&
+      params.app !== undefined
+        ? await envReleaseRule(this.db, org.id, params.project, params.app, env, principal.userId)
+        : undefined;
+    enforce(
+      decide({ principal, role: org?.role, permission: requirement.permission, env, releaseRule }),
+    );
     req.ctx = {
       principal,
       org,
