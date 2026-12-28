@@ -121,6 +121,8 @@ Production code, written test-first. Built in this order, so something usable ex
 
 **Managed signing (2026-12-28):** new apps get a signing key held by OpenBao (transit, non-exportable); the CLI keeps no private key. Locally and in CI OpenBao runs in dev mode (in-memory). **Build 7b must run OpenBao in non-dev mode** on the VM: persistent storage, an unseal procedure, a scoped token for the API (not root), and encrypted off-site backups of its storage, tested by a restore.
 
+**Recovery keys (2026-12-28):** each organization can register two offline recovery files (two holders). They vouch for each app's managed key (React Native: our key certificates with serials phones enforce; Expo: X.509 chains expo-updates 58 validates, 1-year signing certificates), so a stolen or lost key is replaced with `ota recovery rotate`, without a store release. **Build 7b must back up the `recovery_keys` table with the database** (it holds only public halves, but losing it breaks certify and rotate).
+
 **Not in the MVP:** Capacitor, Lynx, native content, Flutter, observability, AI, SSO, multiple regions, a self-hosted option.
 
 ## Phase 3: Observability MVP (4–6 months)
