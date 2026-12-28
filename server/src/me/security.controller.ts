@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Inject,
   Param,
+  Post,
   Query,
 } from '@nestjs/common';
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
@@ -18,6 +19,7 @@ import { notFound } from '../http/api-error';
 import { Ctx, type RequestContext } from '../http/request-context';
 import { DEFAULT_PAGE_SIZE, pageQuery } from '../http/pagination';
 import { ZodPipe } from '../http/zod.pipe';
+import { forgetTrustedDevices } from '../auth/trusted-devices';
 import { recordSecurityEvent } from '../security/security-events';
 import { DB } from '../tokens';
 
@@ -103,6 +105,30 @@ export class SecurityController {
       return true;
     });
     if (!revoked) throw notFound('No such session.');
+  }
+
+  /**
+   * Forgets every browser the user trusted with "trust this device": the next sign-in on each
+   * asks for the code again. Records `two_factor.trusted_devices_forgotten` in the same
+   * transaction. Session only.
+   */
+  @Post('trusted-devices/forget')
+  @HttpCode(HttpStatus.OK)
+  @Requires('session.manage')
+  async forgetTrustedDevices(@Ctx() ctx: RequestContext): Promise<{ forgotten: number }> {
+    const current = sessionOf(ctx);
+    const forgotten = await withTx(this.db, async (tx) => {
+      const count = await forgetTrustedDevices(tx, current.userId);
+      await recordSecurityEvent(tx, {
+        userId: current.userId,
+        action: 'two_factor.trusted_devices_forgotten',
+        ip: ctx.ip,
+        userAgent: ctx.userAgent ?? undefined,
+        details: { count },
+      });
+      return count;
+    });
+    return { forgotten };
   }
 
   /** The user's security events, newest first, with cursor pagination (`?limit=&cursor=`). */

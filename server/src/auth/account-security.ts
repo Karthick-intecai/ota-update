@@ -6,6 +6,7 @@ import { generateRandomString, makeSignature } from 'better-auth/crypto';
 import type { Db } from '../db/client';
 import { recordSecurityEvent, type SecurityEvent } from '../security/security-events';
 import { isFresh } from './fresh';
+import { forgetTrustedDevices } from './trusted-devices';
 
 /** Better Auth's name for the cookie of a sign-in waiting for its second factor. */
 const TWO_FACTOR_COOKIE = 'two_factor';
@@ -41,6 +42,7 @@ const AFTER_PATHS = new Set([
   ...SOCIAL_SIGN_IN,
   ...Object.keys(SECOND_FACTOR),
   '/two-factor/disable',
+  '/two-factor/generate-backup-codes',
   '/change-password',
 ]);
 
@@ -63,8 +65,8 @@ function clientOf(headers: Headers | undefined): Pick<SecurityEvent, 'ip' | 'use
  *
  * - **Recent sign-in** for the routes in `NEEDS_FRESH_SESSION`: a session older than 15 minutes
  *   is `403 REAUTH_REQUIRED`, answered by `mountAuth` as `reauth_required`.
- * - **No trusted devices**: `trustDevice` is ignored on the verify routes, so every sign-in asks
- *   for the code once two-factor is on.
+ * - **Trusted devices** ("trust this device for 30 days", the plugin's `trust_device` cookie):
+ *   forgotten when the password changes (here) or is reset (`onPasswordReset`).
  * - **Two-factor on every sign-in method**: the twoFactor plugin only asks on password sign-in;
  *   a Google or GitHub sign-in of a user with two-factor on is turned into the same pending
  *   sign-in (no session, the signed two-factor cookie), sent to the dashboard's `/two-factor`.
@@ -89,9 +91,6 @@ export function accountSecurity(options: { db: Db; dashboardUrl: string }) {
                 message:
                   'Sign in again to continue: this needs a sign-in from the last 15 minutes.',
               });
-            }
-            if (ctx.path in SECOND_FACTOR) {
-              return { context: { body: { ...ctx.body, trustDevice: false } } };
             }
             return undefined;
           }),
@@ -153,7 +152,10 @@ export function accountSecurity(options: { db: Db; dashboardUrl: string }) {
               }
             } else if (ctx.path === '/two-factor/disable') {
               await record(before.user.id, 'two_factor.disabled');
+            } else if (ctx.path === '/two-factor/generate-backup-codes') {
+              await record(before.user.id, 'two_factor.backup_codes_regenerated');
             } else if (ctx.path === '/change-password') {
+              await forgetTrustedDevices(db, before.user.id);
               await record(before.user.id, 'password.changed');
             }
             return;

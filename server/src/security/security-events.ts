@@ -10,6 +10,8 @@ export type SecurityAction =
   | 'password.changed'
   | 'two_factor.enabled'
   | 'two_factor.disabled'
+  | 'two_factor.backup_codes_regenerated'
+  | 'two_factor.trusted_devices_forgotten'
   | 'account.linked'
   | 'account.unverified_password_removed'
   | 'session.revoked'

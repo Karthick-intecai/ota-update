@@ -1,6 +1,11 @@
 import { betterAuth, getCurrentAdapter } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { twoFactor } from 'better-auth/plugins/two-factor';
+import {
+  forgetTrustedDevices,
+  hashTrustDeviceIdentifier,
+  TRUST_DEVICE_PREFIX,
+} from './trusted-devices';
 import { eq } from 'drizzle-orm';
 import type { Config } from '../config';
 import type { Db } from '../db/client';
@@ -63,6 +68,7 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
           userAgent: request?.headers.get('user-agent') ?? undefined,
         };
         await recordSecurityEvent(db, { userId: user.id, action: 'password.reset', ...client });
+        await forgetTrustedDevices(db, user.id);
         // The reset link proved the email: a provider account of a still unverified user is not
         // necessarily its owner's, so it goes (finding 1, see `removeUnprovenProviderSignIns`).
         await removeUnprovenProviderSignIns(db, {
@@ -164,8 +170,15 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
       updateAge: DAY_SEC,
       freshAge: 15 * 60,
     },
-    // Reset tokens (and any other verification identifier) are stored as SHA-256 hashes.
-    verification: { storeIdentifier: 'hashed' },
+    // Reset tokens (and any other verification identifier) are stored as SHA-256 hashes. A trusted
+    // device keeps its `trust-device-` prefix in front of the hash, so `forgetTrustedDevices` can
+    // find a user's devices.
+    verification: {
+      storeIdentifier: {
+        default: 'hashed',
+        overrides: { [TRUST_DEVICE_PREFIX]: { hash: hashTrustDeviceIdentifier } },
+      },
+    },
     // Password sign-in is limited by SignInLimiter (shared across instances, in Postgres); the
     // library's in-memory limiter still covers its other routes in production.
     rateLimit: { customRules: { '/sign-in/email': false } },

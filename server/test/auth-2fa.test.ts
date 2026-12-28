@@ -259,17 +259,106 @@ describe('signing in with two-factor on', () => {
     expect(setCookie(second, 'session_token')).toBe('');
   });
 
-  test('"trust this device" is ignored: the next sign-in asks for the code again', async () => {
-    const { secret } = await twoFactorUser('trust@example.com');
-    const res = await request(t, VERIFY_TOTP, {
-      body: { code: totp(secret), trustDevice: true },
-      cookie: await passwordStep('trust@example.com'),
-    });
-    expect(res.status).toBe(200);
-    const trusted = setCookie(res, 'trust_device');
-    expect(trusted).toBe('');
+  describe('trusted devices', () => {
+    /** A code sign-in with "trust this device": its session cookie and the trust cookie. */
+    async function trustedSignIn(email: string, secret: string) {
+      const res = await request(t, VERIFY_TOTP, {
+        body: { code: totp(secret), trustDevice: true },
+        cookie: await passwordStep(email),
+      });
+      expect(res.status).toBe(200);
+      const trust = setCookie(res, 'trust_device');
+      expect(trust).not.toBe('');
+      return { trust, session: sessionCookie(res) };
+    }
 
-    await passwordStep('trust@example.com');
+    /** A password sign-in sending `cookie`. */
+    const signInWith = (email: string, cookie: string, password = PASSWORD) =>
+      request(t, '/api/auth/sign-in/email', { body: { email, password }, cookie });
+
+    test('trust this device: the next password sign-in in that browser skips the code', async () => {
+      const { secret } = await twoFactorUser('trust@example.com');
+      const { trust } = await trustedSignIn('trust@example.com', secret);
+
+      const res = await signInWith('trust@example.com', trust);
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(await res.json())).not.toContain('twoFactorRedirect');
+      expect(setCookie(res, 'session_token')).not.toBe('');
+      // The password is still needed: a wrong one with the trust cookie is refused.
+      expect((await signInWith('trust@example.com', trust, 'wrong-password-1')).status).toBe(401);
+    });
+
+    test('without the trust cookie the code is asked again', async () => {
+      const { secret } = await twoFactorUser('trust2@example.com');
+      await trustedSignIn('trust2@example.com', secret);
+      await passwordStep('trust2@example.com');
+    });
+
+    test('a password reset forgets trusted devices', async () => {
+      const { secret } = await twoFactorUser('trust-reset@example.com');
+      const { trust } = await trustedSignIn('trust-reset@example.com', secret);
+      const redirectTo = `${t.config.dashboardUrl}/reset-password`;
+      await request(t, '/api/auth/request-password-reset', {
+        body: { email: 'trust-reset@example.com', redirectTo },
+      });
+      const mail = await mailpit.latestTo('trust-reset@example.com');
+      const landing = await fetch(mailpit.linkIn(mail.text, '/api/auth/reset-password/'), {
+        redirect: 'manual',
+      });
+      const token = new URL(landing.headers.get('location')!).searchParams.get('token')!;
+      const reset = await request(t, '/api/auth/reset-password', {
+        body: { token, newPassword: 'a-brand-new-password' },
+      });
+      expect(reset.status).toBe(200);
+
+      const res = await signInWith('trust-reset@example.com', trust, 'a-brand-new-password');
+      expect(await res.json()).toMatchObject({ twoFactorRedirect: true });
+    });
+
+    test('changing the password forgets trusted devices', async () => {
+      const { secret } = await twoFactorUser('trust-change@example.com');
+      const { trust, session: cookie } = await trustedSignIn('trust-change@example.com', secret);
+      const change = await request(t, '/api/auth/change-password', {
+        body: { currentPassword: PASSWORD, newPassword: 'a-changed-password' },
+        cookie,
+      });
+      expect(change.status).toBe(200);
+
+      const res = await signInWith('trust-change@example.com', trust, 'a-changed-password');
+      expect(await res.json()).toMatchObject({ twoFactorRedirect: true });
+    });
+
+    test('POST /v1/me/trusted-devices/forget forgets them and records the event', async () => {
+      const { secret, userId } = await twoFactorUser('trust-forget@example.com');
+      const { trust, session: cookie } = await trustedSignIn('trust-forget@example.com', secret);
+      const forget = await request(t, '/v1/me/trusted-devices/forget', {
+        method: 'POST',
+        cookie,
+      });
+      expect(forget.status).toBe(200);
+      expect(await forget.json()).toEqual({ forgotten: 1 });
+
+      const res = await signInWith('trust-forget@example.com', trust);
+      expect(await res.json()).toMatchObject({ twoFactorRedirect: true });
+      const actions = (await eventsOf(userId)).map((e) => e.action);
+      expect(actions).toContain('two_factor.trusted_devices_forgotten');
+    });
+
+    test('generating new backup codes records the event, with no codes in it', async () => {
+      const { userId, cookie } = await twoFactorUser('codes-event@example.com');
+      const res = await request(t, '/api/auth/two-factor/generate-backup-codes', {
+        body: { password: PASSWORD },
+        cookie,
+      });
+      expect(res.status).toBe(200);
+      const codes = ((await res.json()) as { backupCodes: string[] }).backupCodes;
+      expect(codes).toHaveLength(10);
+      const event = (await eventsOf(userId)).find(
+        (e) => e.action === 'two_factor.backup_codes_regenerated',
+      );
+      expect(event?.details).toEqual({});
+      expect(JSON.stringify(event)).not.toContain(codes[0]!);
+    });
   });
 
   test('a Google sign-in asks for the code too, then the code signs in', async () => {
