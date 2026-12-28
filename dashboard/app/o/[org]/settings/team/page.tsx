@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../../../../../components/confirm-dialog';
@@ -13,8 +14,8 @@ import {
   PageTitle,
   Table,
 } from '../../../../../components/ui';
-import { api, fieldError } from '../../../../../lib/api';
-import type { Me } from '../../../../../lib/session';
+import { api, fieldError, hasCode } from '../../../../../lib/api';
+import { signInPath, type Me } from '../../../../../lib/session';
 import { isNotFound, useApi } from '../../../../../lib/use-api';
 
 type Role = 'owner' | 'admin' | 'developer' | 'viewer';
@@ -31,6 +32,12 @@ interface Member {
   email: string;
   name: string;
   role: Role;
+  /** Sent to admins and owners only. */
+  twoFactorEnabled?: boolean;
+}
+interface OrgView {
+  name: string;
+  requireTwoFactor: boolean;
 }
 interface Invitation {
   id: string;
@@ -45,6 +52,8 @@ export default function TeamPage() {
   const base = `/v1/orgs/${org}`;
   const me = useApi<Me>('/v1/me');
   const members = useApi<Member[]>(`${base}/members`);
+  const orgView = useApi<OrgView>(base);
+  const [securityError, setSecurityError] = useState<unknown>();
   const invitations = useApi<Invitation[]>(`${base}/invitations`);
   const [error, setError] = useState<unknown>();
   const [email, setEmail] = useState('');
@@ -87,6 +96,20 @@ export default function TeamPage() {
   }
 
   const others = (members.data ?? []).filter((m) => m.userId !== me.data?.user.id);
+  const showTwoFactor = (members.data ?? []).some((m) => m.twoFactorEnabled !== undefined);
+
+  async function setRequireTwoFactor(on: boolean) {
+    setSecurityError(undefined);
+    try {
+      await api(`${base}/security`, {
+        method: 'PATCH',
+        body: JSON.stringify({ requireTwoFactor: on }),
+      });
+      orgView.refetch();
+    } catch (e) {
+      setSecurityError(e);
+    }
+  }
 
   return (
     <>
@@ -138,6 +161,37 @@ export default function TeamPage() {
           )}
         </Card>
       )}
+      {isOwner && orgView.data && (
+        <Card className="flex flex-col gap-2">
+          <h2 className="text-base font-semibold">Security</h2>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={orgView.data.requireTwoFactor}
+              onChange={(e) => void setRequireTwoFactor(e.target.checked)}
+            />
+            Require two-factor authentication for all members
+          </label>
+          <p className="text-[13px] text-zinc-600">
+            Members without it can’t open this organization or use their CLI tokens here until they
+            set it up. CI tokens are not affected.
+          </p>
+          {securityError !== undefined &&
+            (hasCode(securityError, 'reauth_required') ? (
+              <p role="alert" className="text-sm text-red-700">
+                For your security, sign in again to change this.{' '}
+                <Link href={signInPath(`/o/${org}/settings/team`)}>Sign in again</Link>
+              </p>
+            ) : (
+              <>
+                <ErrorText error={securityError} />
+                {hasCode(securityError, 'two_factor_needed_first') && (
+                  <Link href="/account/security">Set up two-factor</Link>
+                )}
+              </>
+            ))}
+        </Card>
+      )}
       <section className="flex flex-col gap-3">
         <h2 className="text-[17px] font-semibold">Members</h2>
         {members.loading && !members.data && <Loading />}
@@ -148,6 +202,7 @@ export default function TeamPage() {
               <tr>
                 <th scope="col">Member</th>
                 <th scope="col">Role</th>
+                {showTwoFactor && <th scope="col">2FA</th>}
                 <th scope="col">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -184,6 +239,7 @@ export default function TeamPage() {
                       ROLE_LABEL[m.role]
                     )}
                   </td>
+                  {showTwoFactor && <td>{m.twoFactorEnabled ? 'On' : 'Off'}</td>}
                   <td>
                     {canManage && m.role !== 'owner' && (
                       <Button variant="dangerLink" onClick={() => setRemoving(m)}>

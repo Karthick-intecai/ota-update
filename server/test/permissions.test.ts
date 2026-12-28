@@ -293,7 +293,13 @@ describe('the permission table', () => {
       ]),
     );
     expect(new Set(ROLE_ALLOWS.owner)).toEqual(
-      new Set([...ROLE_ALLOWS.admin, 'member.manage_admins', 'org.rename', 'org.transfer']),
+      new Set([
+        ...ROLE_ALLOWS.admin,
+        'member.manage_admins',
+        'org.rename',
+        'org.transfer',
+        'org.security',
+      ]),
     );
   });
 
@@ -306,6 +312,7 @@ describe('the permission table', () => {
       'member.manage_admins',
       'org.rename',
       'org.transfer',
+      'org.security',
       'ci_token.manage',
       'session.manage',
       'device.approve',
@@ -315,6 +322,7 @@ describe('the permission table', () => {
       'member.manage',
       'member.manage_admins',
       'org.transfer',
+      'org.security',
       'ci_token.manage',
       'key.write',
       'account.manage',

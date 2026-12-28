@@ -7,10 +7,11 @@ import type { Auth } from '../auth/auth';
 import { toWebHeaders } from '../auth/mount';
 import { withTenant, type Db } from '../db/client';
 import { resolveCiToken, resolveMembership } from '../db/definer';
-import { ciTokens, organizations, personalTokens } from '../db/schema';
+import { ciTokens, organizations, personalTokens, user } from '../db/schema';
 import { ApiError, notFound, unauthenticated } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
-import { AUTH, DB } from '../tokens';
+import type { Config } from '../config';
+import { AUTH, CONFIG, DB } from '../tokens';
 import { hashToken } from '../tokens/tokens';
 import { enforce } from './enforce';
 import { decide } from './permissions';
@@ -41,6 +42,7 @@ export class AuthzGuard implements CanActivate {
     private readonly reflector: Reflector,
     @Inject(DB) private readonly db: Db,
     @Inject(AUTH) private readonly auth: Auth,
+    @Inject(CONFIG) private readonly config: Config,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -59,12 +61,25 @@ export class AuthzGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<FastifyRequest>();
     const params = (req.params ?? {}) as Record<string, string | undefined>;
     const { principal, ciOrgSlug } = await this.resolvePrincipal(req);
-    const org =
+    const resolved =
       params.org === undefined
         ? undefined
         : await this.resolveOrg(principal, ciOrgSlug, params.org);
+    const org = resolved?.org;
     const env = requirement.envParam ? envFrom(params[requirement.envParam]) : undefined;
 
+    if (resolved?.requireTwoFactor && principal.kind !== 'ci') {
+      // Leaving the organization stays open (the leave route also removes others: not that).
+      const leaving =
+        requirement.permission === 'member.leave' && params.userId === principal.userId;
+      if (!leaving && !(await this.hasTwoFactor(principal.userId))) {
+        throw new ApiError(
+          'two_factor_required',
+          403,
+          `${resolved.name} requires two-factor authentication. Set it up at ${this.config.dashboardUrl}/account/security.`,
+        );
+      }
+    }
     enforce(decide({ principal, role: org?.role, permission: requirement.permission, env }));
     req.ctx = {
       principal,
@@ -173,14 +188,31 @@ export class AuthzGuard implements CanActivate {
     principal: Principal,
     ciOrgSlug: string | undefined,
     slug: string,
-  ): Promise<RequestContext['org']> {
+  ): Promise<{
+    org: NonNullable<RequestContext['org']>;
+    name?: string;
+    requireTwoFactor: boolean;
+  }> {
     if (principal.kind === 'ci') {
       if (slug !== ciOrgSlug) throw notFound('No such organization.');
-      return { id: principal.orgId, slug };
+      return { org: { id: principal.orgId, slug }, requireTwoFactor: false };
     }
     const membership = await resolveMembership(this.db, slug, principal.userId);
     if (!membership) throw notFound('No such organization.');
-    return { id: membership.orgId, slug, role: membership.role };
+    return {
+      org: { id: membership.orgId, slug, role: membership.role },
+      name: membership.orgName,
+      requireTwoFactor: membership.requireTwoFactor,
+    };
+  }
+
+  /** Read on each such request, so turning two-factor on takes effect at once. */
+  private async hasTwoFactor(userId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ on: user.twoFactorEnabled })
+      .from(user)
+      .where(eq(user.id, userId));
+    return row?.on === true;
   }
 }
 

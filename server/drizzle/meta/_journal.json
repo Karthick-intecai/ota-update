@@ -78,6 +78,27 @@
       "when": 1798303925914,
       "tag": "0010_release_funnel",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798460643209,
+      "tag": "0011_two_factor_prompt",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798460825530,
+      "tag": "0012_org_require_two_factor",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798460827764,
+      "tag": "0013_resolve_membership_two_factor",
+      "breakpoints": true
     }
   ]
 }

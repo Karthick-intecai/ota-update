@@ -127,6 +127,21 @@ describe('sign-in', () => {
     });
   });
 
+  test('a twoFactorRedirect answer keeps next for after the code', async () => {
+    window.history.replaceState(null, '', '/sign-in?next=%2Finvite%2Fx');
+    api.mockResolvedValue({ google: false, github: false, emailPassword: true });
+    auth.signIn.email.mockResolvedValue({
+      data: { twoFactorRedirect: true, twoFactorMethods: ['totp'] },
+      error: null,
+    });
+    render(<SignInPage />);
+    type('Email', 'user@example.com');
+    type('Password', 'correct horse battery');
+    click('Sign in');
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/two-factor?next=%2Finvite%2Fx'));
+    window.history.replaceState(null, '', '/');
+  });
+
   test('a twoFactorRedirect answer goes to /two-factor', async () => {
     api.mockResolvedValue({ google: false, github: false, emailPassword: true });
     auth.signIn.email.mockResolvedValue({
@@ -274,6 +289,18 @@ describe('reset-password', () => {
 });
 
 describe('two-factor', () => {
+  test('ticking "Trust this device for 30 days" sends trustDevice and returns to next', async () => {
+    window.history.replaceState(null, '', '/two-factor?next=%2Finvite%2Fx');
+    auth.twoFactor.verifyTotp.mockResolvedValue({ data: { token: 't' }, error: null });
+    render(<TwoFactorPage />);
+    type('Authenticator code', '123456');
+    fireEvent.click(screen.getByLabelText('Trust this device for 30 days'));
+    click('Verify');
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/invite/x'));
+    expect(auth.twoFactor.verifyTotp).toHaveBeenCalledWith({ code: '123456', trustDevice: true });
+    window.history.replaceState(null, '', '/');
+  });
+
   test('a 6-digit code calls verifyTotp and goes home', async () => {
     auth.twoFactor.verifyTotp.mockResolvedValue({ data: { token: 't' }, error: null });
     render(<TwoFactorPage />);

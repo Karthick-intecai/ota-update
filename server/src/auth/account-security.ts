@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api';
 import { deleteSessionCookie, parseCookies } from 'better-auth/cookies';
@@ -6,11 +6,15 @@ import { generateRandomString, makeSignature } from 'better-auth/crypto';
 import type { Db } from '../db/client';
 import { recordSecurityEvent, type SecurityEvent } from '../security/security-events';
 import { isFresh } from './fresh';
+import { forgetTrustedDevices, TRUST_DEVICE_PREFIX } from './trusted-devices';
 
 /** Better Auth's name for the cookie of a sign-in waiting for its second factor. */
 const TWO_FACTOR_COOKIE = 'two_factor';
 /** How long a pending sign-in waits for its code, as the twoFactor plugin's default: 10 min. */
 const PENDING_SIGN_IN_SEC = 600;
+/** The twoFactor plugin's trusted-device cookie, and its lifetime: 30 days (the default). */
+const TRUST_DEVICE_COOKIE = 'trust_device';
+export const TRUST_DEVICE_MAX_AGE_SEC = 30 * 24 * 60 * 60;
 
 /**
  * Routes that change how the user signs in. With a session, each needs a recent sign-in
@@ -41,6 +45,7 @@ const AFTER_PATHS = new Set([
   ...SOCIAL_SIGN_IN,
   ...Object.keys(SECOND_FACTOR),
   '/two-factor/disable',
+  '/two-factor/generate-backup-codes',
   '/change-password',
 ]);
 
@@ -63,8 +68,8 @@ function clientOf(headers: Headers | undefined): Pick<SecurityEvent, 'ip' | 'use
  *
  * - **Recent sign-in** for the routes in `NEEDS_FRESH_SESSION`: a session older than 15 minutes
  *   is `403 REAUTH_REQUIRED`, answered by `mountAuth` as `reauth_required`.
- * - **No trusted devices**: `trustDevice` is ignored on the verify routes, so every sign-in asks
- *   for the code once two-factor is on.
+ * - **Trusted devices** ("trust this device for 30 days", the plugin's `trust_device` cookie):
+ *   forgotten when the password changes (here) or is reset (`onPasswordReset`).
  * - **Two-factor on every sign-in method**: the twoFactor plugin only asks on password sign-in;
  *   a Google or GitHub sign-in of a user with two-factor on is turned into the same pending
  *   sign-in (no session, the signed two-factor cookie), sent to the dashboard's `/two-factor`.
@@ -89,9 +94,6 @@ export function accountSecurity(options: { db: Db; dashboardUrl: string }) {
                 message:
                   'Sign in again to continue: this needs a sign-in from the last 15 minutes.',
               });
-            }
-            if (ctx.path in SECOND_FACTOR) {
-              return { context: { body: { ...ctx.body, trustDevice: false } } };
             }
             return undefined;
           }),
@@ -120,7 +122,13 @@ export function accountSecurity(options: { db: Db; dashboardUrl: string }) {
 
             if (SOCIAL_SIGN_IN.has(ctx.path)) {
               if (!signedIn) return;
-              if (signedIn.user.twoFactorEnabled) {
+              if (
+                signedIn.user.twoFactorEnabled &&
+                (await isTrustedDevice(ctx, signedIn.user.id))
+              ) {
+                // A browser the user trusted skips the code here too, as on password sign-in.
+                await renewTrustedDevice(ctx, signedIn.user.id);
+              } else if (signedIn.user.twoFactorEnabled) {
                 deleteSessionCookie(ctx, true);
                 await ctx.context.internalAdapter.deleteSession(signedIn.session.token);
                 ctx.context.setNewSession(null);
@@ -152,8 +160,13 @@ export function accountSecurity(options: { db: Db; dashboardUrl: string }) {
                 await record(before.user.id, 'two_factor.enabled');
               }
             } else if (ctx.path === '/two-factor/disable') {
+              // The plugin forgets only this browser's trust; turning 2FA off ends it everywhere.
+              await forgetTrustedDevices(db, before.user.id);
               await record(before.user.id, 'two_factor.disabled');
+            } else if (ctx.path === '/two-factor/generate-backup-codes') {
+              await record(before.user.id, 'two_factor.backup_codes_regenerated');
             } else if (ctx.path === '/change-password') {
+              await forgetTrustedDevices(db, before.user.id);
               await record(before.user.id, 'password.changed');
             }
             return;
@@ -186,6 +199,54 @@ async function startPendingSignIn(ctx: AuthMiddlewareCtx, userId: string): Promi
     expiresAt,
   });
   await ctx.setSignedCookie(cookie.name, identifier, ctx.context.secret, cookie.attributes);
+}
+
+/** The twoFactor plugin's trusted-device cookie, with its 30-day lifetime. */
+function trustDeviceCookie(ctx: AuthMiddlewareCtx) {
+  return ctx.context.createAuthCookie(TRUST_DEVICE_COOKIE, { maxAge: TRUST_DEVICE_MAX_AGE_SEC });
+}
+
+/** The trust token for `userId` and an identifier: HMAC-SHA256 with the auth secret, base64url. */
+function trustToken(secret: string, userId: string, identifier: string): string {
+  return createHmac('sha256', secret).update(`${userId}!${identifier}`).digest('base64url');
+}
+
+/**
+ * True when the request's signed `trust_device` cookie names a live trusted device of `userId`,
+ * checked as the twoFactor plugin checks it on password sign-in: `token!identifier`, the token
+ * the HMAC of the user and the identifier, and an unexpired verification row for that user.
+ */
+async function isTrustedDevice(ctx: AuthMiddlewareCtx, userId: string): Promise<boolean> {
+  const value = await ctx.getSignedCookie(trustDeviceCookie(ctx).name, ctx.context.secret);
+  if (!value) return false;
+  const [token, identifier] = value.split('!');
+  if (!token || !identifier) return false;
+  const expected = Buffer.from(trustToken(ctx.context.secret, userId, identifier));
+  const given = Buffer.from(token);
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false;
+  const row = await ctx.context.internalAdapter.findVerificationValue(identifier);
+  return !!row && row.value === userId && row.expiresAt > new Date();
+}
+
+/** Replaces the trusted device with a new one, for another 30 days, as the plugin does. */
+async function renewTrustedDevice(ctx: AuthMiddlewareCtx, userId: string): Promise<void> {
+  const cookie = trustDeviceCookie(ctx);
+  const value = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+  const old = value ? value.split('!')[1] : undefined;
+  if (old) await ctx.context.internalAdapter.deleteVerificationByIdentifier(old);
+  const identifier = `${TRUST_DEVICE_PREFIX}${generateRandomString(32)}`;
+  await ctx.context.internalAdapter.createVerificationValue({
+    value: userId,
+    identifier,
+    expiresAt: new Date(Date.now() + TRUST_DEVICE_MAX_AGE_SEC * 1000),
+  });
+  const token = trustToken(ctx.context.secret, userId, identifier);
+  await ctx.setSignedCookie(
+    cookie.name,
+    `${token}!${identifier}`,
+    ctx.context.secret,
+    cookie.attributes,
+  );
 }
 
 /** The user of the pending sign-in named by the request's signed two-factor cookie. */

@@ -53,7 +53,14 @@ export function fail(code: string, message: string, fields?: { path: string; mes
 }
 
 export const ME = {
-  user: { id: 'u1', email: 'owner@acme.example', name: 'Owner' },
+  user: {
+    id: 'u1',
+    email: 'owner@acme.example',
+    name: 'Owner',
+    emailVerified: true,
+    twoFactorEnabled: true,
+    twoFactorPrompted: true,
+  },
   orgs: [
     { slug: 'zeta', name: 'Zeta', role: 'owner' },
     { slug: 'acme', name: 'Acme', role: 'owner' },

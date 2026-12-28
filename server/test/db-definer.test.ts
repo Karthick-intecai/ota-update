@@ -151,10 +151,15 @@ afterAll(async () => {
 
 describe('resolveMembership', () => {
   test('returns the org and role of a member', async () => {
-    expect(await resolveMembership(appDb(), 'org-a', u1)).toEqual({ orgId: orgA, role: 'owner' });
-    expect(await resolveMembership(appDb(), 'org-b', u2)).toEqual({
+    expect(await resolveMembership(appDb(), 'org-a', u1)).toMatchObject({
+      orgId: orgA,
+      role: 'owner',
+      requireTwoFactor: false,
+    });
+    expect(await resolveMembership(appDb(), 'org-b', u2)).toMatchObject({
       orgId: orgB,
       role: 'developer',
+      requireTwoFactor: false,
     });
   });
 
@@ -242,6 +247,8 @@ describe('createOrg', () => {
     expect(await resolveMembership(appDb(), 'new-co', u3)).toEqual({
       orgId: created.orgId,
       role: 'owner',
+      orgName: 'New Co',
+      requireTwoFactor: false,
     });
     expect(await memberOrgs(appDb(), u3)).toEqual([
       {

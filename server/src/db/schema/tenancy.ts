@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -26,6 +27,8 @@ export const organizations = pgTable('organizations', {
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
   createdAt: createdAt(),
+  /** "Require 2FA for all members": members without two-factor get `two_factor_required`. */
+  requireTwoFactor: boolean('require_two_factor').notNull().default(false),
   /** Equal to `id`, so the tenant policy is the same expression on every tenant table. */
   orgId: uuid('org_id')
     .notNull()

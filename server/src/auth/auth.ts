@@ -1,6 +1,11 @@
 import { betterAuth, getCurrentAdapter } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { twoFactor } from 'better-auth/plugins/two-factor';
+import {
+  forgetTrustedDevices,
+  hashTrustDeviceIdentifier,
+  TRUST_DEVICE_PREFIX,
+} from './trusted-devices';
 import { eq } from 'drizzle-orm';
 import type { Config } from '../config';
 import type { Db } from '../db/client';
@@ -8,7 +13,7 @@ import { account } from '../db/schema';
 import * as authSchema from '../db/schema/auth';
 import type { Mailer } from '../mail/mailer';
 import { recordSecurityEvent } from '../security/security-events';
-import { accountSecurity } from './account-security';
+import { accountSecurity, TRUST_DEVICE_MAX_AGE_SEC } from './account-security';
 import { existingAccountEmail, resetPasswordEmail, verificationEmail } from './email';
 import { hashPassword, verifyPassword } from './password';
 import {
@@ -63,6 +68,7 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
           userAgent: request?.headers.get('user-agent') ?? undefined,
         };
         await recordSecurityEvent(db, { userId: user.id, action: 'password.reset', ...client });
+        await forgetTrustedDevices(db, user.id);
         // The reset link proved the email: a provider account of a still unverified user is not
         // necessarily its owner's, so it goes (finding 1, see `removeUnprovenProviderSignIns`).
         await removeUnprovenProviderSignIns(db, {
@@ -115,7 +121,13 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
     plugins: [
       // TOTP with 10 single-use backup codes. The secret and the backup codes are stored
       // encrypted with a key derived from `secret` (OTA_SECRET_KEY), see auth-secrets.md.
-      twoFactor({ issuer: 'OTA' }),
+      twoFactor({
+        issuer: 'OTA',
+        trustDeviceMaxAge: TRUST_DEVICE_MAX_AGE_SEC,
+        // Google/GitHub-only users have no password to type: enabling, disabling and new backup
+        // codes are guarded by the recent sign-in rule instead (accountSecurity).
+        allowPasswordless: true,
+      }),
       // Listed after twoFactor: recent sign-in, two-factor on every sign-in method, events.
       accountSecurity({ db, dashboardUrl: config.dashboardUrl }),
     ],
@@ -164,8 +176,15 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
       updateAge: DAY_SEC,
       freshAge: 15 * 60,
     },
-    // Reset tokens (and any other verification identifier) are stored as SHA-256 hashes.
-    verification: { storeIdentifier: 'hashed' },
+    // Reset tokens (and any other verification identifier) are stored as SHA-256 hashes. A trusted
+    // device keeps its `trust-device-` prefix in front of the hash, so `forgetTrustedDevices` can
+    // find a user's devices.
+    verification: {
+      storeIdentifier: {
+        default: 'hashed',
+        overrides: { [TRUST_DEVICE_PREFIX]: { hash: hashTrustDeviceIdentifier } },
+      },
+    },
     // Password sign-in is limited by SignInLimiter (shared across instances, in Postgres); the
     // library's in-memory limiter still covers its other routes in production.
     rateLimit: { customRules: { '/sign-in/email': false } },
