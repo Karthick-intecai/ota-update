@@ -1,0 +1,6 @@
+Wrote /Users/abcom/Developer/MobileProject/ota-update/examples/rn-app/ota.json for react-native app "rn-android" (android).
+Next: `ota keys init` creates the signing key.
+Then put these in android/app/src/main/AndroidManifest.xml, inside <application>:
+And these in ios/<your app>/Info.plist:
+`ota keys init` prints the dev.ota.publicKey / OTAPublicKey value to add.
+Change the channel to "<environment>/<channel>" to follow another channel.

@@ -1,0 +1,17 @@
+(node:37043) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/abcom/Developer/MobileProject/ota-update/poc/rn-e2e/replay-proxy.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/abcom/Developer/MobileProject/ota-update/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+replay proxy :4100 → http://api.ota.localhost:8080
+GET /v1/native/app_r4e4qajthu2z2v4axuriedi3a4/manifest → 204
+recorded release 688c6e2c-3c38-459b-9999-2ad1797447c6
+GET /v1/native/app_r4e4qajthu2z2v4axuriedi3a4/manifest → 200
+GET /v1/native/app_r4e4qajthu2z2v4axuriedi3a4/manifest → 204
+GET /v1/native/app_r4e4qajthu2z2v4axuriedi3a4/manifest → 200
+GET /v1/native/app_r4e4qajthu2z2v4axuriedi3a4/manifest → 200
+recorded release 8af00da4-6581-44c8-915c-78c690b57172
+GET /v1/native/app_r4e4qajthu2z2v4axuriedi3a4/manifest → 200
+GET /v1/native/app_r4e4qajthu2z2v4axuriedi3a4/manifest → 204
+armed replay of 688c6e2c-3c38-459b-9999-2ad1797447c6
+REPLAY /v1/native/app_r4e4qajthu2z2v4axuriedi3a4/manifest?platform=android&runtimeVersion=1.0.0&channel=production&deviceId=15801980-56aa-48bc-a48d-4a6a0a2c50f3&currentUpdateId=8af00da4-6581-44c8-915c-78c690b57172 → 688c6e2c-3c38-459b-9999-2ad1797447c6
+REPLAY /v1/native/app_r4e4qajthu2z2v4axuriedi3a4/manifest?platform=android&runtimeVersion=1.0.0&channel=production&deviceId=15801980-56aa-48bc-a48d-4a6a0a2c50f3&currentUpdateId=8af00da4-6581-44c8-915c-78c690b57172 → 688c6e2c-3c38-459b-9999-2ad1797447c6

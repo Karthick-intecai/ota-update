@@ -34,3 +34,7 @@ poc/rn-server/keys/private-key.pem
 
 # CLI test fixtures are inputs, not build output.
 !cli/test/fixtures/**/dist/
+
+# Docs site build output (built inside infra/prod/caddy/Dockerfile)
+docs-site/.vitepress/dist/
+docs-site/.vitepress/cache/

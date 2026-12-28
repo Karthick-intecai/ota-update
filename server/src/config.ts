@@ -31,6 +31,8 @@ export interface Config {
   /** S3-compatible object storage for release files (SeaweedFS locally; R2 or S3 later). */
   s3: {
     endpoint: string;
+    /** Endpoint presigned upload links are signed for (`S3_PUBLIC_ENDPOINT`, default `endpoint`). */
+    publicEndpoint: string;
     bucket: string;
     accessKeyId: string;
     secretAccessKey: string;
@@ -112,6 +114,7 @@ const schema = z.object({
   OTA_DELIVERY_URL: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).optional()),
   PATCH_WORKER: z.enum(['on', 'off'], { error: 'must be on or off' }).default('on'),
   S3_ENDPOINT: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' })),
+  S3_PUBLIC_ENDPOINT: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).optional()),
   S3_BUCKET: required,
   S3_ACCESS_KEY_ID: required,
   S3_SECRET_ACCESS_KEY: required,
@@ -144,10 +147,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     smtpUrl: e.SMTP_URL,
     google: provider(e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET),
     github: provider(e.GITHUB_CLIENT_ID, e.GITHUB_CLIENT_SECRET),
-    secureCookies: !(publicUrl.protocol === 'http:' && publicUrl.hostname === 'localhost'),
+    // Secure cookies need https; a plain-http stack (local dev, the local production stack on
+    // *.ota.localhost) would otherwise set cookies the browser drops.
+    secureCookies: publicUrl.protocol === 'https:',
     trustProxy: e.OTA_TRUST_PROXY,
     s3: {
       endpoint: e.S3_ENDPOINT,
+      publicEndpoint: e.S3_PUBLIC_ENDPOINT ?? e.S3_ENDPOINT,
       bucket: e.S3_BUCKET,
       accessKeyId: e.S3_ACCESS_KEY_ID,
       secretAccessKey: e.S3_SECRET_ACCESS_KEY,

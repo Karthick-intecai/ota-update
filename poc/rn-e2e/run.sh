@@ -11,7 +11,14 @@ set -uo pipefail   # no -e: the POC 2 helpers (lib.sh) expect failing commands; 
 
 PLATFORM="${1:?usage: run.sh android|ios}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-EVID="$ROOT/docs/research/poc/phase-2-5-rn-e2e/$PLATFORM"
+# OTA_E2E_API: the server to run against (default the dev server :4000; the Phase 2.7a production
+# stack passes http://api.ota.localhost:8080). OTA_E2E_DEVICE_PORT: the port the signed file URLs
+# use on the device, reversed with adb (default 4000; the production stack serves them on 8080).
+# OTA_E2E_EVIDENCE: evidence folder under docs/research/poc (default phase-2-5-rn-e2e).
+E2E_API="${OTA_E2E_API:-http://localhost:4000}"
+DEVICE_PORT="${OTA_E2E_DEVICE_PORT:-4000}"
+EVID_NAME="${OTA_E2E_EVIDENCE:-phase-2-5-rn-e2e}"
+EVID="$ROOT/docs/research/poc/$EVID_NAME/$PLATFORM"
 mkdir -p "$EVID"
 export OTA_EVIDENCE_DIR="$EVID" OTA_RUN_DIR="${TMPDIR:-/tmp}/ota-rn-e2e-$PLATFORM"
 # shellcheck source=../rn-harness/lib.sh
@@ -74,7 +81,7 @@ expect() {
   screenshot "$EVID/$exp.png"
   local result=FAIL
   [ "$got" = "$want" ] && result=PASS
-  echo "$exp,$result,$n,$want,${got:-none},docs/research/poc/phase-2-5-rn-e2e/$PLATFORM/$exp.png" >>"$CSV"
+  echo "$exp,$result,$n,$want,${got:-none},docs/research/poc/$EVID_NAME/$PLATFORM/$exp.png" >>"$CSV"
   note "$exp: $result after $n launch(es) (rendered ${got:-nothing}, want $want)"
 }
 
@@ -83,7 +90,7 @@ STAMP="$(date +%s)"
 ORG="rn-$PLATFORM-$STAMP"
 COOKIE="$("${SESSION[@]}" signup "e2e-rn-$PLATFORM-$STAMP@example.com")"
 "${SESSION[@]}" org "$COOKIE" "$ORG" shop
-"${OTA[@]}" login --server http://localhost:4000 --no-browser 2>"$EVID/ota-login.log" &
+"${OTA[@]}" login --server "$E2E_API" --no-browser 2>"$EVID/ota-login.log" &
 LOGIN_PID=$!
 CODE=""
 for _ in $(seq 1 30); do
@@ -110,7 +117,7 @@ PUBKEY="$(grep -oE 'dev\.ota\.publicKey" android:value="[^"]+' "$EVID/ota-keys.o
 note "app $APP_ID"
 (cd "$APP_DIR" && "${OTA[@]}" doctor >"$EVID/ota-doctor.out" 2>&1) || note "ota doctor reported problems (see ota-doctor.out)"
 
-node "$ROOT/poc/rn-e2e/replay-proxy.ts" >"$EVID/proxy.log" 2>&1 &
+OTA_TARGET="$E2E_API" node "$ROOT/poc/rn-e2e/replay-proxy.ts" >"$EVID/proxy.log" 2>&1 &
 PROXY_PID=$!
 for _ in $(seq 1 25); do curl -s -o /dev/null "$PROXY/__replay/off" && break; sleep 0.2; done
 
@@ -120,7 +127,7 @@ if [ "$PLATFORM" = android ]; then
     -PotaPublicKey="$PUBKEY" -PotaRuntimeVersion=1.0.0 >"$EVID/build.log" 2>&1) || { note "gradle failed"; exit 1; }
   # The app checks through the proxy (:4100); the signed file URLs point at the server itself (:4000).
   adb reverse tcp:4100 tcp:4100 >/dev/null
-  adb reverse tcp:4000 tcp:4000 >/dev/null
+  adb reverse tcp:"$DEVICE_PORT" tcp:"$DEVICE_PORT" >/dev/null
 else
   (cd "$APP_DIR/ios" && xcodebuild -workspace OtaRnExample.xcworkspace -scheme OtaRnExample -configuration Release \
     -sdk iphonesimulator -destination "id=$IOS_UDID" -derivedDataPath build/dd OTA_SERVER_URL="$PROXY" \
@@ -150,7 +157,7 @@ again="$(launch_once R4-replay 2)"
 screenshot "$EVID/R4-replay.png"
 result=FAIL
 [ "$replayed" = yes ] && [ "$got" = "$ID3" ] && [ "$again" = "$ID3" ] && result=PASS
-echo "R4-replay,$result,2,$ID3,$again (replay rejected: $replayed),docs/research/poc/phase-2-5-rn-e2e/$PLATFORM/R4-replay.png" >>"$CSV"
+echo "R4-replay,$result,2,$ID3,$again (replay rejected: $replayed),docs/research/poc/$EVID_NAME/$PLATFORM/R4-replay.png" >>"$CSV"
 note "R4: $result (replay rejected: $replayed, rendered $got then $again)"
 grep -c REPLAY "$EVID/proxy.log" | xargs -I{} note "proxy served {} replayed replies"
 cat "$CSV"

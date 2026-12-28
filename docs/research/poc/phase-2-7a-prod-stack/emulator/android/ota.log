@@ -1,0 +1,8 @@
+react-native bundle --platform android
+hermesc -emit-binary -O
+android: 4 files (4 uploaded), release 688c6e2c-3c38-459b-9999-2ad1797447c6 (runtime 1.0.0)
+production/default android 1.0.0: 688c6e2c-3c38-459b-9999-2ad1797447c6 at 100%
+react-native bundle --platform android
+hermesc -emit-binary -O
+android: 4 files (1 uploaded), release 8af00da4-6581-44c8-915c-78c690b57172 (runtime 1.0.0)
+production/default android 1.0.0: 8af00da4-6581-44c8-915c-78c690b57172 at 100%

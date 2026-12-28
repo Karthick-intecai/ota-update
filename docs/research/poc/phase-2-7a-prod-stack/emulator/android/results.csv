@@ -1,0 +1,6 @@
+experiment,result,launches,release_id,rendered,evidence
+R0-embedded,PASS,1,embedded,embedded,docs/research/poc/phase-2-7a-prod-stack/emulator/android/R0-embedded.png
+R1-release,PASS,2,688c6e2c-3c38-459b-9999-2ad1797447c6,688c6e2c-3c38-459b-9999-2ad1797447c6,docs/research/poc/phase-2-7a-prod-stack/emulator/android/R1-release.png
+R2-rollback,PASS,2,embedded,embedded,docs/research/poc/phase-2-7a-prod-stack/emulator/android/R2-rollback.png
+R3-release,PASS,2,8af00da4-6581-44c8-915c-78c690b57172,8af00da4-6581-44c8-915c-78c690b57172,docs/research/poc/phase-2-7a-prod-stack/emulator/android/R3-release.png
+R4-replay,PASS,2,8af00da4-6581-44c8-915c-78c690b57172,8af00da4-6581-44c8-915c-78c690b57172 (replay rejected: yes),docs/research/poc/phase-2-7a-prod-stack/emulator/android/R4-replay.png

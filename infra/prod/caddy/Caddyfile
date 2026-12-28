@@ -1,0 +1,33 @@
+# Routes the production stack by host name. OTA_DOMAIN: ota.localhost locally, the real domain on
+# the VM. OTA_SITE_SCHEME: http locally (no certificates); on the VM, https or http behind a tunnel.
+{
+	admin off
+	auto_https off
+}
+
+{$OTA_SITE_SCHEME:http}://app.{$OTA_DOMAIN} {
+	reverse_proxy dashboard:3000
+}
+
+{$OTA_SITE_SCHEME:http}://api.{$OTA_DOMAIN} {
+	reverse_proxy server:4000
+}
+
+# Presigned uploads: the Host header must reach storage unchanged, it is part of the signature.
+{$OTA_SITE_SCHEME:http}://s3.{$OTA_DOMAIN} {
+	request_body {
+		max_size 100MB
+	}
+	reverse_proxy s3:8333
+}
+
+{$OTA_SITE_SCHEME:http}://docs.{$OTA_DOMAIN} {
+	root * /srv/docs
+	try_files {path} {path}.html {path}/index.html
+	file_server
+}
+
+# The Android emulator reaches the Mac as localhost (adb reverse): API only.
+http://localhost {
+	reverse_proxy server:4000
+}

@@ -4,6 +4,7 @@ import {
   CopyObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadBucketCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   NoSuchKey,
@@ -37,12 +38,20 @@ const isMissing = (err: unknown) =>
 /** Release files in S3-compatible storage (SeaweedFS locally). Keys come from the helpers above. */
 export class BlobStore {
   private readonly client: S3Client;
+  /** Signs upload links for the address clients reach (`publicEndpoint`); never sends requests. */
+  private readonly presigner: S3Client;
   private readonly bucket: string;
 
   constructor(s3: Config['s3']) {
     this.bucket = s3.bucket;
-    this.client = new S3Client({
-      endpoint: s3.endpoint,
+    this.client = BlobStore.clientFor(s3, s3.endpoint);
+    this.presigner =
+      s3.publicEndpoint === s3.endpoint ? this.client : BlobStore.clientFor(s3, s3.publicEndpoint);
+  }
+
+  private static clientFor(s3: Config['s3'], endpoint: string): S3Client {
+    return new S3Client({
+      endpoint,
       region: s3.region,
       forcePathStyle: s3.forcePathStyle,
       // Otherwise presigned PUTs carry a checksum of the empty body and storage refuses uploads.
@@ -55,10 +64,17 @@ export class BlobStore {
   /** A PUT link for `key`, valid `ttlSeconds`, with Content-Length signed. */
   presignPut(key: string, contentLength: number, ttlSeconds = 900): Promise<string> {
     return getSignedUrl(
-      this.client,
+      this.presigner,
       new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentLength: contentLength }),
       { expiresIn: ttlSeconds, signableHeaders: new Set(['content-length']) },
     );
+  }
+
+  /** Resolves when the bucket answers; rejects otherwise, or after `timeoutMs` (readiness). */
+  async ping(timeoutMs: number): Promise<void> {
+    await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }), {
+      abortSignal: AbortSignal.timeout(timeoutMs),
+    });
   }
 
   async exists(key: string): Promise<boolean> {

@@ -1,5 +1,7 @@
 # Local infrastructure
 
+This is the **dev** stack (services only; you run the server and dashboard with `pnpm dev`). The production stack, with the server, dashboard, Caddy, backups and the docs site in containers, is in [`prod/`](prod/README.md).
+
 One command starts everything the platform needs locally. No cloud accounts required.
 
 ```bash

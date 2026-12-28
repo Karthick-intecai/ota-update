@@ -1,0 +1,131 @@
+# Production stack: docker compose -p ota-prod --env-file .env.prod -f compose.yml up -d --wait
+# (infra/prod/up.sh). Own project name, network and volumes: never shares data with the dev
+# compose (infra/docker-compose.yml). Only Caddy and the Mailpit UI are published, on 127.0.0.1.
+name: ${OTA_PROJECT:-ota-prod}
+
+x-urls:
+  api: &api_url ${OTA_PUBLIC_SCHEME}://api.${OTA_DOMAIN}${OTA_PUBLIC_PORT_SUFFIX}
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${OTA_SUBNET:-172.31.250.0/24}
+
+volumes:
+  pg:
+  s3:
+
+services:
+  caddy:
+    image: ota-caddy:${OTA_TAG:-prod}
+    build: { context: ../.., dockerfile: infra/prod/caddy/Dockerfile }
+    environment:
+      OTA_DOMAIN: ${OTA_DOMAIN}
+    ports: ["127.0.0.1:${OTA_HTTP_PORT:-8080}:80"]
+    depends_on:
+      server: { condition: service_healthy }
+      dashboard: { condition: service_healthy }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health", "--header", "Host: localhost"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  server:
+    image: ota-server:${OTA_TAG:-prod}
+    build: { context: ../.., dockerfile: server/Dockerfile }
+    environment:
+      DATABASE_URL: postgres://ota_app:${OTA_APP_PASSWORD}@postgres:5432/ota_server
+      DATABASE_OWNER_URL: postgres://ota_owner:${OTA_OWNER_PASSWORD}@postgres:5432/ota_server
+      OTA_SECRET_KEY: ${OTA_SECRET_KEY}
+      OTA_PUBLIC_URL: *api_url
+      OTA_DASHBOARD_URL: ${OTA_PUBLIC_SCHEME}://app.${OTA_DOMAIN}${OTA_PUBLIC_PORT_SUFFIX}
+      OTA_DELIVERY_URL: ${OTA_DELIVERY_URL:-}
+      OTA_TRUST_PROXY: ${OTA_SUBNET:-172.31.250.0/24}
+      SMTP_URL: smtp://mail:1025
+      PATCH_WORKER: "on"
+      S3_ENDPOINT: http://s3:8333
+      S3_PUBLIC_ENDPOINT: ${OTA_PUBLIC_SCHEME}://s3.${OTA_DOMAIN}${OTA_PUBLIC_PORT_SUFFIX}
+      S3_BUCKET: ota-artifacts
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      s3-init: { condition: service_completed_successfully }
+      mail: { condition: service_started }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  dashboard:
+    image: ota-dashboard:${OTA_TAG:-prod}
+    build:
+      context: ../..
+      dockerfile: dashboard/Dockerfile
+      args:
+        NEXT_PUBLIC_OTA_API_URL: *api_url
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/sign-in').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  db-init:
+    image: ota-server:${OTA_TAG:-prod}
+    command: ["node", "dist/db/init.js"]
+    environment:
+      POSTGRES_SUPERUSER_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
+      OTA_OWNER_PASSWORD: ${OTA_OWNER_PASSWORD}
+      OTA_APP_PASSWORD: ${OTA_APP_PASSWORD}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes: [pg:/var/lib/postgresql/data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-volume.max=0"]
+    volumes:
+      - s3:/data
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8333/healthz >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  s3-init:
+    image: chrislusf/seaweedfs:4.59
+    depends_on:
+      s3: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "-c", "echo 's3.bucket.create -name ota-artifacts' | weed shell -master=s3:9333; echo 's3.bucket.list' | weed shell -master=s3:9333 | grep -q ota-artifacts"]
+    restart: "no"
+
+  # Local and 7b-until-real-email: catches sign-up and reset emails. UI/API on 127.0.0.1 only.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_MAX_MESSAGES: "5000"
+    ports: ["127.0.0.1:${OTA_MAIL_UI_PORT:-8026}:8025"]
+    restart: unless-stopped
