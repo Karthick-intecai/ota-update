@@ -1,3 +1,4 @@
 .env.prod
 s3.json
 backups/
+.seed.json

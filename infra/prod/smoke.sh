@@ -2,9 +2,8 @@
 # Checks a running production stack from outside, through Caddy, by host name.
 # Usage: infra/prod/smoke.sh   (reads OTA_DOMAIN / OTA_HTTP_PORT from .env.prod)
 set -uo pipefail
-cd "$(dirname "$0")"
-set -a; . ./.env.prod 2>/dev/null; set +a
-D=${OTA_DOMAIN:-ota.localhost}; PORT=${OTA_HTTP_PORT:-8080}; PROJECT=${OTA_PROJECT:-ota-prod}
+. "$(dirname "$0")/lib.sh"
+D=${OTA_DOMAIN:-ota.localhost}; PORT=${OTA_HTTP_PORT:-8080}
 fail=0
 ok() { echo "✓ $1"; }
 bad() { echo "✗ $1"; fail=1; }

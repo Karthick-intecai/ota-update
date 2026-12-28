@@ -1,0 +1,103 @@
+== seed ota-prod
+Wrote /private/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/ota-seed-LEKtCB/rn-app/ota.json for react-native app "rn-app" (android, ios).
+Next: `ota keys init` creates the signing key.
+Then put these in android/app/src/main/AndroidManifest.xml, inside <application>:
+And these in ios/<your app>/Info.plist:
+`ota keys init` prints the dev.ota.publicKey / OTAPublicKey value to add.
+Change the channel to "<environment>/<channel>" to follow another channel.
+Wrote keys/ota-main-private.pem (git-ignored; keep it secret and backed up)
+Wrote keys/ota-main-public.pem
+Registered key "main" (ed25519) for rn-app.
+Put the public key in the app (AndroidManifest.xml and Info.plist):
+android: 2 files (2 uploaded), release 5cf6d197-593c-4e1e-a8f7-03c55745e124 (runtime 2.0.0)
+== backup
+/Users/abcom/Developer/MobileProject/ota-update/infra/prod/backups/20261228T044552Z
+== restore into ota-restore
+ Network ota-restore_default Creating 
+ Volume ota-restore_pg Creating 
+ Volume ota-restore_pg Creating 
+ Network ota-restore_default Creating 
+ Volume ota-restore_s3 Creating 
+ Volume ota-restore_s3 Creating 
+ Volume ota-restore_s3 Created 
+ Volume ota-restore_s3 Created 
+ Volume ota-restore_pg Created 
+ Volume ota-restore_pg Created 
+ Network ota-restore_default Created 
+ Network ota-restore_default Created 
+ Container ota-restore-s3-1 Creating 
+ Container ota-restore-postgres-1 Creating 
+ Container ota-restore-s3-1 Created 
+ Container ota-restore-postgres-1 Created 
+ Container ota-restore-s3-1 Starting 
+ Container ota-restore-postgres-1 Starting 
+ Container ota-restore-s3-1 Started 
+ Container ota-restore-postgres-1 Started 
+ Container ota-restore-postgres-1 Waiting 
+ Container ota-restore-s3-1 Waiting 
+ Container ota-restore-s3-1 Healthy 
+ Container ota-restore-postgres-1 Healthy 
+ Container ota-restore-s3-init-run-7dd361b60b26 Creating 
+ Container ota-restore-s3-init-run-7dd361b60b26 Created 
+ Container ota-restore-db-init-run-e7aa72ec7ebd Creating 
+ Container ota-restore-db-init-run-e7aa72ec7ebd Created 
+✓ database ota_server: roles ready, migrations applied
+ Container ota-restore-postgres-1 Running 
+ Container ota-restore-s3-1 Running 
+ Container ota-restore-s3-init-1 Creating 
+ Container ota-restore-dashboard-1 Creating 
+ Container ota-restore-db-init-1 Creating 
+ Container ota-restore-mail-1 Creating 
+ Container ota-restore-dashboard-1 Created 
+ Container ota-restore-db-init-1 Created 
+ Container ota-restore-mail-1 Created 
+ Container ota-restore-s3-init-1 Created 
+ Container ota-restore-server-1 Creating 
+ Container ota-restore-server-1 Created 
+ Container ota-restore-caddy-1 Creating 
+ Container ota-restore-caddy-1 Created 
+ Container ota-restore-dashboard-1 Starting 
+ Container ota-restore-postgres-1 Waiting 
+ Container ota-restore-mail-1 Starting 
+ Container ota-restore-s3-1 Waiting 
+ Container ota-restore-dashboard-1 Started 
+ Container ota-restore-postgres-1 Healthy 
+ Container ota-restore-db-init-1 Starting 
+ Container ota-restore-s3-1 Healthy 
+ Container ota-restore-s3-init-1 Starting 
+ Container ota-restore-mail-1 Started 
+ Container ota-restore-db-init-1 Started 
+ Container ota-restore-s3-init-1 Started 
+ Container ota-restore-db-init-1 Waiting 
+ Container ota-restore-s3-init-1 Waiting 
+ Container ota-restore-db-init-1 Exited 
+ Container ota-restore-s3-init-1 Exited 
+ Container ota-restore-server-1 Starting 
+ Container ota-restore-server-1 Started 
+ Container ota-restore-server-1 Waiting 
+ Container ota-restore-dashboard-1 Waiting 
+ Container ota-restore-dashboard-1 Healthy 
+ Container ota-restore-server-1 Healthy 
+ Container ota-restore-caddy-1 Starting 
+ Container ota-restore-caddy-1 Started 
+ Container ota-restore-postgres-1 Waiting 
+ Container ota-restore-s3-1 Waiting 
+ Container ota-restore-db-init-1 Waiting 
+ Container ota-restore-mail-1 Waiting 
+ Container ota-restore-s3-init-1 Waiting 
+ Container ota-restore-caddy-1 Waiting 
+ Container ota-restore-dashboard-1 Waiting 
+ Container ota-restore-server-1 Waiting 
+ Container ota-restore-mail-1 Healthy 
+ Container ota-restore-db-init-1 Exited 
+ Container ota-restore-server-1 Healthy 
+ Container ota-restore-postgres-1 Healthy 
+ Container ota-restore-dashboard-1 Healthy 
+ Container ota-restore-s3-1 Healthy 
+ Container ota-restore-s3-init-1 Exited 
+ Container ota-restore-caddy-1 Healthy 
+✓ restored /Users/abcom/Developer/MobileProject/ota-update/infra/prod/backups/20261228T044552Z into ota-restore
+== checks
+✓ restored release file downloads with sha256 8d356103b7fc1e343e1fa5273309e37916371ff07399e761106de53eb79b615e
+✓ restored user signs in
+✓ restore test passed
