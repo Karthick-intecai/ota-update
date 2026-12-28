@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
+import { RequireOrgAccess } from '../../../components/require-org-access';
 import { TopBar } from '../../../components/top-bar';
 import { RequireSession } from '../../../lib/session';
 
@@ -14,7 +15,9 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
   return (
     <RequireSession>
       <TopBar />
-      <main className="mx-auto flex max-w-[1100px] flex-col gap-8 px-6 pt-8 pb-16">{children}</main>
+      <main className="mx-auto flex max-w-[1100px] flex-col gap-8 px-6 pt-8 pb-16">
+        <RequireOrgAccess org={org}>{children}</RequireOrgAccess>
+      </main>
     </RequireSession>
   );
 }

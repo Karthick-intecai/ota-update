@@ -8,6 +8,7 @@ const mutations = () => calls.filter((c) => c.method !== 'GET');
 
 beforeEach(() => {
   nav.params = { org: 'acme' };
+  routes.set(`GET ${ORG}`, { id: 'org_x', slug: 'acme', name: 'Acme', requireTwoFactor: false });
   routes.set(`GET ${ORG}/members`, [
     { userId: 'u1', email: 'owner@acme.example', name: 'Owner', role: 'owner' },
     { userId: 'u2', email: 'dev@acme.example', name: 'Dev', role: 'developer' },
@@ -114,5 +115,86 @@ describe('team', () => {
     await row('dev@acme.example');
     expect(screen.queryByLabelText('New owner')).toBeNull();
     expect(screen.queryByLabelText('Role for dev@acme.example')).toBeNull();
+  });
+});
+
+describe('require two-factor', () => {
+  const owner2fa = () =>
+    routes.set(`GET ${ORG}/members`, [
+      {
+        userId: 'u1',
+        email: 'owner@acme.example',
+        name: 'Owner',
+        role: 'owner',
+        twoFactorEnabled: true,
+      },
+      {
+        userId: 'u2',
+        email: 'dev@acme.example',
+        name: 'Dev',
+        role: 'developer',
+        twoFactorEnabled: false,
+      },
+    ]);
+
+  test('the owner turns it on: PATCH { requireTwoFactor: true }', async () => {
+    owner2fa();
+    routes.set(`PATCH ${ORG}/security`, {
+      id: 'org_x',
+      slug: 'acme',
+      name: 'Acme',
+      requireTwoFactor: true,
+    });
+    render(<TeamPage />);
+    const toggle = (await screen.findByLabelText(
+      'Require two-factor authentication for all members',
+    )) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(mutations()).toEqual([
+        { method: 'PATCH', path: `${ORG}/security`, body: { requireTwoFactor: true } },
+      ]),
+    );
+  });
+
+  test('two_factor_needed_first shows the message and a link to set it up', async () => {
+    routes.set(
+      `PATCH ${ORG}/security`,
+      fail(
+        'two_factor_needed_first',
+        'Turn on two-factor authentication for your own account first.',
+      ),
+    );
+    render(<TeamPage />);
+    fireEvent.click(
+      await screen.findByLabelText('Require two-factor authentication for all members'),
+    );
+    expect(
+      await screen.findByText('Turn on two-factor authentication for your own account first.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Set up two-factor' }).getAttribute('href')).toBe(
+      '/account/security',
+    );
+  });
+
+  test('a developer does not see the setting', async () => {
+    routes.set('GET /v1/me', { ...ME, orgs: [{ slug: 'acme', name: 'Acme', role: 'developer' }] });
+    render(<TeamPage />);
+    await screen.findByText('dev@acme.example');
+    expect(screen.queryByLabelText('Require two-factor authentication for all members')).toBeNull();
+  });
+
+  test('a 2FA column shows On/Off when the server sends it', async () => {
+    owner2fa();
+    render(<TeamPage />);
+    expect(within(await row('owner@acme.example')).getByText('On')).toBeTruthy();
+    expect(within(await row('dev@acme.example')).getByText('Off')).toBeTruthy();
+  });
+
+  test('no 2FA column when the server leaves it out', async () => {
+    render(<TeamPage />);
+    await screen.findByText('dev@acme.example');
+    expect(screen.queryByRole('columnheader', { name: '2FA' })).toBeNull();
   });
 });

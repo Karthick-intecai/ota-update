@@ -192,3 +192,27 @@ describe('two-factor prompt and banner', () => {
     );
   });
 });
+
+describe('organization that requires two-factor', () => {
+  test('a member without it sees the setup panel instead of the page', async () => {
+    nav.params = { org: 'acme' };
+    nav.pathname = '/o/acme';
+    routes.set(
+      'GET /v1/orgs/acme',
+      fail(
+        'two_factor_required',
+        'Acme requires two-factor authentication. Set it up at http://localhost:3000/account/security.',
+      ),
+    );
+    render(
+      <OrgLayout>
+        <p>org page</p>
+      </OrgLayout>,
+    );
+    expect(await screen.findByText(/Acme requires two-factor authentication/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Set up two-factor' }).getAttribute('href')).toBe(
+      '/account/security',
+    );
+    expect(screen.queryByText('org page')).toBeNull();
+  });
+});
