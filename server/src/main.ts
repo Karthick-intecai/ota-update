@@ -37,10 +37,7 @@ export async function createApp(
   } = {},
 ): Promise<NestFastifyApplication> {
   const { db, pool } = createDb(config.databaseUrl, options.pool);
-  const mailer = createMailer(
-    config.smtpUrl,
-    `OTA <no-reply@${new URL(config.publicUrl).hostname}>`,
-  );
+  const mailer = createMailer(config.smtpUrl, config.mailFrom);
   const auth = createAuth(config, db, mailer);
   const store = new BlobStore(config.s3);
 

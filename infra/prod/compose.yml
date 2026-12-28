@@ -22,6 +22,8 @@ services:
     build: { context: ../.., dockerfile: infra/prod/caddy/Dockerfile }
     environment:
       OTA_DOMAIN: ${OTA_DOMAIN}
+      OTA_SITE_SCHEME: ${OTA_SITE_SCHEME:-http}
+      OTA_TUNNEL_IP: ${OTA_TUNNEL_IP:-172.31.250.10}
     ports: ["127.0.0.1:${OTA_HTTP_PORT:-8080}:80"]
     depends_on:
       server: { condition: service_healthy }
@@ -44,7 +46,8 @@ services:
       OTA_DASHBOARD_URL: ${OTA_PUBLIC_SCHEME}://app.${OTA_DOMAIN}${OTA_PUBLIC_PORT_SUFFIX}
       OTA_DELIVERY_URL: ${OTA_DELIVERY_URL:-}
       OTA_TRUST_PROXY: ${OTA_SUBNET:-172.31.250.0/24}
-      SMTP_URL: smtp://mail:1025
+      SMTP_URL: ${SMTP_URL:-smtp://mail:1025}
+      MAIL_FROM: ${MAIL_FROM:-}
       PATCH_WORKER: "on"
       S3_ENDPOINT: http://s3:8333
       S3_PUBLIC_ENDPOINT: ${OTA_PUBLIC_SCHEME}://s3.${OTA_DOMAIN}${OTA_PUBLIC_PORT_SUFFIX}
@@ -54,7 +57,6 @@ services:
     depends_on:
       db-init: { condition: service_completed_successfully }
       s3-init: { condition: service_completed_successfully }
-      mail: { condition: service_started }
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
@@ -122,10 +124,28 @@ services:
     entrypoint: ["/bin/sh", "-c", "echo 's3.bucket.create -name ota-artifacts' | weed shell -master=s3:9333; echo 's3.bucket.list' | weed shell -master=s3:9333 | grep -q ota-artifacts"]
     restart: "no"
 
-  # Local and 7b-until-real-email: catches sign-up and reset emails. UI/API on 127.0.0.1 only.
+  # Local only (profile local-mail, enabled by up.sh while SMTP_URL points here): catches sign-up
+  # and reset emails. UI/API on 127.0.0.1 only. The VM sends real email (SMTP_URL).
   mail:
     image: axllent/mailpit:v1.35.1
+    profiles: [local-mail]
     environment:
       MP_MAX_MESSAGES: "5000"
     ports: ["127.0.0.1:${OTA_MAIL_UI_PORT:-8026}:8025"]
+    restart: unless-stopped
+
+  # The Cloudflare Tunnel (profile tunnel, on the VM): an outbound connection to Cloudflare, which
+  # serves https for app./api./s3./docs. and forwards to caddy:80. No ports. Fixed address: the only
+  # one Caddy trusts to set CF-Connecting-IP.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [tunnel]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks:
+      default:
+        ipv4_address: ${OTA_TUNNEL_IP:-172.31.250.10}
+    depends_on:
+      caddy: { condition: service_healthy }
     restart: unless-stopped

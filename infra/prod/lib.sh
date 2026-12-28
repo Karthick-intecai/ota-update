@@ -5,6 +5,12 @@ ENV_FILE=${OTA_ENV_FILE:-.env.prod}
 [ -f "$ENV_FILE" ] || { echo "missing $ENV_FILE: run infra/prod/setup.sh" >&2; exit 1; }
 set -a; . "$ENV_FILE"; set +a
 PROJECT=${OTA_PROJECT:-ota-prod}
+# Optional services: Mailpit while email goes to it (local), the tunnel when it has a token (VM).
+profiles=()
+case "${SMTP_URL:-smtp://mail:1025}" in smtp://mail:*) profiles+=(local-mail) ;; esac
+[ -z "${TUNNEL_TOKEN:-}" ] || profiles+=(tunnel)
+COMPOSE_PROFILES=$(IFS=,; echo "${profiles[*]:-}")
+export COMPOSE_PROFILES
 dc() { docker compose -p "$PROJECT" --env-file "$ENV_FILE" -f compose.yml "$@"; }
 RCLONE_IMAGE=rclone/rclone:1.71.2
 # rclone on the stack network, talking to the stack's SeaweedFS as remote "s3:".

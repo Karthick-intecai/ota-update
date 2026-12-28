@@ -13,7 +13,8 @@ both can run at once.
 | `s3`                 | SeaweedFS (release files); presigned CLI uploads                    | `http://s3.ota.localhost:8080`       |
 | docs                 | VitePress site from the repo's guides, inside the Caddy image       | `http://docs.ota.localhost:8080`     |
 | `postgres`           | Postgres 17, database `ota_server`                                  | not published                        |
-| `mail`               | Mailpit (until a real email sender in 7b)                           | UI/API `http://127.0.0.1:8026`       |
+| `mail`               | Mailpit, local only (profile `local-mail`, while `SMTP_URL` points at it) | UI/API `http://127.0.0.1:8026` |
+| `cloudflared`        | Cloudflare Tunnel, VM only (profile `tunnel`, when `TUNNEL_TOKEN` is set) | no ports (outbound only)       |
 | `db-init`, `s3-init` | One-shot: roles + migrations; bucket                                | —                                    |
 
 `app.` and `api.ota.localhost` are one site (`ota.localhost`), like `app.` and
@@ -45,6 +46,18 @@ secrets with random values (database passwords, `OTA_SECRET_KEY`, the storage ke
 
 **Keep a copy of `.env.prod` somewhere safe, apart from the backups.** A restore needs the same
 `OTA_SECRET_KEY`: it encrypts two-factor secrets.
+
+`infra/prod/setup.sh --set NAME` asks for one value without showing it and stores it (only names
+listed in `.env.prod.example`): use it for `TUNNEL_TOKEN`, `SMTP_URL` and the other provider
+secrets on the VM, so they never appear in a command line or shell history.
+
+Email goes to Mailpit while `SMTP_URL` is `smtp://mail:1025` (the default); any other `SMTP_URL`
+sends real email and Mailpit isn't started. `MAIL_FROM` sets the sender (default
+`OTA <no-reply@api.<domain>>`).
+
+**Client addresses:** behind the Cloudflare Tunnel, Caddy takes the client from `CF-Connecting-IP`,
+but only on requests from cloudflared's fixed address (`OTA_TUNNEL_IP`, default `172.31.250.10`);
+from anywhere else the header is ignored. The API sees Caddy's decision in `X-Forwarded-For`.
 
 Public URLs come from `OTA_DOMAIN`, `OTA_PUBLIC_SCHEME` and `OTA_PUBLIC_PORT_SUFFIX`. The dashboard
 image has the API URL built in, so it is rebuilt when the domain changes.

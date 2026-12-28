@@ -14,5 +14,6 @@ cat <<URLS
   dashboard  ${P}app.${OTA_DOMAIN}${S}
   api        ${P}api.${OTA_DOMAIN}${S}
   docs       ${P}docs.${OTA_DOMAIN}${S}
-  mail       http://127.0.0.1:${OTA_MAIL_UI_PORT:-8026}
 URLS
+case ",$COMPOSE_PROFILES," in *,local-mail,*) echo "  mail       http://127.0.0.1:${OTA_MAIL_UI_PORT:-8026}" ;; esac
+case ",$COMPOSE_PROFILES," in *,tunnel,*) echo "  tunnel     on (Cloudflare serves https for the names above)" ;; esac

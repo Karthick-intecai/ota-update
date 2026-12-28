@@ -9,15 +9,36 @@ umask 077
 ENV=${OTA_ENV_FILE:-.env.prod}
 [ -f "$ENV" ] || { cp .env.prod.example "$ENV"; echo "created $ENV"; }
 
+put() { # set KEY to VALUE (replacing any value); the value travels in the environment, not argv
+  local key=$1 tmp; tmp=$(mktemp)
+  if grep -qE "^$key=" "$ENV"; then
+    OTA_V=$2 awk -v k="$key" -F= '$1==k{print k"="ENVIRON["OTA_V"]; next}{print}' "$ENV" > "$tmp"
+  else
+    { cat "$ENV"; OTA_V=$2 awk -v k="$key" 'BEGIN{print k"="ENVIRON["OTA_V"]}'; } > "$tmp"
+  fi
+  mv "$tmp" "$ENV"
+}
+
+# setup.sh --set NAME: asks for NAME's value without showing it (tokens, API keys, passwords) and
+# stores it. Only names that .env.prod.example lists.
+if [ "${1:-}" = "--set" ]; then
+  name=${2:-}
+  grep -qE "^${name}=" .env.prod.example 2>/dev/null && [ -n "$name" ] ||
+    { echo "usage: setup.sh --set NAME (one of the names in .env.prod.example)" >&2; exit 2; }
+  printf '%s (hidden): ' "$name" >&2
+  IFS= read -rs value; echo >&2
+  [ -n "$value" ] || { echo "empty: nothing changed" >&2; exit 1; }
+  case "$value" in *$'\n'*) echo "one line only: nothing changed" >&2; exit 1 ;; esac
+  put "$name" "$value"
+  chmod 600 "$ENV"
+  echo "set $name"
+  exit 0
+fi
+
 fill() { # fill KEY with a generated value if it is empty or missing
   local key=$1 value=$2
   if grep -qE "^$key=.+" "$ENV"; then return; fi
-  if grep -qE "^$key=" "$ENV"; then
-    local tmp; tmp=$(mktemp)
-    awk -v k="$key" -v v="$value" -F= '$1==k{print k"="v; next}{print}' "$ENV" > "$tmp" && mv "$tmp" "$ENV"
-  else
-    printf '%s=%s\n' "$key" "$value" >> "$ENV"
-  fi
+  put "$key" "$value"
   echo "generated $key"
 }
 hex() { openssl rand -hex "$1"; }
