@@ -91,6 +91,11 @@ export class ExpoController {
               headers: signature(found.signature, found.keyId),
             },
           ];
+    // Recovery keys: apps built with codeSigningIncludeManifestResponseCertificateChain check the
+    // leaf (and holder 2's certificate) against their embedded root; others ignore this part.
+    if (found.certificateChain) {
+      parts.push({ name: 'certificate_chain', body: Buffer.from(found.certificateChain, 'utf8') });
+    }
     const { body, boundary } = encodeMultipart(parts);
     await reply
       .status(200)

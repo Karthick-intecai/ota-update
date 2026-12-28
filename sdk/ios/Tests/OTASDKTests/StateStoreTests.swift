@@ -35,7 +35,8 @@ final class StateStoreTests: XCTestCase {
         let s = EngineState(current: "u2", lastGood: "u1",
                             pending: PendingLaunch(id: "u2", startedUnhealthy: 1, handlerFailed: true),
                             badIds: ["u0"], rolledBackSequence: 123, binaryId: "1|1.0", deviceId: "d-1",
-                            highestSequence: 7, sequenceScope: "app_test\n1.0.0")
+                            highestSequence: 7, sequenceScope: "app_test\n1.0.0",
+                            keySerial: 3, keySerialAppId: "app_test")
         try store.write(s)
         XCTAssertEqual(store.read(), s)
     }
@@ -71,5 +72,14 @@ final class StateStoreTests: XCTestCase {
         try store.write(s)
         let o = try JSONSerialization.jsonObject(with: Data(contentsOf: stateFile)) as! [String: Any]
         XCTAssertEqual(o["version"] as? Int, 2)
+    }
+
+    func testStateWrittenBeforeKeySerialsReadsSerialZero() throws {
+        let old = #"{"current":"u1","lastGood":"u1","badIds":[],"highestSequence":4,"sequenceScope":"s","version":2}"#
+        try Data(old.utf8).write(to: stateFile)
+        let s = store.read()
+        XCTAssertEqual(s.current, "u1")
+        XCTAssertEqual(s.keySerial, 0)
+        XCTAssertNil(s.keySerialAppId)
     }
 }

@@ -4,6 +4,7 @@ import type { Permission } from '../../src/authz/permissions';
 import type { CiScope, EnvName, Role } from '../../src/authz/principal';
 import { withTenant } from '../../src/db/client';
 import {
+  appKeys,
   appSequences,
   apps,
   blobs,
@@ -21,12 +22,14 @@ import {
   releaseFiles,
   releaseDevices,
   releaseDownloads,
+  recoveryKeys,
   releases,
   session,
 } from '../../src/db/schema';
 import { newPublicId } from '../../src/ids';
 import { DeviceService } from '../../src/tokens/device.service';
 import { ed25519, rsa2048 } from '../fixtures/keys';
+import { checkMessage, edSign, expoChain, makeRecoverySet, type TestRecoverySet } from './recovery';
 import { expoDescription, expoRollback } from './signing';
 import type { TestApp } from './app';
 import { appDb, ownerDb } from './db';
@@ -162,6 +165,44 @@ async function asOwner<T>(w: World, org: OrgKey, path: string, body?: object): P
   const res = await request(w.t, path, { body, cookie: w[org].users.owner.cookie });
   if (res.status >= 300) throw new Error(`setup ${path}: ${res.status} ${await res.text()}`);
   return (await res.json()) as T;
+}
+
+let sharedRecoverySet: TestRecoverySet | undefined;
+/** One recovery set for every matrix case (RSA key generation is slow). */
+const recoverySet = (): TestRecoverySet => (sharedRecoverySet ??= makeRecoverySet());
+
+/** Registers the shared recovery set for the organization, replacing whatever it has. */
+async function ensureRecoverySet(w: World, org: OrgKey): Promise<void> {
+  await asOwner(w, org, `${orgUrl(w, org)}/recovery`, { ...recoverySet().body, replace: true });
+}
+
+/** A managed key `matrix` on the org's `shop/customer` app at serial 1 (rows written directly). */
+async function ensureManagedKey(w: World, org: OrgKey): Promise<string> {
+  return withTenant(ownerDb(), w[org].id, async (tx) => {
+    const [app] = await tx
+      .select({ id: apps.id })
+      .from(apps)
+      .innerJoin(projects, eq(projects.id, apps.projectId))
+      .where(and(eq(projects.slug, w[org].catalog.project), eq(apps.slug, 'customer')));
+    const [found] = await tx
+      .select({ publicId: appKeys.publicId })
+      .from(appKeys)
+      .where(and(eq(appKeys.appId, app!.id), eq(appKeys.keyId, 'matrix')));
+    if (found) return found.publicId;
+    const publicId = newPublicId('key');
+    await tx.insert(appKeys).values({
+      publicId,
+      orgId: w[org].id,
+      appId: app!.id,
+      algorithm: 'rsa-v1_5-sha256',
+      keyId: 'matrix',
+      publicKeyPem: rsa2048().publicPem,
+      custody: 'managed',
+      serial: 1,
+      createdBy: w[org].users.owner.userId,
+    });
+    return publicId;
+  });
 }
 
 /** A one-file draft of the org's `shop/customer` app (expo), opened and uploaded as the owner. */
@@ -537,6 +578,51 @@ export const ROUTES: RouteCase[] = [
   },
   {
     method: 'GET',
+    pattern: '/v1/orgs/:org/recovery',
+    path: (w, org) => `${orgUrl(w, org)}/recovery`,
+    permission: 'org.read',
+    prepare: (w, org) => ensureRecoverySet(w, org),
+  },
+  {
+    // replace: true, so every allowed caller gets 201 whether or not a set exists.
+    method: 'POST',
+    pattern: '/v1/orgs/:org/recovery',
+    path: (w, org) => `${orgUrl(w, org)}/recovery`,
+    body: () => ({ ...recoverySet().body, replace: true }),
+    permission: 'recovery.admin',
+  },
+  {
+    method: 'POST',
+    pattern: '/v1/orgs/:org/recovery/challenge',
+    path: (w, org) => `${orgUrl(w, org)}/recovery/challenge`,
+    body: () => ({ holder: 1 }),
+    permission: 'recovery.use',
+    prepare: (w, org) => ensureRecoverySet(w, org),
+  },
+  {
+    method: 'POST',
+    pattern: '/v1/orgs/:org/recovery/check',
+    path: (w, org) => `${orgUrl(w, org)}/recovery/check`,
+    body: (w) => ({ holder: 1, nonce: w.scratch.nonce, signature: w.scratch.signature }),
+    permission: 'recovery.use',
+    // A fresh challenge, signed by holder 1, before each request.
+    prepare: async (w, org) => {
+      await ensureRecoverySet(w, org);
+      const { nonce } = await asOwner<{ nonce: string }>(
+        w,
+        org,
+        `${orgUrl(w, org)}/recovery/challenge`,
+        { holder: 1 },
+      );
+      w.scratch.nonce = nonce;
+      w.scratch.signature = edSign(
+        recoverySet().holders[0].edPrivate,
+        checkMessage(w[org].slug, 1, nonce),
+      );
+    },
+  },
+  {
+    method: 'GET',
     pattern: '/v1/orgs/:org/members',
     path: (w, org) => `${orgUrl(w, org)}/members`,
     permission: 'member.read',
@@ -719,6 +805,21 @@ export const ROUTES: RouteCase[] = [
     prepare: async (w, org) => {
       const body = newKeyBody(unique('retired'));
       w.scratch.key = (await asOwner<{ id: string }>(w, org, `${appUrl(w, org)}/keys`, body)).id;
+    },
+  },
+  {
+    // A renewal of a managed key already at serial 1: allowed callers get 200 every time.
+    method: 'POST',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/keys/:id/certificate',
+    path: (w, org) => `${appUrl(w, org)}/keys/${w.scratch.managedKey}/certificate`,
+    body: () => ({
+      chain: expoChain(recoverySet().holders[0], recoverySet(), rsa2048().publicPem),
+      serial: 1,
+    }),
+    permission: 'recovery.use',
+    prepare: async (w, org) => {
+      await ensureRecoverySet(w, org);
+      w.scratch.managedKey = await ensureManagedKey(w, org);
     },
   },
   {
@@ -944,6 +1045,18 @@ async function buildOrg(w: World, key: OrgKey): Promise<WorldOrg> {
     production: await ciToken(CI_SCOPES.production),
   };
   await seedReleaseRows(id);
+  // The org's recovery set (public halves only), so the isolation snapshot covers recovery_keys.
+  await withTenant(ownerDb(), id, (tx) =>
+    tx.insert(recoveryKeys).values(
+      recoverySet().body.holders.map((h) => ({
+        orgId: id,
+        holder: h.holder,
+        ed25519PublicKey: h.ed25519PublicKey,
+        certificatePem: h.certificate,
+        createdBy: users.owner.userId,
+      })),
+    ),
+  );
   return org;
 }
 

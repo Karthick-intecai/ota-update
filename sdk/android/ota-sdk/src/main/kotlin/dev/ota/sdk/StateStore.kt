@@ -60,6 +60,8 @@ class StateStore(
             put("deviceId", s.deviceId ?: JSONObject.NULL)
             put("highestSequence", s.highestSequence)
             put("sequenceScope", s.sequenceScope ?: JSONObject.NULL)
+            put("keySerial", s.keySerial)
+            put("keySerialAppId", s.keySerialAppId ?: JSONObject.NULL)
             put("version", VERSION)
         }
 
@@ -88,6 +90,8 @@ class StateStore(
             deviceId = if (o.has("deviceId")) str("deviceId") else null,
             highestSequence = o.optLong("highestSequence", 0),
             sequenceScope = if (o.has("sequenceScope")) str("sequenceScope") else null,
+            keySerial = o.optLong("keySerial", 0),
+            keySerialAppId = if (o.has("keySerialAppId")) str("keySerialAppId") else null,
         )
     }
 }

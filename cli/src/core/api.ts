@@ -68,6 +68,6 @@ export class Api {
     }
     const msg = parsed.error?.message ?? `${method} ${path} failed with ${res.status}`;
     const fields = parsed.error?.fields?.map((f) => `\n  ${f.path}: ${f.message}`).join('') ?? '';
-    throw new CliError(`${msg}${fields}`);
+    throw new CliError(`${msg}${fields}`, parsed.error?.code);
   }
 }

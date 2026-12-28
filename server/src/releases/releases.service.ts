@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { funnelFor, type Funnel } from '../funnel/read';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gt, inArray, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, lt, lte } from 'drizzle-orm';
 import { audit } from '../audit/audit';
 import type { Principal } from '../authz/principal';
 import { tenantTx } from '../authz/tenant';
@@ -349,6 +349,34 @@ export class ReleasesService {
           { path: 'keyId', message: 'Is not an active key of this app.' },
         ]);
       }
+      // Recovery keys: once a holder has certified a key of this app, phones refuse any key without
+      // a certificate, so a release signed by one would never install.
+      if (key.custody === 'managed' && key.serial === null) {
+        const [current] = await tx
+          .select({ keyId: appKeys.keyId, serial: appKeys.serial })
+          .from(appKeys)
+          .where(
+            and(
+              eq(appKeys.appId, app.internalId),
+              eq(appKeys.status, 'active'),
+              isNotNull(appKeys.serial),
+            ),
+          )
+          .orderBy(desc(appKeys.serial))
+          .limit(1);
+        if (current) {
+          throw unprocessable(
+            'key_not_current',
+            `This app signs with key "${current.keyId}" (recovery serial ${current.serial}); phones refuse keys a recovery holder hasn't certified.`,
+            [
+              {
+                path: 'keyId',
+                message: `Use "${current.keyId}", or certify this key with \`ota recovery\`.`,
+              },
+            ],
+          );
+        }
+      }
       if (key.algorithm !== checker.algorithm) {
         throw unprocessable(
           'key_algorithm_mismatch',
@@ -518,6 +546,20 @@ export class ReleasesService {
         return this.sameCommit(tx, release, checked.files!, description, rollback, input);
       }
       await this.refuseIfStale(tx, release);
+      // The key may have been retired (an emergency rotation) while the key safe signed. Holding it
+      // FOR SHARE makes a rotation that starts now wait, then re-sign this release with the new key.
+      const [signer] = await tx
+        .select({ status: appKeys.status })
+        .from(appKeys)
+        .where(eq(appKeys.id, checked.keyRowId!))
+        .for('share');
+      if (signer?.status !== 'active') {
+        throw unprocessable(
+          'key_not_active',
+          'That key was retired while this release was signed.',
+          [{ path: 'keyId', message: 'Is not an active key of this app.' }],
+        );
+      }
       if (fresh.length > 0) {
         await tx
           .insert(blobs)

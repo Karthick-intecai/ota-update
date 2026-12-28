@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../../../../../../../../components/confirm-dialog';
+import { recoveryLabel } from '../../../../../../../../components/recovery-keys';
 import { ReleaseRules } from '../../../../../../../../components/release-rules';
 import {
   Button,
@@ -30,6 +31,10 @@ interface Key {
   publicKey: string;
   /** Expo managed keys: the code-signing certificate to build the app with. */
   certificate: string | null;
+  /** Recovery keys: the serial a holder certified the key with (null: not certified). */
+  serial?: number | null;
+  /** Expo: when the key's signing certificate expires. */
+  certificateNotAfter?: string | null;
   createdAt: string;
   retiredAt: string | null;
 }
@@ -189,6 +194,7 @@ export default function AppSettings() {
                 <th scope="col">Algorithm</th>
                 <th scope="col">Held by</th>
                 <th scope="col">Status</th>
+                <th scope="col">Recovery</th>
                 <th scope="col">Added</th>
                 <th scope="col">
                   <span className="sr-only">Actions</span>
@@ -202,6 +208,9 @@ export default function AppSettings() {
                   <td>{k.algorithm}</td>
                   <td>{k.custody === 'managed' ? 'Managed by OTA' : 'Your own key'}</td>
                   <td>{k.status === 'active' ? 'Active' : 'Retired'}</td>
+                  <td>
+                    <RecoveryCell k={k} />
+                  </td>
                   <td className="text-zinc-600">{timeAgo(k.createdAt)}</td>
                   <td className="flex flex-wrap gap-3">
                     {k.custody === 'managed' && k.status === 'active' && k.certificate && (
@@ -250,5 +259,14 @@ export default function AppSettings() {
         </ConfirmDialog>
       )}
     </>
+  );
+}
+
+function RecoveryCell({ k }: { k: Key }) {
+  const label = recoveryLabel(k);
+  return label ? (
+    <span className={label.className}>{label.text}</span>
+  ) : (
+    <span className="text-zinc-400">—</span>
   );
 }

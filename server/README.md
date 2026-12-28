@@ -311,3 +311,70 @@ key doesn't change what it signs with. Every signature from the key safe is chec
 recorded public key before a release is stored. Failures are logged (warn, `KeySafe`) without the
 token: an unreachable or overloaded key safe is `503 key_safe_unavailable`; a refusal (bad token,
 missing key) is `500 key_safe_error`.
+
+## Recovery keys
+
+Each organization can have one **recovery set**: two offline files, kept by two people (the owner
+and a co-owner, say). If an app's signing key is ever stolen or lost, either holder moves phones to
+a new key **without a store release**. The server stores only the public halves.
+
+- `ota recovery init` (owner, on their laptop, outside any git repository): makes both files,
+  `ota-recovery-<org>-holder1.json` and `…-holder2.json`, each encrypted with its holder's
+  passphrase (at least 12 characters, typed twice), then registers the public halves. Each holder
+  keeps their file in two places off the laptop (a password manager and a USB stick, say), and the
+  passphrase separately. Delete the files from the laptop afterwards.
+- `ota recovery init --replace` registers a new set (a holder left, a file was lost). React Native:
+  `ota init --force` then prints the old and new recovery keys (up to 4); ship store builds with
+  both, so old and new builds keep updating. Once most users have the new build, run
+  `ota recovery certify --again --file <new file>` in each app folder: the same key and serial,
+  vouched for by the new set. From then on only builds that trust the new set get updates. Expo
+  builds trust a single root, so after `certify --again` only builds with the new root update.
+- `ota recovery certify --file <file>` (owner or admin, in the app folder): vouches for the app's
+  managed key with serial 1. Do it once per app **before** building the app with recovery
+  protection; `ota init --force` then prints what to build in:
+  - React Native: `dev.ota.recoveryKeys` / `OTARecoveryKeys` (both holders' keys).
+  - Expo: `keys/ota-recovery-root.pem` as `codeSigningCertificate`, plus
+    `"codeSigningIncludeManifestResponseCertificateChain": true`.
+- `ota recovery rotate --file <file>` (the emergency): the key safe makes a new managed key, the
+  holder vouches for it with the next serial, every committed release is re-signed with it and the
+  old key is retired. Phones move on their next check; React Native phones then refuse the old key.
+  `ota release` uses the new key with no change to `ota.json`. If the key safe fails part-way,
+  `ota recovery rotate --resume` finishes.
+- `ota recovery check --file <file>`: every 6 months each holder proves they still have their file
+  and passphrase. The Team page shows "Check due", and owners and admins see a reminder on the
+  organization page.
+- `ota recovery renew --file <file>` (Expo): Expo signing certificates last 1 year. Renew before
+  they expire (App settings → Signing keys shows "Expires in N days" from 60 days out). If one
+  lapses, Expo updates stop until renewed; apps keep running.
+- `ota recovery status`: holders, last check, and this app's key serial.
+
+The CLI reads passphrases from a hidden prompt, or from `OTA_RECOVERY_PASSPHRASE` (and
+`OTA_RECOVERY_PASSPHRASE_1` / `_2` plus `OTA_RECOVERY_CONFIRM=yes` for `init`). It never prints them
+or sends them anywhere.
+
+**If both files or both passphrases are lost:** register a new set with `--replace`, ship store
+builds with the values `ota init --force` prints, then `certify --again`. Until then, a stolen
+signing key can't be recovered from, because a rotation needs a holder of the set phones trust.
+
+## Manual smoke: recovery keys
+
+With the dev infra up and the server running with `OTA_KEY_SAFE_TOKEN=ota-dev-root-token`:
+
+1. In a folder outside git: `ota recovery init --org <org> --server http://localhost:4000`. Two
+   `0600` files appear; the Team page shows Holder 1 and Holder 2, "Never", "Check due".
+2. `ota recovery check --file <holder 2 file>`: holder 2 shows today's date and "OK".
+3. In a React Native app folder (after `ota init`): `ota recovery certify --file <holder 1 file>`.
+   App settings → Signing keys shows "Serial 1, protected". `ota init --force` prints the
+   `dev.ota.recoveryKeys` meta-data and the `OTARecoveryKeys` plist line.
+4. `ota release` and deploy: the phone's check reply carries `keyCertificate`.
+5. `ota recovery rotate --file <holder 2 file>`: prints the new key (`managed-2`, serial 2) and the
+   number of releases re-signed. The old key shows Retired.
+6. `ota release` again, with `ota.json` unchanged: the release's key is `managed-2`.
+7. Expo app: repeat 3 with an Expo folder; `ota init --force` writes `keys/ota-recovery-root.pem`
+   and prints the chain setting; App settings shows "Serial 1, protected", and
+   `ota recovery renew` moves the expiry date.
+
+**Device smoke (React Native, not automated):** build the example app with
+`dev.ota.recoveryKeys` set and no `dev.ota.publicKey`, after step 3. Release: the app installs the
+update. Rotate (step 5) and release: the app installs it. A reply signed by the retired key (an old
+server snapshot, or a test server) is then refused.

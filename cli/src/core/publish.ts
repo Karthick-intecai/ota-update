@@ -16,11 +16,16 @@ interface DraftView {
 }
 
 export interface KeyDetails {
+  id: string;
   keyId: string;
   status: string;
   custody: 'managed' | 'customer';
   publicKey: string;
   certificate: string | null;
+  /** Recovery keys: the serial a holder certified the key with (null: not certified). */
+  serial: number | null;
+  /** Expo: when the key's signing certificate expires. */
+  certificateNotAfter: string | null;
 }
 
 const spki = (pem: string) => {
@@ -45,13 +50,20 @@ export async function checkSigner(api: Api, appPath: string, signer: Signer): Pr
   }
 }
 
-/** Fails unless `keyId` is an active managed key of the app; returns it. */
+/**
+ * The managed key to release with: the active one with the highest recovery serial (after an
+ * emergency rotation that is the new key, whatever ota.json says), else ota.json's `keyId`.
+ */
 export async function checkManagedKey(
   api: Api,
   appPath: string,
   keyId: string,
 ): Promise<KeyDetails> {
   const keys = await api.get<KeyDetails[]>(`${appPath}/keys`);
+  const certified = keys
+    .filter((k) => k.custody === 'managed' && k.status === 'active' && k.serial !== null)
+    .sort((a, b) => b.serial! - a.serial!)[0];
+  if (certified) return certified;
   const key = keys.find((k) => k.keyId === keyId && k.status === 'active');
   if (!key)
     throw new CliError(

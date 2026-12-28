@@ -66,17 +66,22 @@ class UpdateChecker(
             "${config.serverUrl}/v1/native/${enc(config.appId)}/manifest?platform=${config.platform}" +
                 "&runtimeVersion=${enc(config.runtimeVersion)}&channel=${enc(config.channel)}&deviceId=${enc(deviceId())}" +
                 (runningId?.let { "&currentUpdateId=${enc(it)}" } ?: "")
-        val (kind, payload, signature) =
+        val env =
             fetcher.get(url).use { r ->
                 if (r.code == 204) return CheckResult.NoUpdate
                 if (r.code != 200) return CheckResult.Failed("HTTP ${r.code}")
-                val env = JSONObject(r.body.readBytes().toString(Charsets.UTF_8))
-                Triple(env.getString("kind"), decodeB64(env.getString("payload")), decodeB64(env.getString("signature")))
+                JSONObject(r.body.readBytes().toString(Charsets.UTF_8))
             }
+        val kind = env.getString("kind")
+        val payload = decodeB64(env.getString("payload"))
+        val signature = decodeB64(env.getString("signature"))
         if (kind != "release" && kind != "rollback") return CheckResult.Rejected("unknown kind $kind")
         val verified =
             try {
-                ManifestVerifier.verify(payload, signature, config.publicKey, config.platform, config.runtimeVersion, ed25519)
+                val (key, serial) = signingKey(env.optJSONObject("keyCertificate"))
+                ManifestVerifier.verify(payload, signature, key, config.platform, config.runtimeVersion, ed25519).also {
+                    if (serial != null) rememberSerial(serial)
+                }
             } catch (e: VerificationException) {
                 return CheckResult.Rejected(e.message ?: "verification failed")
             }
@@ -93,6 +98,42 @@ class UpdateChecker(
                 }
         }
     }
+
+    /** The highest key serial accepted for this app (0: none yet). */
+    private fun keySerial(s: EngineState): Long = if (s.keySerialAppId == config.appId) s.keySerial else 0
+
+    /**
+     * The key to verify a reply with, and the serial to remember once it verifies (null without
+     * recovery keys). A key certificate counts only when the app has recovery keys; the embedded key
+     * counts as serial 1, so it is refused once a higher serial has been accepted.
+     */
+    private fun signingKey(certificate: JSONObject?): Pair<ByteArray, Long?> {
+        if (config.recoveryKeys.isEmpty()) {
+            return (config.publicKey ?: throw VerificationException("no signing key")) to null
+        }
+        val stored = keySerial(store.read())
+        if (certificate != null) {
+            val cert =
+                KeyCertificates.verify(
+                    decodeB64(certificate.getString("payload")),
+                    decodeB64(certificate.getString("signature")),
+                    config.recoveryKeys,
+                    config.appId,
+                    stored,
+                    ed25519,
+                )
+            return cert.publicKey to cert.serial
+        }
+        val embedded = config.publicKey ?: throw VerificationException("no key certificate and no embedded key")
+        if (stored > 1) throw VerificationException("embedded key refused: key serial $stored was accepted")
+        return embedded to 1L
+    }
+
+    private fun rememberSerial(serial: Long) =
+        synchronized(lock) {
+            val s = store.read()
+            if (serial > keySerial(s)) store.write(s.copy(keySerial = serial, keySerialAppId = config.appId))
+        }
 
     private val scope get() = "${config.appId}\n${config.runtimeVersion}"
 

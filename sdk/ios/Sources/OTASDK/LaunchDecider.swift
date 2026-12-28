@@ -15,10 +15,13 @@ public enum LaunchDecider {
     public static func decide(state: EngineState, binaryId: String, updatesDir: URL,
                               readManifest: (String) -> Manifest?) -> LaunchDecision {
         if let old = state.binaryId, old != binaryId {
-            // A store update wipes the updates but keeps the device id (spec §6.2: its rollout bucket stays).
+            // A store update wipes the updates but keeps the device id (spec §6.2: its rollout bucket stays)
+            // and the highest key serial (a recovery rotation must survive it).
             var s = EngineState.empty
             s.binaryId = binaryId
             s.deviceId = state.deviceId
+            s.keySerial = state.keySerial
+            s.keySerialAppId = state.keySerialAppId
             return LaunchDecision(bundleURL: nil, updateId: nil, newState: s, wipeUpdates: true)
         }
         var s = state

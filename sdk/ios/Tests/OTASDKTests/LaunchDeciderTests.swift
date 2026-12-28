@@ -126,6 +126,17 @@ final class LaunchDeciderTests: XCTestCase {
         XCTAssertEqual(d.newState.deviceId, "dev-1")
     }
 
+    func testBinaryChangeKeepsTheHighestKeySerial() throws {
+        // A store update must not undo a recovery rotation: the retired key stays refused.
+        var st = state(current: "u1")
+        st.keySerial = 2
+        st.keySerialAppId = "app_test"
+        let d = decide(st, binaryId: "2|1.1")
+        XCTAssertTrue(d.wipeUpdates)
+        XCTAssertEqual(d.newState.keySerial, 2)
+        XCTAssertEqual(d.newState.keySerialAppId, "app_test")
+    }
+
     func testBadIdIsNeverLaunched() throws {
         try install("u2")
         XCTAssertNil(decide(state(current: "u2", bad: ["u2"])).bundleURL)

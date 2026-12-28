@@ -47,7 +47,11 @@ export type Permission =
   /** Change an environment's release rules (who can release, require approval). */
   | 'release_rules.manage'
   /** Approve or reject a deployment waiting for approval. */
-  | 'deployment.approve';
+  | 'deployment.approve'
+  /** Register or replace the organization's recovery set: owner only (recovery keys). */
+  | 'recovery.admin'
+  /** Use a recovery file: certify, rotate, renew, prove possession (owner, admin). */
+  | 'recovery.use';
 
 const VIEWER: Permission[] = ['org.read', 'member.read', 'audit.read', 'member.leave'];
 const DEVELOPER: Permission[] = [
@@ -67,6 +71,7 @@ const ADMIN: Permission[] = [
   'catalog.delete',
   'release_rules.manage',
   'deployment.approve',
+  'recovery.use',
 ];
 const OWNER: Permission[] = [
   ...ADMIN,
@@ -74,6 +79,7 @@ const OWNER: Permission[] = [
   'org.rename',
   'org.transfer',
   'org.security',
+  'recovery.admin',
 ];
 
 /**
@@ -132,6 +138,8 @@ export const NEEDS_FRESH: Permission[] = [
   'key.write',
   'account.manage',
   'release_rules.manage',
+  'recovery.admin',
+  'recovery.use',
 ];
 
 export type Decision = 'allow' | 'forbidden' | 'reauth_required';

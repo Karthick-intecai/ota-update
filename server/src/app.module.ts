@@ -16,6 +16,9 @@ import { ReadyController } from './health/ready.controller';
 import { ErrorFilter } from './http/error.filter';
 import { OpenApiController } from './http/openapi';
 import { KeysController } from './keys/keys.controller';
+import { RecoveryController } from './recovery/recovery.controller';
+import { KeyCertificatesService } from './recovery/key-certificates.service';
+import { RecoveryService } from './recovery/recovery.service';
 import { KeysService } from './keys/keys.service';
 import type { Mailer } from './mail/mailer';
 import { MeController } from './me/me.controller';
@@ -86,6 +89,7 @@ export class AppModule {
         ChannelsController,
         ReleaseRulesController,
         KeysController,
+        RecoveryController,
         ReleasesController,
         DeploymentsController,
         AppDeploymentsController,
@@ -121,6 +125,8 @@ export class AppModule {
         InvitationsService,
         CatalogService,
         KeysService,
+        RecoveryService,
+        KeyCertificatesService,
         ReleasesService,
         DeploymentsService,
         ReleaseRulesService,

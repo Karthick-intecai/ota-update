@@ -79,9 +79,13 @@ enum TestSigner {
         return try! JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])
     }
 
-    static func envelope(_ kind: String, _ payload: Data, signature: Data? = nil) -> StubProtocol.Canned {
-        let o: [String: Any] = ["kind": kind, "payload": payload.base64EncodedString(),
+    static func envelope(_ kind: String, _ payload: Data, signature: Data? = nil,
+                         keyCertificate: (payload: Data, signature: Data)? = nil) -> StubProtocol.Canned {
+        var o: [String: Any] = ["kind": kind, "payload": payload.base64EncodedString(),
                                 "signature": (signature ?? sign(payload)).base64EncodedString(), "keyId": "main"]
+        if let c = keyCertificate {
+            o["keyCertificate"] = ["payload": c.payload.base64EncodedString(), "signature": c.signature.base64EncodedString()]
+        }
         return StubProtocol.Canned(body: try! JSONSerialization.data(withJSONObject: o))
     }
 }

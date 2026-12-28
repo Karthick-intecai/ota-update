@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { detectFramework } from '../adapters/index.js';
 import type { Api } from '../core/api.js';
@@ -95,15 +96,35 @@ async function findOrCreateApp(
   });
 }
 
-function expoBlock(server: string, app: AppView, keyId: string): string {
+/** Where `ota init` writes the organization's recovery root certificate (Expo). */
+export const RECOVERY_ROOT_FILE = 'keys/ota-recovery-root.pem';
+
+function expoBlock(server: string, app: AppView, keyId: string, recovery: boolean): string {
   return [
     '"updates": {',
     `  "url": "${server}/v1/expo/${app.id}/manifest",`,
-    `  "codeSigningCertificate": "./${keyPaths(keyId).certificate}",`,
-    `  "codeSigningMetadata": { "keyid": "${keyId}", "alg": "rsa-v1_5-sha256" }`,
+    `  "codeSigningCertificate": "./${recovery ? RECOVERY_ROOT_FILE : keyPaths(keyId).certificate}",`,
+    `  "codeSigningMetadata": { "keyid": "${keyId}", "alg": "rsa-v1_5-sha256" }${recovery ? ',' : ''}`,
+    ...(recovery ? ['  "codeSigningIncludeManifestResponseCertificateChain": true'] : []),
     '},',
     '"runtimeVersion": "1.0.0"',
   ].join('\n');
+}
+
+interface RecoverySetView {
+  holders: { holder: number; ed25519PublicKey: string; certificate: string }[];
+  /** The set this one replaced: builds trust both until most users have a new build. */
+  previousHolders?: { holder: number; ed25519PublicKey: string }[];
+}
+
+/** The organization's recovery set, or null when it has none. */
+async function recoverySetOf(api: Api, org: string): Promise<RecoverySetView | null> {
+  try {
+    return await api.get<RecoverySetView>(`/v1/orgs/${encodeURIComponent(org)}/recovery`);
+  } catch (err) {
+    if (err instanceof CliError && err.code === 'no_recovery_set') return null;
+    throw err;
+  }
 }
 
 async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
@@ -156,9 +177,22 @@ async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
   ctx.io.err(`Wrote ${file} for ${framework} app "${app.slug}" (${app.platforms.join(', ')}).`);
   if (managed) ctx.io.err(managedLine(keyId));
   else ctx.io.err('Next: `ota keys init` creates the signing key.');
+  // Recovery keys: build the app to trust the organization's recovery set, not just this key.
+  const recovery = managed ? await recoverySetOf(api, org) : null;
+  if (recovery && managed!.serial === null) {
+    ctx.io.err(
+      `Key "${keyId}" is not certified by a recovery key yet: run \`ota recovery certify --file <your recovery file>\` before building the app.`,
+    );
+  }
   if (framework === 'expo') {
+    if (recovery) {
+      const root = recovery.holders.find((h) => h.holder === 1)!.certificate;
+      await mkdir(path.join(dir, 'keys'), { recursive: true });
+      await writeFile(path.join(dir, RECOVERY_ROOT_FILE), root);
+      ctx.io.err(`Wrote ${RECOVERY_ROOT_FILE} (the organization's recovery root certificate).`);
+    }
     ctx.io.err('Then put this in the "expo" section of app.json (or app.config):');
-    ctx.io.out(expoBlock(server, app, keyId));
+    ctx.io.out(expoBlock(server, app, keyId, recovery !== null));
     ctx.io.err(
       'After changing it, run `npx expo prebuild` and make a new build: the URL is baked into the native app.',
     );
@@ -177,10 +211,19 @@ async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
       runtimeVersion,
       publicKey,
     });
+    const keysValue = recovery
+      ? [...recovery.holders, ...(recovery.previousHolders ?? [])]
+          .map((h) => h.ed25519PublicKey)
+          .join(',')
+      : undefined;
     ctx.io.err(`Then put these in ${ANDROID_MANIFEST}, inside <application>:`);
     ctx.io.out(v.android);
+    if (keysValue) {
+      ctx.io.out(`<meta-data android:name="dev.ota.recoveryKeys" android:value="${keysValue}" />`);
+    }
     ctx.io.err('And these in ios/<your app>/Info.plist:');
     ctx.io.out(v.ios);
+    if (keysValue) ctx.io.out(`<key>OTARecoveryKeys</key><string>${keysValue}</string>`);
     if (!publicKey)
       ctx.io.err('`ota keys init` prints the dev.ota.publicKey / OTAPublicKey value to add.');
     ctx.io.err('Change the channel to "<environment>/<channel>" to follow another channel.');

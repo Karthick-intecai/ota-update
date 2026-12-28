@@ -3,6 +3,7 @@ import * as z from 'zod';
 import { Requires } from '../authz/requires.decorator';
 import { Ctx, type RequestContext } from '../http/request-context';
 import { ZodPipe } from '../http/zod.pipe';
+import { KeyCertificatesService, type CertifiedKey } from '../recovery/key-certificates.service';
 import { KeysService, type KeyDetails, type KeyView } from './keys.service';
 
 const keyIdField = z
@@ -33,13 +34,25 @@ const managedBody = z.strictObject({
 
 const registerBody = z.union([managedBody, customerBody]);
 
+/** React Native: an `otaKeyCertificate` (base64) and its Ed25519 signature. Expo: a chain. */
+const certificateBody = z.union([
+  z.strictObject({ payload: z.string().min(1).max(4096), signature: z.string().min(1).max(200) }),
+  z.strictObject({
+    chain: z.array(z.string().max(16_384)).min(1).max(2),
+    serial: z.number().int().min(1),
+  }),
+]);
+
 /**
  * An app's public signing keys (spec 5.6). Registering and retiring need `key.write` (admin and
  * owner; a session must be fresh, a personal token may); every role reads them.
  */
 @Controller('v1/orgs/:org/projects/:project/apps/:app/keys')
 export class KeysController {
-  constructor(@Inject(KeysService) private readonly keys: KeysService) {}
+  constructor(
+    @Inject(KeysService) private readonly keys: KeysService,
+    @Inject(KeyCertificatesService) private readonly certificates: KeyCertificatesService,
+  ) {}
 
   /**
    * `{ id, algorithm, keyId, status: 'active', custody }`. With `custody: 'managed'` the key safe
@@ -80,5 +93,22 @@ export class KeysController {
     @Param('id') id: string,
   ): Promise<KeyView> {
     return this.keys.retire(ctx, { project, app }, id);
+  }
+
+  /**
+   * A recovery holder vouches for a managed key (recovery keys). A higher serial than any before
+   * moves every committed release to this key and retires the app's other managed keys.
+   */
+  @Post(':id/certificate')
+  @HttpCode(200)
+  @Requires('recovery.use')
+  certify(
+    @Ctx() ctx: RequestContext,
+    @Param('project') project: string,
+    @Param('app') app: string,
+    @Param('id') id: string,
+    @Body(new ZodPipe(certificateBody)) body: z.infer<typeof certificateBody>,
+  ): Promise<CertifiedKey> {
+    return this.certificates.certify(ctx, { project, app }, id, body);
   }
 }

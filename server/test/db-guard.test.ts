@@ -18,6 +18,7 @@ const KNOWN_TENANT_TABLES = [
   'memberships',
   'organizations',
   'projects',
+  'recovery_keys',
 ];
 
 const APPEND_ONLY = ['audit_events', 'security_events'];
