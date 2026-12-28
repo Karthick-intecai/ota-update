@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 
 /** Where a command writes and reads: real terminal in `ota`, captured in tests. */
 export interface Io {
@@ -10,6 +11,8 @@ export interface Io {
   err(line: string): void;
   openBrowser(url: string): Promise<void>;
   prompt?(question: string, choices?: string[]): Promise<string>;
+  /** Like prompt, without echoing what is typed (passphrases). */
+  secret?(question: string): Promise<string>;
 }
 
 export const realIo: Io = {
@@ -39,6 +42,20 @@ export const realIo: Io = {
           return (await rl.question(`${question}${hint}: `)).trim();
         } finally {
           rl.close();
+        }
+      }
+    : undefined,
+  secret: process.stdin.isTTY
+    ? async (question) => {
+        process.stderr.write(`${question}: `);
+        // Echo goes nowhere: the typed passphrase never reaches the terminal.
+        const muted = new Writable({ write: (_chunk, _enc, done) => done() });
+        const rl = createInterface({ input: process.stdin, output: muted, terminal: true });
+        try {
+          return (await rl.question('')).trim();
+        } finally {
+          rl.close();
+          process.stderr.write('\n');
         }
       }
     : undefined,

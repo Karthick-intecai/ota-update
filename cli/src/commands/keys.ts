@@ -5,18 +5,13 @@ import { writeConfig, type OtaConfig } from '../core/config.js';
 import { managedLine, writeManagedKey } from '../core/managed.js';
 import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
+import type { KeyDetails as PublishKeyDetails } from '../core/publish.js';
 import { appPath, session, type Session } from '../core/session.js';
 import { rawEd25519Base64 } from '../core/native-config.js';
 import { algorithmFor, generateKeys, isManaged, keyPaths } from '../core/signing.js';
 
-interface KeyDetails {
-  id: string;
-  keyId: string;
+interface KeyDetails extends PublishKeyDetails {
   algorithm: string;
-  status: string;
-  custody: 'managed' | 'customer';
-  publicKey: string;
-  certificate: string | null;
 }
 
 /** Adds `line` to the project's .gitignore once, on a line of its own. */

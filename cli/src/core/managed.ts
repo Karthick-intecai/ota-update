@@ -10,10 +10,16 @@ import { keyPaths } from './signing.js';
 export const managedLine = (keyId: string) =>
   `Signing: managed by OTA (key ${keyId}). No private key is stored on this machine.`;
 
-/** The app's managed key to sign with: `managed` if active, else the newest active managed key. */
+/**
+ * The app's managed key to sign with: the active one with the highest recovery serial, else
+ * `managed` if active, else the newest active managed key.
+ */
 export function pickManagedKey(keys: KeyDetails[]): KeyDetails | undefined {
   const active = keys.filter((k) => k.custody === 'managed' && k.status === 'active');
-  return active.find((k) => k.keyId === 'managed') ?? active.at(-1);
+  const certified = active
+    .filter((k) => k.serial !== null)
+    .sort((a, b) => b.serial! - a.serial!)[0];
+  return certified ?? active.find((k) => k.keyId === 'managed') ?? active.at(-1);
 }
 
 /**

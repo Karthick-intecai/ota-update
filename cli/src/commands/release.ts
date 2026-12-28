@@ -28,23 +28,16 @@ async function release(ctx: Ctx, opts: ReleaseOpts): Promise<number> {
     throw new CliError('--message is at most 1000 characters.');
 
   const signer = loadSigner(ctx.env, s.config, s.dir);
+  let keyId = s.config.signing.keyId;
   if (signer) await checkSigner(s.api, base, signer);
-  else await checkManagedKey(s.api, base, s.config.signing.keyId);
+  else keyId = (await checkManagedKey(s.api, base, keyId)).keyId;
 
   const committed: { platform: Platform; runtime: string; id: string }[] = [];
   const failed: string[] = [];
   for (const platform of platforms) {
     try {
       const set = await adapter.build(adapterContext(ctx, s, opts.from), platform);
-      const r = await publish(
-        s.api,
-        base,
-        adapter,
-        set,
-        s.config.signing.keyId,
-        signer,
-        opts.message,
-      );
+      const r = await publish(s.api, base, adapter, set, keyId, signer, opts.message);
       ctx.io.err(
         `${platform}: ${r.files} files (${r.uploaded} uploaded), release ${r.id} (runtime ${set.runtimeVersion})`,
       );
