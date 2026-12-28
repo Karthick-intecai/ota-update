@@ -31,6 +31,9 @@ export interface MemberOrg {
 export interface Membership {
   orgId: string;
   role: Role;
+  orgName: string;
+  /** The organization's "Require 2FA for all members" setting. */
+  requireTwoFactor: boolean;
 }
 
 export type InvitationOutcome =
@@ -88,11 +91,20 @@ export async function resolveMembership(
   orgSlug: string,
   userId: string,
 ): Promise<Membership | null> {
-  const [row] = await rows<{ org_id: string; role: Role }>(
-    db,
-    sql`select * from auth_resolve_membership(${orgSlug}, ${userId})`,
-  );
-  return row ? { orgId: row.org_id, role: row.role } : null;
+  const [row] = await rows<{
+    org_id: string;
+    role: Role;
+    org_name: string;
+    require_two_factor: boolean;
+  }>(db, sql`select * from auth_resolve_membership(${orgSlug}, ${userId})`);
+  return row
+    ? {
+        orgId: row.org_id,
+        role: row.role,
+        orgName: row.org_name,
+        requireTwoFactor: row.require_two_factor,
+      }
+    : null;
 }
 
 /**

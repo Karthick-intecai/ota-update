@@ -349,6 +349,18 @@ export const ROUTES: RouteCase[] = [
     path: () => '/v1/me/security-events',
     permission: 'session.manage',
   },
+  {
+    method: 'POST',
+    pattern: '/v1/me/trusted-devices/forget',
+    path: () => '/v1/me/trusted-devices/forget',
+    permission: 'session.manage',
+  },
+  {
+    method: 'POST',
+    pattern: '/v1/me/two-factor-prompt',
+    path: () => '/v1/me/two-factor-prompt',
+    permission: 'user.self',
+  },
   { method: 'GET', pattern: '/v1/me/tokens', path: () => '/v1/me/tokens', permission: 'user.self' },
   {
     // The caller's own personal token: the one a personal token may revoke (`ota logout`).
@@ -410,6 +422,14 @@ export const ROUTES: RouteCase[] = [
     path: orgUrl,
     body: () => ({ name: 'Renamed' }),
     permission: 'org.rename',
+  },
+  {
+    // Turning it off: allowed callers get 200 without changing who can reach the org.
+    method: 'PATCH',
+    pattern: '/v1/orgs/:org/security',
+    path: (w, org) => `${orgUrl(w, org)}/security`,
+    body: () => ({ requireTwoFactor: false }),
+    permission: 'org.security',
   },
   {
     method: 'GET',

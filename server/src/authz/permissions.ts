@@ -23,6 +23,8 @@ export type Permission =
   | 'org.create'
   | 'org.rename'
   | 'org.transfer'
+  /** Change the organization's security settings ("Require 2FA for all members"): owner only. */
+  | 'org.security'
   | 'member.manage'
   | 'member.manage_admins'
   | 'invitation.manage'
@@ -59,7 +61,13 @@ const ADMIN: Permission[] = [
   'member.manage',
   'catalog.delete',
 ];
-const OWNER: Permission[] = [...ADMIN, 'member.manage_admins', 'org.rename', 'org.transfer'];
+const OWNER: Permission[] = [
+  ...ADMIN,
+  'member.manage_admins',
+  'org.rename',
+  'org.transfer',
+  'org.security',
+];
 
 /**
  * Organization permissions by role, spec 5.3. `env.act` and `channel.write` on production also
@@ -94,6 +102,7 @@ export const SESSION_ONLY: Permission[] = [
   'member.manage_admins',
   'org.rename',
   'org.transfer',
+  'org.security',
   'ci_token.manage',
   'session.manage',
   'device.approve',
@@ -109,6 +118,7 @@ export const NEEDS_FRESH: Permission[] = [
   'member.manage',
   'member.manage_admins',
   'org.transfer',
+  'org.security',
   'ci_token.manage',
   'key.write',
   'account.manage',

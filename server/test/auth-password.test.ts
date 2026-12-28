@@ -80,6 +80,7 @@ describe('sign-up and email verification', () => {
         name: 'Test User',
         emailVerified: true,
         twoFactorEnabled: false,
+        twoFactorPrompted: false,
       },
       orgs: [],
     });

@@ -9,6 +9,8 @@ import { validateSlug } from './slug';
 
 const orgName = z.string().trim().min(1).max(100);
 const createBody = z.object({ name: orgName, slug: z.string() });
+const securityBody = z.strictObject({ requireTwoFactor: z.boolean() });
+
 const renameBody = z.object({ name: orgName });
 
 @Controller('v1/orgs')
@@ -29,7 +31,9 @@ export class OrgsController {
   /** The organizations the caller belongs to, with their role in each. */
   @Get()
   @Requires('user.self')
-  mine(@Ctx() ctx: RequestContext): Promise<(OrgView & { role: Role })[]> {
+  mine(
+    @Ctx() ctx: RequestContext,
+  ): Promise<(Omit<OrgView, 'requireTwoFactor'> & { role: Role })[]> {
     return this.orgs.mine(userIdOf(ctx.principal));
   }
 
@@ -46,5 +50,15 @@ export class OrgsController {
     @Body(new ZodPipe(renameBody)) body: z.infer<typeof renameBody>,
   ): Promise<OrgView> {
     return this.orgs.rename(ctx, body.name);
+  }
+
+  /** "Require 2FA for all members": owner only, from a session signed in within 15 minutes. */
+  @Patch(':org/security')
+  @Requires('org.security')
+  setSecurity(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodPipe(securityBody)) body: z.infer<typeof securityBody>,
+  ): Promise<OrgView> {
+    return this.orgs.setRequireTwoFactor(ctx, body.requireTwoFactor);
   }
 }

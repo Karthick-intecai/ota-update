@@ -74,17 +74,30 @@ describe('organizations', () => {
       id: expect.stringMatching(/^org_[a-z2-7]{26}$/),
       slug: 'acme',
       name: 'Acme',
+      requireTwoFactor: false,
     });
 
     const list = await request(t, '/v1/orgs', { cookie });
     expect(await list.json()).toEqual([{ id: body.id, slug: 'acme', name: 'Acme', role: 'owner' }]);
 
     const one = await request(t, '/v1/orgs/acme', { cookie });
-    expect(await one.json()).toEqual({ id: body.id, slug: 'acme', name: 'Acme' });
+    expect(await one.json()).toEqual({
+      id: body.id,
+      slug: 'acme',
+      name: 'Acme',
+      requireTwoFactor: false,
+    });
 
     const members = await request(t, '/v1/orgs/acme/members', { cookie });
     expect(await members.json()).toEqual([
-      { userId, email: 'founder@x.com', name: 'Test', role: 'owner', joinedAt: expect.any(String) },
+      {
+        userId,
+        email: 'founder@x.com',
+        name: 'Test',
+        role: 'owner',
+        joinedAt: expect.any(String),
+        twoFactorEnabled: false,
+      },
     ]);
 
     const orgId = await orgIdBySlug('acme');

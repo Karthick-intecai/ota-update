@@ -15,6 +15,8 @@ export interface OrgView {
   id: string;
   slug: string;
   name: string;
+  /** "Require 2FA for all members". */
+  requireTwoFactor: boolean;
 }
 
 export interface MemberView {
@@ -23,6 +25,8 @@ export interface MemberView {
   name: string;
   role: Role;
   joinedAt: Date;
+  /** Whether the member has two-factor on: shown to admins and owners only. */
+  twoFactorEnabled?: boolean;
 }
 
 const LAST_OWNER = 'An organization needs at least one owner: make someone else owner first.';
@@ -51,7 +55,7 @@ export class OrgsService {
           { type: 'organization', id: publicId },
           { name: { to: name }, slug: { to: slug } },
         );
-        return { id: publicId, slug, name };
+        return { id: publicId, slug, name, requireTwoFactor: false };
       });
     } catch (err) {
       if (isUniqueViolation(err)) throw conflict('This slug is taken.');
@@ -60,7 +64,7 @@ export class OrgsService {
   }
 
   /** The caller's organizations, with their role in each. */
-  async mine(userId: string): Promise<(OrgView & { role: Role })[]> {
+  async mine(userId: string): Promise<(Omit<OrgView, 'requireTwoFactor'> & { role: Role })[]> {
     return (await memberOrgs(this.db, userId)).map((o) => ({
       id: o.publicId,
       slug: o.slug,
@@ -89,8 +93,48 @@ export class OrgsService {
     });
   }
 
+  /**
+   * Turns "Require 2FA for all members" on or off. Turning it on needs two-factor on the caller's
+   * own account (409 `two_factor_needed_first`), so an owner never locks themselves out.
+   */
+  async setRequireTwoFactor(ctx: RequestContext, on: boolean): Promise<OrgView> {
+    if (ctx.principal.kind === 'ci') throw new Error('org.security excludes CI tokens');
+    const userId = ctx.principal.userId;
+    if (on) {
+      const [me] = await this.db
+        .select({ on: user.twoFactorEnabled })
+        .from(user)
+        .where(eq(user.id, userId));
+      if (me?.on !== true) {
+        throw new ApiError(
+          'two_factor_needed_first',
+          409,
+          'Turn on two-factor authentication for your own account first.',
+        );
+      }
+    }
+    return tenantTx(this.db, ctx, async (tx) => {
+      const view = await selectOrg(tx, ctx, true);
+      if (view.requireTwoFactor === on) return view;
+      await tx
+        .update(organizations)
+        .set({ requireTwoFactor: on })
+        .where(eq(organizations.id, ctx.org!.id));
+      await audit(
+        tx,
+        ctx,
+        'org.require_two_factor_changed',
+        { type: 'organization', id: view.id },
+        { requireTwoFactor: { from: view.requireTwoFactor, to: on } },
+      );
+      return { ...view, requireTwoFactor: on };
+    });
+  }
+
   async members(ctx: RequestContext): Promise<MemberView[]> {
-    return tenantTx(this.db, ctx, (tx) => selectMembers(tx, ctx));
+    const rows = await tenantTx(this.db, ctx, (tx) => selectMembers(tx, ctx));
+    const canSee = ctx.org?.role === 'admin' || ctx.org?.role === 'owner';
+    return rows.map(({ twoFactorEnabled, ...m }) => (canSee ? { ...m, twoFactorEnabled } : m));
   }
 
   /**
@@ -194,7 +238,12 @@ const memberOf = (ctx: RequestContext, userId: string) =>
 /** The request's organization, optionally locked for an update. */
 async function selectOrg(tx: Tx, ctx: RequestContext, forUpdate: boolean): Promise<OrgView> {
   const query = tx
-    .select({ id: organizations.publicId, slug: organizations.slug, name: organizations.name })
+    .select({
+      id: organizations.publicId,
+      slug: organizations.slug,
+      name: organizations.name,
+      requireTwoFactor: organizations.requireTwoFactor,
+    })
     .from(organizations)
     .where(eq(organizations.id, ctx.org!.id));
   const [row] = forUpdate ? await query.for('update') : await query;
@@ -234,10 +283,15 @@ async function selectMembers(tx: Tx, ctx: RequestContext, userId?: string): Prom
       name: user.name,
       role: memberships.role,
       joinedAt: memberships.createdAt,
+      twoFactorEnabled: user.twoFactorEnabled,
     })
     .from(memberships)
     .innerJoin(user, eq(user.id, memberships.userId))
     .where(userId === undefined ? eq(memberships.orgId, ctx.org!.id) : memberOf(ctx, userId))
     .orderBy(asc(memberships.createdAt), asc(memberships.userId));
-  return rows.map((r) => ({ ...r, role: r.role as Role }));
+  return rows.map((r) => ({
+    ...r,
+    role: r.role as Role,
+    twoFactorEnabled: r.twoFactorEnabled ?? false,
+  }));
 }
