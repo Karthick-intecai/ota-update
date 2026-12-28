@@ -1,0 +1,11 @@
+{
+  "name": "ota-docs-site",
+  "private": true,
+  "description": "Static docs site built from the repo's guides; built inside infra/prod/caddy/Dockerfile (not a pnpm workspace package).",
+  "scripts": {
+    "build": "vitepress build"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}
