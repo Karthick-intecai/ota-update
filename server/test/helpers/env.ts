@@ -51,5 +51,16 @@ export function testEnv(): NodeJS.ProcessEnv {
     SMTP_URL: merged.SMTP_URL ?? `smtp://127.0.0.1:${merged.OTA_MAIL_SMTP_PORT}`,
     DATABASE_URL: url('ota_app', merged.OTA_APP_PASSWORD),
     DATABASE_OWNER_URL: url('ota_owner', merged.OTA_OWNER_PASSWORD),
+    // Off by default, so most tests don't make a key-safe key per app; keySafeEnv() turns it on.
+    OTA_KEY_SAFE_TOKEN: '',
+  };
+}
+
+/** The compose OpenBao in dev mode (infra/.env.example's local-only root token). */
+export function keySafeEnv(): NodeJS.ProcessEnv {
+  const env = infraEnv();
+  return {
+    OTA_KEY_SAFE_URL: env.OTA_KEY_SAFE_URL || 'http://127.0.0.1:8200',
+    OTA_KEY_SAFE_TOKEN: env.OTA_KEY_SAFE_TOKEN || 'ota-dev-root-token',
   };
 }

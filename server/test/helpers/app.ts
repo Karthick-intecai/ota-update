@@ -1,3 +1,4 @@
+import type { KeySafe } from '../../src/keys/key-safe';
 import { createServer } from 'node:net';
 import type { FunnelRecorder } from '../../src/funnel/funnel-recorder.service';
 import type { Type } from '@nestjs/common';
@@ -42,6 +43,7 @@ export async function startTestApp(
     controllers?: Type[];
     deviceLimits?: DeviceLimits;
     funnel?: FunnelRecorder;
+    keySafe?: KeySafe;
   } = {},
 ): Promise<TestApp> {
   const port = await freePort();
@@ -52,6 +54,7 @@ export async function startTestApp(
     extraControllers: options.controllers,
     deviceLimits: options.deviceLimits,
     funnel: options.funnel,
+    keySafe: options.keySafe,
   });
   await app.listen(port, 'localhost');
   return { app, url, config, close: () => app.close() };

@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD, DiscoveryModule } from '@nestjs/core';
 import { AuditController } from './audit/audit.controller';
 import type { Auth } from './auth/auth';
 import { ProvidersController } from './auth/providers.controller';
+import { HttpKeySafe, NoKeySafe, type KeySafe } from './keys/key-safe';
 import { RequestsController } from './deployments/requests.controller';
 import { RequestsService } from './deployments/requests.service';
 import { ReleaseRulesController } from './release-rules/release-rules.controller';
@@ -40,7 +41,7 @@ import { FunnelRecorder } from './funnel/funnel-recorder.service';
 import { ExpoController } from './expo/expo.controller';
 import { NativeController } from './native/native.controller';
 import { BlobStore } from './storage/blob-store';
-import { AUTH, CONFIG, DB, MAILER } from './tokens';
+import { AUTH, CONFIG, DB, MAILER, KEY_SAFE } from './tokens';
 import { CiTokensController } from './tokens/ci-tokens.controller';
 import { DeviceController } from './tokens/device.controller';
 import { DeviceService } from './tokens/device.service';
@@ -59,6 +60,8 @@ export interface AppDeps {
   extraControllers?: Type[];
   /** The device routes' funnel recorder (tests swap in a failing one). */
   funnel?: FunnelRecorder;
+  /** Defaults to OpenBao from `config.keySafe` (none configured: every call is unavailable). */
+  keySafe?: KeySafe;
 }
 
 @Module({})
@@ -108,6 +111,12 @@ export class AppModule {
         { provide: BlobStore, useValue: deps.store },
         { provide: DeviceLimiters, useValue: new DeviceLimiters(deps.deviceLimits) },
         { provide: FunnelRecorder, useValue: deps.funnel ?? new FunnelRecorder() },
+        {
+          provide: KEY_SAFE,
+          useValue:
+            deps.keySafe ??
+            (deps.config.keySafe ? new HttpKeySafe(deps.config.keySafe) : new NoKeySafe()),
+        },
         OrgsService,
         InvitationsService,
         CatalogService,

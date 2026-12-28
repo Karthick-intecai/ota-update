@@ -6,9 +6,9 @@ import { CONFIG_FILE, loadConfig, type OtaConfig } from '../core/config.js';
 import { readToken } from '../core/credentials.js';
 import { CliError } from '../core/errors.js';
 import { Api } from '../core/api.js';
-import { checkSigner } from '../core/publish.js';
+import { checkManagedKey, checkSigner } from '../core/publish.js';
 import { appPath } from '../core/session.js';
-import { loadSigner, type Signer } from '../core/signing.js';
+import { isManaged, loadSigner, type Signer } from '../core/signing.js';
 import type { Ctx } from '../core/context.js';
 import { adapterContext } from '../core/context.js';
 import {
@@ -107,32 +107,51 @@ export async function projectChecks(ctx: Ctx): Promise<CheckResult[]> {
   const app = (await res.json()) as { id: string };
   out.push(ok('app', `${config.org}/${config.project}/${config.app} (${app.id})`));
 
-  // The signing key, and whether the server has it.
-  let signer: Signer | undefined;
-  try {
-    signer = loadSigner(ctx.env, config, dir);
+  // The signing key, and whether the server has it. `publicPem`: the key the app must trust.
+  const api = new Api(config.server, token.token, token.source);
+  let publicPem: string | undefined;
+  if (isManaged(config)) {
     out.push(
-      ok('signing key', ctx.env.OTA_SIGNING_KEY ? 'OTA_SIGNING_KEY' : config.signing.privateKey),
+      ok('signing key', `managed by OTA (key ${config.signing.keyId}), no private key here`),
     );
-  } catch (err) {
-    if (!(err instanceof CliError)) throw err;
-    out.push(
-      fail('signing key', err.message, 'Run `ota keys init`, or set OTA_SIGNING_KEY in CI.'),
-    );
-  }
-  if (signer) {
     try {
-      await checkSigner(new Api(config.server, token.token, token.source), appPath(config), signer);
-      out.push(ok('server key', `"${signer.keyId}" is active on the server`));
+      publicPem = (await checkManagedKey(api, appPath(config), config.signing.keyId)).publicKey;
+      out.push(ok('server key', `"${config.signing.keyId}" is active on the server`));
     } catch (err) {
       if (!(err instanceof CliError)) throw err;
-      out.push(fail('server key', err.message, 'Run `ota keys init`, or fix ota.json signing.'));
+      out.push(fail('server key', err.message, 'Run `ota keys list`, and fix ota.json signing.'));
+    }
+  } else {
+    let signer: Signer | null = null;
+    try {
+      signer = loadSigner(ctx.env, config, dir);
+      out.push(
+        ok(
+          'signing key',
+          ctx.env.OTA_SIGNING_KEY ? 'OTA_SIGNING_KEY' : (config.signing.privateKey ?? ''),
+        ),
+      );
+    } catch (err) {
+      if (!(err instanceof CliError)) throw err;
+      out.push(
+        fail('signing key', err.message, 'Run `ota keys init`, or set OTA_SIGNING_KEY in CI.'),
+      );
+    }
+    if (signer) {
+      try {
+        await checkSigner(api, appPath(config), signer);
+        out.push(ok('server key', `"${signer.keyId}" is active on the server`));
+        publicPem = signer.publicPem;
+      } catch (err) {
+        if (!(err instanceof CliError)) throw err;
+        out.push(fail('server key', err.message, 'Run `ota keys init`, or fix ota.json signing.'));
+      }
     }
   }
 
   if (config.framework === 'expo')
-    out.push(...(await expoChecks(ctx, config, dir, app.id, signer)));
-  else out.push(...(await reactNativeChecks(config, dir, app.id, signer)));
+    out.push(...(await expoChecks(ctx, config, dir, app.id, publicPem)));
+  else out.push(...(await reactNativeChecks(config, dir, app.id, publicPem)));
   return out;
 }
 
@@ -141,15 +160,15 @@ async function reactNativeChecks(
   config: OtaConfig,
   dir: string,
   appId: string,
-  signer?: Signer,
+  publicPem?: string,
 ): Promise<CheckResult[]> {
   const want: Partial<Record<NativeKey, string>> = {
     serverUrl: config.server.replace(/\/+$/, ''),
     appId,
   };
-  if (signer) {
+  if (publicPem) {
     try {
-      want.publicKey = rawEd25519Base64(signer.publicPem);
+      want.publicKey = rawEd25519Base64(publicPem);
     } catch {
       // A non-Ed25519 signing key already fails "server key"; nothing to compare here.
     }
@@ -182,7 +201,7 @@ async function expoChecks(
   config: OtaConfig,
   dir: string,
   appId: string,
-  signer?: Signer,
+  publicPem?: string,
 ): Promise<CheckResult[]> {
   const out: CheckResult[] = [];
   const certPath = config.signing.certificate;
@@ -194,9 +213,8 @@ async function expoChecks(
         'Run `ota keys init`.',
       ),
     );
-  } else if (signer) {
-    const same =
-      spkiOf(readFileSync(path.join(dir, certPath), 'utf8')) === spkiOf(signer.publicPem);
+  } else if (publicPem) {
+    const same = spkiOf(readFileSync(path.join(dir, certPath), 'utf8')) === spkiOf(publicPem);
     out.push(
       same
         ? ok('certificate', `${certPath} matches the signing key`)

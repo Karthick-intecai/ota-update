@@ -21,7 +21,9 @@ import {
   verifyKey,
   verifyPrefix,
 } from '../storage/blob-store';
-import { CONFIG, DB } from '../tokens';
+import { KeySafeError, transitKeyName, type KeySafe } from '../keys/key-safe';
+import { safeKeyType } from '../keys/managed-key';
+import { CONFIG, DB, KEY_SAFE } from '../tokens';
 import { checkerFor, type DraftFacts, type Mismatch, type Protocol } from './protocols';
 
 /** Limits from the spec (§6.2). */
@@ -58,9 +60,10 @@ export interface DraftInput {
 export interface CommitInput {
   keyId: string;
   description: string;
-  descriptionSignature: string;
+  /** Required for a customer key; must be absent for a managed key (the key safe signs). */
+  descriptionSignature?: string;
   rollback: string;
-  rollbackSignature: string;
+  rollbackSignature?: string;
 }
 
 export interface DraftView {
@@ -229,6 +232,7 @@ export class ReleasesService {
     @Inject(DB) private readonly db: Db,
     @Inject(CONFIG) private readonly config: Config,
     @Inject(BlobStore) private readonly store: BlobStore,
+    @Inject(KEY_SAFE) private readonly safe: KeySafe,
   ) {}
 
   async draft(ctx: RequestContext, path: AppPath, input: DraftInput): Promise<DraftView> {
@@ -352,14 +356,39 @@ export class ReleasesService {
           [{ path: 'keyId', message: `Must be a ${checker.algorithm} key.` }],
         );
       }
-      for (const [field, bytes, sig] of [
-        ['description', description, input.descriptionSignature],
-        ['rollback', rollback, input.rollbackSignature],
-      ] as const) {
-        if (!checker.verify(key.publicKeyPem, bytes, sig)) {
-          throw unprocessable('bad_signature', `The ${field} signature does not verify.`, [
-            { path: `${field}Signature`, message: 'Does not verify with the key.' },
-          ]);
+      const managed = key.custody === 'managed';
+      const sent = [input.descriptionSignature, input.rollbackSignature];
+      if (managed && sent.some((x) => x !== undefined)) {
+        throw unprocessable(
+          'signature_not_expected',
+          'This key is managed by the key safe, which signs the release; send no signatures.',
+          [
+            { path: 'descriptionSignature', message: 'Leave out for a managed key.' },
+            { path: 'rollbackSignature', message: 'Leave out for a managed key.' },
+          ],
+        );
+      }
+      if (!managed) {
+        const missing = (['descriptionSignature', 'rollbackSignature'] as const).filter(
+          (f) => input[f] === undefined,
+        );
+        if (missing.length > 0) {
+          throw new ApiError(
+            'validation_failed',
+            422,
+            'The request is not valid.',
+            missing.map((path) => ({ path, message: 'Required for a key you hold.' })),
+          );
+        }
+        for (const [field, bytes, sig] of [
+          ['description', description, input.descriptionSignature!],
+          ['rollback', rollback, input.rollbackSignature!],
+        ] as const) {
+          if (!checker.verify(key.publicKeyPem, bytes, sig)) {
+            throw unprocessable('bad_signature', `The ${field} signature does not verify.`, [
+              { path: `${field}Signature`, message: 'Does not verify with the key.' },
+            ]);
+          }
         }
       }
       const facts: DraftFacts = {
@@ -397,9 +426,45 @@ export class ReleasesService {
             .where(inArray(blobs.sha256, [...new Set(files.map((f) => f.sha256))]))
         ).map((r) => r.sha256),
       );
-      return { done: null, files, keyRowId: key.id, keyPublicId: key.keyId, verified };
+      return {
+        done: null,
+        files,
+        keyRowId: key.id,
+        keyPublicId: key.keyId,
+        verified,
+        managed: managed
+          ? {
+              name: transitKeyName(app.internalId, key.keyId),
+              framework: app.framework,
+              publicKeyPem: key.publicKeyPem,
+            }
+          : null,
+      };
     });
     if (checked.done) return checked.done;
+
+    // 1b. A managed key: the key safe signs the checked bytes (503 if it can't; nothing is stored).
+    let signatures = {
+      description: input.descriptionSignature!,
+      rollback: input.rollbackSignature!,
+    };
+    if (checked.managed) {
+      const { name, framework, publicKeyPem } = checked.managed;
+      const type = safeKeyType(framework);
+      signatures = {
+        description: await this.safe.sign(name, description, type),
+        rollback: await this.safe.sign(name, rollback, type),
+      };
+      // Phones trust the recorded key: a key safe holding another key under this name (restored,
+      // re-created) must not produce releases every phone rejects.
+      const checker = checkerFor(framework);
+      if (
+        !checker.verify(publicKeyPem, description, signatures.description) ||
+        !checker.verify(publicKeyPem, rollback, signatures.rollback)
+      ) {
+        throw new KeySafeError(`${name}: signature does not verify with the recorded public key`);
+      }
+    }
 
     // 2. Hash each staged file once and copy it to its content address (outside a transaction).
     const orgId = ctx.org!.id;
@@ -465,9 +530,9 @@ export class ReleasesService {
           status: 'committed',
           keyId: checked.keyRowId!,
           description,
-          descriptionSignature: input.descriptionSignature,
+          descriptionSignature: signatures.description,
           rollback,
-          rollbackSignature: input.rollbackSignature,
+          rollbackSignature: signatures.rollback,
           committedAt: new Date(),
         })
         .where(eq(releases.id, id))
@@ -481,6 +546,7 @@ export class ReleasesService {
           sequence: { to: row!.sequence },
           runtimeVersion: { to: row!.runtimeVersion },
           platform: { to: row!.platform },
+          custody: { to: checked.managed ? 'managed' : 'customer' },
         },
       );
       await enqueuePatchJobs(tx, row!);
@@ -647,8 +713,11 @@ export class ReleasesService {
     const same =
       sameBytes(release.description, description) &&
       sameBytes(release.rollback, rollback) &&
-      release.descriptionSignature === input.descriptionSignature &&
-      release.rollbackSignature === input.rollbackSignature;
+      // A managed commit sends no signatures: the stored ones are the key safe's.
+      (input.descriptionSignature === undefined ||
+        release.descriptionSignature === input.descriptionSignature) &&
+      (input.rollbackSignature === undefined ||
+        release.rollbackSignature === input.rollbackSignature);
     if (!same) {
       throw conflictWith(
         'already_committed',

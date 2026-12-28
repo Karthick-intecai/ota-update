@@ -16,7 +16,17 @@ export interface OtaConfig {
   platforms: Platform[];
   /** React Native: the runtime version, when the native app version shouldn't be used. */
   runtimeVersion?: string;
-  signing: { keyId: string; privateKey: string; certificate?: string };
+  signing: {
+    keyId: string;
+    /** `managed`: OTA's key safe holds the key and signs; absent or `customer`: you hold it. */
+    custody?: 'managed' | 'customer';
+    /** Your own key only: the private key file (git-ignored). */
+    privateKey?: string;
+    /** Expo: the code-signing certificate the app is built with. */
+    certificate?: string;
+    /** React Native, managed key: the public key file. */
+    publicKey?: string;
+  };
 }
 
 export const CONFIG_FILE = 'ota.json';

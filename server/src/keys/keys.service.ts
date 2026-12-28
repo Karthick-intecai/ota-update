@@ -9,20 +9,28 @@ import { ApiError, conflict, notFound } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
 import { newPublicId } from '../ids';
 import { resolveApp } from '../projects/catalog.service';
-import { DB } from '../tokens';
+import type { Config } from '../config';
+import { CONFIG, DB, KEY_SAFE } from '../tokens';
+import type { KeySafe } from './key-safe';
+import { prepareManagedKey } from './managed-key';
 import { parsePublicKey, type KeyAlgorithm } from './parse-public-key';
 
 export type KeyStatus = 'active' | 'retired';
+
+export type KeyCustody = 'managed' | 'customer';
 
 export interface KeyView {
   id: string;
   algorithm: KeyAlgorithm;
   keyId: string;
   status: KeyStatus;
+  custody: KeyCustody;
 }
 
 export interface KeyDetails extends KeyView {
   publicKey: string;
+  /** Expo managed keys: the code-signing certificate to put in the app. */
+  certificate: string | null;
   createdAt: Date;
   retiredAt: Date | null;
 }
@@ -38,6 +46,7 @@ const viewColumns = {
   algorithm: appKeys.algorithm,
   keyId: appKeys.keyId,
   status: appKeys.status,
+  custody: appKeys.custody,
 };
 
 /**
@@ -46,7 +55,11 @@ const viewColumns = {
  */
 @Injectable()
 export class KeysService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(KEY_SAFE) private readonly safe: KeySafe,
+    @Inject(CONFIG) private readonly config: Config,
+  ) {}
 
   /** The app's keys, oldest first, retired ones included. */
   list(ctx: RequestContext, path: AppPath): Promise<KeyDetails[]> {
@@ -56,6 +69,7 @@ export class KeysService {
         .select({
           ...viewColumns,
           publicKey: appKeys.publicKeyPem,
+          certificate: appKeys.certificatePem,
           createdAt: appKeys.createdAt,
           retiredAt: appKeys.retiredAt,
         })
@@ -109,6 +123,65 @@ export class KeysService {
     return outcome.view;
   }
 
+  /**
+   * Makes managed key `keyId` in the key safe and records its public half (managed signing). A
+   * `keyId` taken in the app is 409, checked before the key safe is asked.
+   */
+  async createManaged(ctx: RequestContext, path: AppPath, keyId: string): Promise<KeyView> {
+    if (!this.config.keySafe) {
+      throw new ApiError(
+        'managed_signing_unavailable',
+        422,
+        'This server has no key safe, so it can’t hold signing keys. Use a key you hold: ' +
+          '`ota keys rotate --key-id <id> --own-key`.',
+      );
+    }
+    const app = await tenantTx(this.db, ctx, async (tx) => {
+      const found = await resolveApp(tx, ctx, path.project, path.app);
+      const [taken] = await tx
+        .select({ id: appKeys.id })
+        .from(appKeys)
+        .where(and(eq(appKeys.appId, found.internalId), eq(appKeys.keyId, keyId)));
+      if (taken) throw conflict('This app already has a key with this keyId.');
+      return found;
+    });
+    const key = await prepareManagedKey(
+      this.safe,
+      { id: app.internalId, slug: app.slug, framework: app.framework },
+      keyId,
+    );
+    return tenantTx(this.db, ctx, async (tx) => {
+      const [row] = await tx
+        .insert(appKeys)
+        .values({
+          publicId: newPublicId('key'),
+          orgId: ctx.org!.id,
+          appId: app.internalId,
+          algorithm: key.algorithm,
+          keyId,
+          publicKeyPem: key.publicKeyPem,
+          certificatePem: key.certificatePem,
+          custody: 'managed',
+          createdBy: userIdOf(ctx.principal),
+        })
+        .onConflictDoNothing()
+        .returning(viewColumns);
+      if (!row) throw conflict('This app already has a key with this keyId.');
+      await audit(
+        tx,
+        ctx,
+        'key.created',
+        { type: 'key', id: row.id },
+        {
+          algorithm: { to: key.algorithm },
+          keyId: { to: keyId },
+          custody: { to: 'managed' },
+        },
+      );
+      return toView(row);
+    });
+  }
+
   /** Retires an active key; it stays listed for history. Retiring a retired key is 409. */
   retire(ctx: RequestContext, path: AppPath, id: string): Promise<KeyView> {
     return tenantTx(this.db, ctx, async (tx) => {
@@ -131,15 +204,22 @@ export class KeysService {
         { type: 'key', id },
         { status: { from: 'active', to: 'retired' } },
       );
-      return { ...toView(row), status: 'retired' };
+      return { ...toView(row), status: 'retired' as const };
     });
   }
 }
 
 /** A `viewColumns` row; the table's checks keep `algorithm` and `status` to the allowed values. */
-const toView = (r: { id: string; algorithm: string; keyId: string; status: string }): KeyView => ({
+const toView = (r: {
+  id: string;
+  algorithm: string;
+  keyId: string;
+  status: string;
+  custody: string;
+}): KeyView => ({
   id: r.id,
   algorithm: r.algorithm as KeyAlgorithm,
   keyId: r.keyId,
   status: r.status as KeyStatus,
+  custody: r.custody as KeyCustody,
 });

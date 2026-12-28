@@ -46,6 +46,8 @@ line there to change a value.
 | `OTA_PUBLIC_URL`                            | this server's public URL: email links and OAuth callbacks                     | `http://localhost:4000`                   |
 | `OTA_DASHBOARD_URL`                         | where the auth pages live (CORS, redirects)                                   | `http://localhost:3000`                   |
 | `SMTP_URL`                                  | outgoing email                                                                | `smtp://localhost:1025` (Mailpit)         |
+| `OTA_KEY_SAFE_URL`                          | the key safe (OpenBao transit) that holds managed signing keys                | `http://127.0.0.1:8200`                   |
+| `OTA_KEY_SAFE_TOKEN`                        | its token; unset: new apps get no managed key (own keys only)                 | `ota-dev-root-token` (compose, dev only)  |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google sign-in, [below](#google-and-github-sign-in)                           | unset: the Google option is hidden        |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub sign-in, [below](#google-and-github-sign-in)                           | unset: the GitHub option is hidden        |
 | `OTA_SERVER_PORT`                           | the port `dev` and `start` listen on                                          | `4000`                                    |
@@ -268,3 +270,44 @@ admin can approve it at <dashboard link>.` and exits 0. Nothing is live yet. The
 5. **Cancel:** deploy again as the developer; on the app page the developer sees "Cancel request"
    (no Approve).
 6. **Rollback never waits:** as the developer, `ota rollback --env production` works at once.
+
+## Manual smoke: managed signing
+
+With the dev infra up (`docker compose -f infra/docker-compose.yml up -d --wait`, which includes
+OpenBao in dev mode) and the server running with `OTA_KEY_SAFE_TOKEN=ota-dev-root-token`:
+
+1. In the dashboard, create an Expo app. App settings → Signing keys lists `managed`, held by
+   "Managed by OTA", with **Download certificate**.
+2. In an Expo app folder: `ota init --org <org> --project <project> --app <app>`. It prints
+   `Signing: managed by OTA (key managed). No private key is stored on this machine.`, writes
+   `ota.json` with `"custody": "managed"` and `keys/ota-managed-certificate.pem`, and no
+   `keys/*private*` file.
+3. `npx expo export`, then `ota release --from dist` with no `OTA_SIGNING_KEY` set: it commits.
+4. Deploy it, then fetch the manifest the way a phone does
+   (`curl -i -H 'expo-platform: android' -H 'expo-runtime-version: 1.0.0' -H 'expo-expect-signature: sig, keyid="managed", alg="rsa-v1_5-sha256"' <update URL>`):
+   the `expo-signature` part verifies with the downloaded certificate.
+5. Stop OpenBao (`docker stop ota-openbao-1`): `ota release` fails with
+   "The signing key safe is not available right now…" and the release stays a draft. Start it again.
+6. `ota keys rotate --key-id k2` makes managed key `k2`; `ota keys rotate --key-id k3 --own-key`
+   makes a local key the old way.
+
+OpenBao here runs in dev mode (in-memory, unsealed, root token): keys are lost when the container
+restarts. Production OpenBao (storage, unsealing, backups) comes with build 7b.
+
+**The API's token needs only this policy** (`KEY_SAFE_POLICY` in `src/keys/key-safe.ts`); with it,
+mount transit once as an operator (`bao secrets enable transit`), since the API can't:
+
+```hcl
+path "transit/keys/app-*" {
+  capabilities = ["create", "read", "update"]
+}
+path "transit/sign/app-*" {
+  capabilities = ["update"]
+}
+```
+
+Keys are always used at version 1, the version recorded and built into apps, so rotating a transit
+key doesn't change what it signs with. Every signature from the key safe is checked against the
+recorded public key before a release is stored. Failures are logged (warn, `KeySafe`) without the
+token: an unreachable or overloaded key safe is `503 key_safe_unavailable`; a refusal (bad token,
+missing key) is `500 key_safe_error`.

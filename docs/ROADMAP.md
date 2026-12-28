@@ -119,6 +119,8 @@ Production code, written test-first. Built in this order, so something usable ex
 
 **Phase 2.7a status (2026-12-28): local production stack built, awaiting review and merge.** Build 7 split in two: 7a runs the platform as a production Docker Compose stack on the Mac (Caddy routing `app.` / `api.` / `s3.` / `docs.ota.localhost`, the API and dashboard images, Postgres, SeaweedFS, a one-shot database init, Mailpit), with secrets generated into a git-ignored file, a readiness route, backups with a restore test on a throwaway stack, and the docs site. The dashboard browser run and the React Native device run pass against it. 7b moves the same stack to the VM (`thedev.dpdns.org`, Cloudflare Tunnel, real email, off-site backups, status page). See [`infra/prod/README.md`](../infra/prod/README.md) and [`docs/research/poc/phase-2-7a-prod-stack.md`](research/poc/phase-2-7a-prod-stack.md).
 
+**Managed signing (2026-12-28):** new apps get a signing key held by OpenBao (transit, non-exportable); the CLI keeps no private key. Locally and in CI OpenBao runs in dev mode (in-memory). **Build 7b must run OpenBao in non-dev mode** on the VM: persistent storage, an unseal procedure, a scoped token for the API (not root), and encrypted off-site backups of its storage, tested by a restore.
+
 **Not in the MVP:** Capacitor, Lynx, native content, Flutter, observability, AI, SSO, multiple regions, a self-hosted option.
 
 ## Phase 3: Observability MVP (4–6 months)
