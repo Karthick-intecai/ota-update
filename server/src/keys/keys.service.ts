@@ -9,7 +9,8 @@ import { ApiError, conflict, notFound } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
 import { newPublicId } from '../ids';
 import { resolveApp } from '../projects/catalog.service';
-import { DB, KEY_SAFE } from '../tokens';
+import type { Config } from '../config';
+import { CONFIG, DB, KEY_SAFE } from '../tokens';
 import type { KeySafe } from './key-safe';
 import { prepareManagedKey } from './managed-key';
 import { parsePublicKey, type KeyAlgorithm } from './parse-public-key';
@@ -57,6 +58,7 @@ export class KeysService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(KEY_SAFE) private readonly safe: KeySafe,
+    @Inject(CONFIG) private readonly config: Config,
   ) {}
 
   /** The app's keys, oldest first, retired ones included. */
@@ -126,6 +128,14 @@ export class KeysService {
    * `keyId` taken in the app is 409, checked before the key safe is asked.
    */
   async createManaged(ctx: RequestContext, path: AppPath, keyId: string): Promise<KeyView> {
+    if (!this.config.keySafe) {
+      throw new ApiError(
+        'managed_signing_unavailable',
+        422,
+        'This server has no key safe, so it can’t hold signing keys. Use a key you hold: ' +
+          '`ota keys rotate --key-id <id> --own-key`.',
+      );
+    }
     const app = await tenantTx(this.db, ctx, async (tx) => {
       const found = await resolveApp(tx, ctx, path.project, path.app);
       const [taken] = await tx

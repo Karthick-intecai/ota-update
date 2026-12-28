@@ -124,6 +124,35 @@ describe('managed keys', () => {
     expect(get.status).toBe(404);
   });
 
+  test('no key safe configured: a managed key is 422 managed_signing_unavailable, naming --own-key', async () => {
+    const plain = await startTestApp();
+    try {
+      const res = await request(plain, `${A.appUrl}/keys`, {
+        cookie: A.members.admin.cookie,
+        body: { keyId: 'k2', custody: 'managed' },
+      });
+      expect(res.status).toBe(422);
+      const body = (await res.json()) as { error: { code: string; message: string } };
+      expect(body.error.code).toBe('managed_signing_unavailable');
+      expect(body.error.message).toMatch(/--own-key/);
+    } finally {
+      await plain.close();
+    }
+  });
+
+  test('a managed key ID must end in a letter, digit or underscore (OpenBao key names)', async () => {
+    for (const keyId of ['v2-', 'k.']) {
+      const res = await request(t, `${A.appUrl}/keys`, {
+        cookie: A.members.admin.cookie,
+        body: { keyId, custody: 'managed' },
+      });
+      expect(res.status, keyId).toBe(422);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+        'validation_failed',
+      );
+    }
+  });
+
   test('no key safe configured: apps are created without a managed key', async () => {
     const plain = await startTestApp();
     try {

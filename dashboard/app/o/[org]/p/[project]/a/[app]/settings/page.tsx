@@ -34,6 +34,15 @@ interface Key {
   retiredAt: string | null;
 }
 
+/**
+ * The raw Ed25519 public key (base64 of its 32 bytes) that dev.ota.publicKey / OTAPublicKey take,
+ * from its SPKI PEM: the key is the last 32 bytes of the DER.
+ */
+function rawEd25519(pem: string): string {
+  const der = atob(pem.replace(/-----[^-]+-----|\s/g, ''));
+  return btoa(der.slice(-32));
+}
+
 function Code({ children }: { children: string }) {
   return (
     <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[13px] break-all">
@@ -208,7 +217,7 @@ export default function AppSettings() {
                       <Button
                         variant="link"
                         aria-label={`Copy public key of ${k.keyId}`}
-                        onClick={() => void navigator.clipboard?.writeText(k.publicKey)}
+                        onClick={() => void navigator.clipboard?.writeText(rawEd25519(k.publicKey))}
                       >
                         Copy public key
                       </Button>

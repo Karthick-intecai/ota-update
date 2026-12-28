@@ -67,7 +67,8 @@ describe('app settings: managed keys', () => {
     keyId: 'managed',
     status: 'active',
     custody: 'managed',
-    publicKey: '-----BEGIN PUBLIC KEY-----\nMCow\n-----END PUBLIC KEY-----\n',
+    publicKey:
+      '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAwKqssTHYEh4NRMqMgBwV/jXzzHkM7ty15AjgdSG+1ic=\n-----END PUBLIC KEY-----\n',
     certificate: null,
     createdAt: '2026-12-28T00:00:00Z',
     retiredAt: null,
@@ -95,7 +96,8 @@ describe('app settings: managed keys', () => {
     Object.assign(navigator, { clipboard: { writeText } });
     render(<AppSettings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Copy public key of managed' }));
-    expect(writeText).toHaveBeenCalledWith(managed.publicKey);
+    // The raw value dev.ota.publicKey / OTAPublicKey take, not the PEM.
+    expect(writeText).toHaveBeenCalledWith('wKqssTHYEh4NRMqMgBwV/jXzzHkM7ty15AjgdSG+1ic=');
     expect(screen.queryByRole('button', { name: 'Copy public key of main' })).toBeNull();
   });
 

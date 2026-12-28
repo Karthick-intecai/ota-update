@@ -21,7 +21,7 @@ import {
   verifyKey,
   verifyPrefix,
 } from '../storage/blob-store';
-import { transitKeyName, type KeySafe } from '../keys/key-safe';
+import { KeySafeError, transitKeyName, type KeySafe } from '../keys/key-safe';
 import { safeKeyType } from '../keys/managed-key';
 import { CONFIG, DB, KEY_SAFE } from '../tokens';
 import { checkerFor, type DraftFacts, type Mismatch, type Protocol } from './protocols';
@@ -433,7 +433,11 @@ export class ReleasesService {
         keyPublicId: key.keyId,
         verified,
         managed: managed
-          ? { name: transitKeyName(app.internalId, key.keyId), framework: app.framework }
+          ? {
+              name: transitKeyName(app.internalId, key.keyId),
+              framework: app.framework,
+              publicKeyPem: key.publicKeyPem,
+            }
           : null,
       };
     });
@@ -445,11 +449,21 @@ export class ReleasesService {
       rollback: input.rollbackSignature!,
     };
     if (checked.managed) {
-      const type = safeKeyType(checked.managed.framework);
+      const { name, framework, publicKeyPem } = checked.managed;
+      const type = safeKeyType(framework);
       signatures = {
-        description: await this.safe.sign(checked.managed.name, description, type),
-        rollback: await this.safe.sign(checked.managed.name, rollback, type),
+        description: await this.safe.sign(name, description, type),
+        rollback: await this.safe.sign(name, rollback, type),
       };
+      // Phones trust the recorded key: a key safe holding another key under this name (restored,
+      // re-created) must not produce releases every phone rejects.
+      const checker = checkerFor(framework);
+      if (
+        !checker.verify(publicKeyPem, description, signatures.description) ||
+        !checker.verify(publicKeyPem, rollback, signatures.rollback)
+      ) {
+        throw new KeySafeError(`${name}: signature does not verify with the recorded public key`);
+      }
     }
 
     // 2. Hash each staged file once and copy it to its content address (outside a transaction).

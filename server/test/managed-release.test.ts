@@ -1,5 +1,6 @@
-import { createPublicKey, verify } from 'node:crypto';
+import { createPublicKey, randomUUID, verify } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { HttpKeySafe, transitKeyName, type KeySafe } from '../src/keys/key-safe';
 import { startTestApp, type TestApp } from './helpers/app';
 import { closeDbs, resetDb } from './helpers/db';
 import { keySafeEnv } from './helpers/env';
@@ -110,6 +111,29 @@ describe('releases signed by the key safe', () => {
     const r = await releaseFlow(down).publish(A, { ...managed, expectCommit: 503 });
     expect(await code(r.commit)).toBe('key_safe_unavailable');
     expect((await details(r.id)).status).toBe('draft');
+  });
+
+  test('a key safe answer that does not verify with the recorded key is refused; the draft stays', async () => {
+    const real = new HttpKeySafe({
+      url: keySafeEnv().OTA_KEY_SAFE_URL!,
+      token: keySafeEnv().OTA_KEY_SAFE_TOKEN!,
+    });
+    const other = transitKeyName(randomUUID(), 'other');
+    await real.createKey(other, 'ed25519');
+    // Like a key safe restored with different keys under the same names.
+    const liar: KeySafe = {
+      createKey: (n, ty) => real.createKey(n, ty),
+      publicKeyPem: (n) => real.publicKeyPem(n),
+      sign: (_n, bytes, ty) => real.sign(other, bytes, ty),
+    };
+    const lying = await startTestApp(keySafeEnv(), { keySafe: liar });
+    try {
+      const r = await releaseFlow(lying).publish(A, { ...managed, expectCommit: 500 });
+      expect(await code(r.commit)).toBe('key_safe_error');
+      expect((await details(r.id)).status).toBe('draft');
+    } finally {
+      await lying.close();
+    }
   });
 
   test("organization B can't commit organization A's draft with A's key", async () => {

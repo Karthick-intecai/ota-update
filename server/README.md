@@ -293,3 +293,21 @@ OpenBao in dev mode) and the server running with `OTA_KEY_SAFE_TOKEN=ota-dev-roo
 
 OpenBao here runs in dev mode (in-memory, unsealed, root token): keys are lost when the container
 restarts. Production OpenBao (storage, unsealing, backups) comes with build 7b.
+
+**The API's token needs only this policy** (`KEY_SAFE_POLICY` in `src/keys/key-safe.ts`); with it,
+mount transit once as an operator (`bao secrets enable transit`), since the API can't:
+
+```hcl
+path "transit/keys/app-*" {
+  capabilities = ["create", "read", "update"]
+}
+path "transit/sign/app-*" {
+  capabilities = ["update"]
+}
+```
+
+Keys are always used at version 1, the version recorded and built into apps, so rotating a transit
+key doesn't change what it signs with. Every signature from the key safe is checked against the
+recorded public key before a release is stored. Failures are logged (warn, `KeySafe`) without the
+token: an unreachable or overloaded key safe is `503 key_safe_unavailable`; a refusal (bad token,
+missing key) is `500 key_safe_error`.

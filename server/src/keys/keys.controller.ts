@@ -25,7 +25,10 @@ const customerBody = z.object({
 /** A key the key safe makes and holds; the algorithm follows the app's framework. */
 const managedBody = z.strictObject({
   custody: z.literal('managed'),
-  keyId: keyIdField,
+  // The key safe's key names must also end in a letter, digit or underscore.
+  keyId: keyIdField.refine((id) => /[A-Za-z0-9_]$/.test(id), {
+    message: 'A managed key ID ends in a letter, digit or underscore.',
+  }),
 });
 
 const registerBody = z.union([managedBody, customerBody]);

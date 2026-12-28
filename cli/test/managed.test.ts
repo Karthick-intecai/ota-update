@@ -1,4 +1,9 @@
-import { createPublicKey } from 'node:crypto';
+import { createPublicKey, verify, X509Certificate } from 'node:crypto';
+import {
+  convertCertificatePEMToCertificate,
+  validateSelfSignedCertificate,
+} from '@expo/code-signing-certificates';
+import type { pki } from 'node-forge';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -103,6 +108,37 @@ describe('managed signing in the CLI', () => {
       { token: p.token },
     );
     expect(rel).toMatchObject({ status: 'committed', keyId: 'managed' });
+  });
+
+  test("Expo's own checker accepts the managed certificate, and release signatures verify with it", async () => {
+    const p = await makeProject(server, 'expo', { writeConfig: false });
+    expect((await init(p)).code).toBe(0);
+    const pem = readFileSync(path.join(p.dir, 'keys/ota-managed-certificate.pem'), 'utf8');
+    const cert = convertCertificatePEMToCertificate(pem);
+    // validateSelfSignedCertificate also compares a private key's n and e with the public key's;
+    // there is no private key here, so the certificate's own public key stands in for both.
+    expect(() =>
+      validateSelfSignedCertificate(cert, {
+        publicKey: cert.publicKey as pki.rsa.PublicKey,
+        privateKey: cert.publicKey as unknown as pki.rsa.PrivateKey,
+      }),
+    ).not.toThrow();
+    const r = await ota(['release', '--from', 'dist'], { cwd: p.dir, env: p.env });
+    expect(r.code).toBe(0);
+    const rel = await server.call<{ description: string; descriptionSignature: string }>(
+      'GET',
+      `${appBase(p)}/releases/${r.out.trim().split(' ')[1]}`,
+      { token: p.token },
+    );
+    // What expo-updates checks: RSA SHA-256 over the manifest bytes with the certificate's key.
+    expect(
+      verify(
+        'sha256',
+        Buffer.from(rel.description, 'base64'),
+        new X509Certificate(pem).publicKey,
+        Buffer.from(rel.descriptionSignature, 'base64'),
+      ),
+    ).toBe(true);
   });
 
   test('an own-key ota.json still releases with its key file', async () => {

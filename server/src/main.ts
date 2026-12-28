@@ -13,6 +13,7 @@ import { createAuth } from './auth/auth';
 import { mountAuth } from './auth/mount';
 import { applySignInLimiter, SignInLimiter } from './auth/rate-limit';
 import { assertAppRoleIsSafe, ConfigError, loadConfig, type Config } from './config';
+import type { KeySafe } from './keys/key-safe';
 import { createDb, type PoolOptions } from './db/client';
 import { createMailer } from './mail/mailer';
 
@@ -31,6 +32,8 @@ export async function createApp(
     patchWorker?: boolean;
     deviceLimits?: DeviceLimits;
     funnel?: FunnelRecorder;
+    /** Replaces the key safe from config (tests). */
+    keySafe?: KeySafe;
   } = {},
 ): Promise<NestFastifyApplication> {
   const { db, pool } = createDb(config.databaseUrl, options.pool);
@@ -51,6 +54,7 @@ export async function createApp(
       deviceLimits: options.deviceLimits,
       extraControllers: options.extraControllers,
       funnel: options.funnel,
+      keySafe: options.keySafe,
     }),
     // No trusted proxy: the socket address is the client, and X-Forwarded-For is ignored.
     // Request IDs are UUIDs, so audit rows can be matched to logs across restarts.
