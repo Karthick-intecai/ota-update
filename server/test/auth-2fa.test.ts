@@ -4,7 +4,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { isFresh } from '../src/auth/fresh';
 import { withTenant } from '../src/db/client';
 import { createOrg } from '../src/db/definer';
-import { auditEvents, rateLimitHits, securityEvents, session, twoFactor } from '../src/db/schema';
+import {
+  auditEvents,
+  rateLimitHits,
+  securityEvents,
+  session,
+  twoFactor,
+  user,
+} from '../src/db/schema';
 import { startTestApp, type TestApp } from './helpers/app';
 import { appDb, closeDbs, ownerDb, resetDb } from './helpers/db';
 import {
@@ -821,5 +828,38 @@ describe('/v1/me/sessions', () => {
   test('without a session it is 401', async () => {
     expect((await request(t, '/v1/me/sessions')).status).toBe(401);
     expect((await request(t, '/v1/me/sessions/x', { method: 'DELETE' })).status).toBe(401);
+  });
+});
+
+describe('two-factor without a password, and the once-per-account prompt', () => {
+  test('a Google-only user can enable two-factor without a password', async () => {
+    fake.setNextUser('google', {
+      sub: 'g-only',
+      email: 'google-only@example.com',
+      emailVerified: true,
+      name: 'Google Only',
+    });
+    const { cookie } = await oauthSignIn(t, 'google');
+    expect(cookie).not.toBe('');
+    const res = await request(t, '/api/auth/two-factor/enable', { body: {}, cookie });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { totpURI: string }).totpURI).toMatch(/^otpauth:\/\/totp\//);
+  });
+
+  test('/v1/me shows twoFactorPrompted false, then true after POST /v1/me/two-factor-prompt; a second POST keeps the first time', async () => {
+    const { cookie, userId } = await signUpVerified(t, 'prompt@example.com');
+    const before = await request(t, '/v1/me', { cookie });
+    expect(await before.json()).toMatchObject({ user: { twoFactorPrompted: false } });
+
+    const first = await request(t, '/v1/me/two-factor-prompt', { method: 'POST', cookie });
+    expect(first.status).toBe(204);
+    const after = await request(t, '/v1/me', { cookie });
+    expect(await after.json()).toMatchObject({ user: { twoFactorPrompted: true } });
+
+    const [row1] = await ownerDb().select().from(user).where(eq(user.id, userId));
+    await request(t, '/v1/me/two-factor-prompt', { method: 'POST', cookie });
+    const [row2] = await ownerDb().select().from(user).where(eq(user.id, userId));
+    expect(row1!.twoFactorPromptedAt).not.toBeNull();
+    expect(row2!.twoFactorPromptedAt).toEqual(row1!.twoFactorPromptedAt);
   });
 });

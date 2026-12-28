@@ -1,5 +1,5 @@
-import { Controller, Get, Inject } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { Controller, Get, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { Role } from '../authz/principal';
 import { Requires } from '../authz/requires.decorator';
 import type { Db } from '../db/client';
@@ -15,6 +15,8 @@ export interface MeResponse {
     name: string;
     emailVerified: boolean;
     twoFactorEnabled: boolean;
+    /** True once the dashboard has offered two-factor setup (it offers it once per account). */
+    twoFactorPrompted: boolean;
   };
   orgs: { slug: string; name: string; role: Role }[];
 }
@@ -39,13 +41,36 @@ export class MeController {
         name: user.name,
         emailVerified: user.emailVerified,
         twoFactorEnabled: user.twoFactorEnabled,
+        twoFactorPromptedAt: user.twoFactorPromptedAt,
       })
       .from(user)
       .where(eq(user.id, userId));
     const orgs = await memberOrgs(this.db, userId);
     return {
-      user: { ...row!, twoFactorEnabled: row!.twoFactorEnabled ?? false },
+      user: {
+        id: row!.id,
+        email: row!.email,
+        name: row!.name,
+        emailVerified: row!.emailVerified,
+        twoFactorEnabled: row!.twoFactorEnabled ?? false,
+        twoFactorPrompted: row!.twoFactorPromptedAt !== null,
+      },
       orgs: orgs.map(({ slug, name, role }) => ({ slug, name, role })),
     };
+  }
+
+  /**
+   * Records that the dashboard offered two-factor setup, so it is not offered again (in any
+   * browser). Keeps the first time.
+   */
+  @Post('two-factor-prompt')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Requires('user.self')
+  async twoFactorPrompted(@Ctx() ctx: RequestContext): Promise<void> {
+    if (ctx.principal.kind === 'ci') throw new Error('user.self excludes CI tokens');
+    await this.db
+      .update(user)
+      .set({ twoFactorPromptedAt: new Date() })
+      .where(and(eq(user.id, ctx.principal.userId), isNull(user.twoFactorPromptedAt)));
   }
 }

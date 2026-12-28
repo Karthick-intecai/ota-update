@@ -121,7 +121,13 @@ export function createAuth(config: Config, db: Db, mailer: Mailer) {
     plugins: [
       // TOTP with 10 single-use backup codes. The secret and the backup codes are stored
       // encrypted with a key derived from `secret` (OTA_SECRET_KEY), see auth-secrets.md.
-      twoFactor({ issuer: 'OTA', trustDeviceMaxAge: TRUST_DEVICE_MAX_AGE_SEC }),
+      twoFactor({
+        issuer: 'OTA',
+        trustDeviceMaxAge: TRUST_DEVICE_MAX_AGE_SEC,
+        // Google/GitHub-only users have no password to type: enabling, disabling and new backup
+        // codes are guarded by the recent sign-in rule instead (accountSecurity).
+        allowPasswordless: true,
+      }),
       // Listed after twoFactor: recent sign-in, two-factor on every sign-in method, events.
       accountSecurity({ db, dashboardUrl: config.dashboardUrl }),
     ],

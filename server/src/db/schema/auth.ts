@@ -21,6 +21,8 @@ export const user = pgTable('user', {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   twoFactorEnabled: boolean('two_factor_enabled').default(false),
+  /** When the dashboard first offered two-factor setup (shown once per account); null until then. */
+  twoFactorPromptedAt: timestamp('two_factor_prompted_at', { withTimezone: true }),
 });
 
 export const session = pgTable(

@@ -78,6 +78,13 @@
       "when": 1798303925914,
       "tag": "0010_release_funnel",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798460643209,
+      "tag": "0011_two_factor_prompt",
+      "breakpoints": true
     }
   ]
 }
