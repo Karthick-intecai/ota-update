@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { audit } from '../audit/audit';
 import { userIdOf } from '../authz/principal';
 import { tenantTx } from '../authz/tenant';
@@ -30,6 +30,11 @@ export interface HolderView {
 
 export interface RecoverySetView {
   holders: HolderView[];
+  /**
+   * The set this one replaced (public keys only): apps built before the replacement trust it, so
+   * new builds embed both sets until most users have them.
+   */
+  previousHolders: { holder: Holder; ed25519PublicKey: string }[];
 }
 
 const CHALLENGE_MS = 5 * 60_000;
@@ -66,6 +71,29 @@ export function activeHolders(tx: Tx, orgId: string) {
     .orderBy(asc(recoveryKeys.holder));
 }
 
+/** The holders of the most recently replaced set (both retired by one update, so one retiredAt). */
+async function previousHolders(tx: Tx, orgId: string): Promise<RecoverySetView['previousHolders']> {
+  const [last] = await tx
+    .select({ retiredAt: recoveryKeys.retiredAt })
+    .from(recoveryKeys)
+    .where(and(eq(recoveryKeys.orgId, orgId), eq(recoveryKeys.status, 'retired')))
+    .orderBy(desc(recoveryKeys.retiredAt))
+    .limit(1);
+  if (!last?.retiredAt) return [];
+  const rows = await tx
+    .select({ holder: recoveryKeys.holder, ed25519PublicKey: recoveryKeys.ed25519PublicKey })
+    .from(recoveryKeys)
+    .where(
+      and(
+        eq(recoveryKeys.orgId, orgId),
+        eq(recoveryKeys.status, 'retired'),
+        eq(recoveryKeys.retiredAt, last.retiredAt),
+      ),
+    )
+    .orderBy(asc(recoveryKeys.holder));
+  return rows.map((r) => ({ holder: r.holder as Holder, ed25519PublicKey: r.ed25519PublicKey }));
+}
+
 /**
  * The organization's offline recovery set (recovery keys). Only public halves reach the server;
  * holders prove they still have their files by signing a single-use challenge.
@@ -78,7 +106,7 @@ export class RecoveryService {
     return tenantTx(this.db, ctx, async (tx) => {
       const rows = await activeHolders(tx, ctx.org!.id);
       if (rows.length === 0) throw noRecoverySet();
-      return { holders: rows.map(view) };
+      return { holders: rows.map(view), previousHolders: await previousHolders(tx, ctx.org!.id) };
     });
   }
 
@@ -128,7 +156,10 @@ export class RecoveryService {
           id: ctx.org!.slug,
         },
       );
-      return { holders: rows.sort((a, b) => a.holder - b.holder).map(view) };
+      return {
+        holders: rows.sort((a, b) => a.holder - b.holder).map(view),
+        previousHolders: await previousHolders(tx, orgId),
+      };
     });
   }
 

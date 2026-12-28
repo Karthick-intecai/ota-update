@@ -51,6 +51,7 @@ interface SetView {
     certificate: string;
     lastCheckedAt: string | null;
   }[];
+  previousHolders: { holder: number; ed25519PublicKey: string }[];
 }
 
 const register = (cookie = owner.cookie, body: object = set.body) =>
@@ -121,6 +122,26 @@ describe('recovery set', () => {
     const view = (await (await request(t, URL_, { cookie: owner.cookie })).json()) as SetView;
     expect(view.holders[0]!.ed25519PublicKey).toBe(again.holders[0].ed25519PublicKey);
     expect(view.holders).toHaveLength(2);
+  });
+
+  test('after a replace, previousHolders lists the replaced set (public keys only); a first set has none', async () => {
+    await register();
+    let view = (await (await request(t, URL_, { cookie: owner.cookie })).json()) as SetView;
+    expect(view.previousHolders).toEqual([]);
+    const again = makeRecoverySet();
+    await register(owner.cookie, { ...again.body, replace: true });
+    view = (await (await request(t, URL_, { cookie: owner.cookie })).json()) as SetView;
+    expect(view.previousHolders).toEqual([
+      { holder: 1, ed25519PublicKey: set.holders[0].ed25519PublicKey },
+      { holder: 2, ed25519PublicKey: set.holders[1].ed25519PublicKey },
+    ]);
+    // A second replace: only the set just replaced is "previous".
+    const third = makeRecoverySet();
+    await register(owner.cookie, { ...third.body, replace: true });
+    view = (await (await request(t, URL_, { cookie: owner.cookie })).json()) as SetView;
+    expect(view.previousHolders.map((h) => h.ed25519PublicKey)).toEqual(
+      again.holders.map((h) => h.ed25519PublicKey),
+    );
   });
 
   test('holder 2 not issued by holder 1 is refused', async () => {

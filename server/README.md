@@ -322,8 +322,13 @@ a new key **without a store release**. The server stores only the public halves.
   `ota-recovery-<org>-holder1.json` and `…-holder2.json`, each encrypted with its holder's
   passphrase (at least 12 characters, typed twice), then registers the public halves. Each holder
   keeps their file in two places off the laptop (a password manager and a USB stick, say), and the
-  passphrase separately. Delete the files from the laptop afterwards. `--replace` registers a new
-  set (phones keep trusting the old one until their next store build).
+  passphrase separately. Delete the files from the laptop afterwards.
+- `ota recovery init --replace` registers a new set (a holder left, a file was lost). React Native:
+  `ota init --force` then prints the old and new recovery keys (up to 4); ship store builds with
+  both, so old and new builds keep updating. Once most users have the new build, run
+  `ota recovery certify --again --file <new file>` in each app folder: the same key and serial,
+  vouched for by the new set. From then on only builds that trust the new set get updates. Expo
+  builds trust a single root, so after `certify --again` only builds with the new root update.
 - `ota recovery certify --file <file>` (owner or admin, in the app folder): vouches for the app's
   managed key with serial 1. Do it once per app **before** building the app with recovery
   protection; `ota init --force` then prints what to build in:
@@ -347,9 +352,9 @@ The CLI reads passphrases from a hidden prompt, or from `OTA_RECOVERY_PASSPHRASE
 `OTA_RECOVERY_PASSPHRASE_1` / `_2` plus `OTA_RECOVERY_CONFIRM=yes` for `init`). It never prints them
 or sends them anywhere.
 
-**If both files or both passphrases are lost:** register a new set with `--replace`, certify, and
-ship store builds with the new values. Until those builds are installed, the apps can't be
-recovered from a stolen key.
+**If both files or both passphrases are lost:** register a new set with `--replace`, ship store
+builds with the values `ota init --force` prints, then `certify --again`. Until then, a stolen
+signing key can't be recovered from, because a rotation needs a holder of the set phones trust.
 
 ## Manual smoke: recovery keys
 

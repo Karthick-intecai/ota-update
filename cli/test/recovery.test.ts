@@ -239,4 +239,31 @@ describe('ota recovery certify / rotate / renew / check', () => {
     expect(r.out).toMatch(/holder 1/);
     expect(r.out).toMatch(/managed\s+serial 1/);
   });
+
+  test('after init --replace: ota init prints both sets, and certify --again re-certifies with the new set', async () => {
+    const p = await project('react-native');
+    const old = await recoveryInit(p);
+    await use(p, ['certify', '--file', old.file(1)], P1);
+    const oldKeys = (await recoverySet(p)).holders.map((h) => h.ed25519PublicKey);
+
+    const fresh = await recoveryInit(p, ['--replace']);
+    expect(fresh.r.code, fresh.r.err).toBe(0);
+    expect(fresh.r.err).toMatch(/old and new recovery keys/);
+    const newKeys = (await recoverySet(p)).holders.map((h) => h.ed25519PublicKey);
+    const i = await init(p);
+    expect(i.out).toContain(
+      `<meta-data android:name="dev.ota.recoveryKeys" android:value="${[...newKeys, ...oldKeys].join(',')}" />`,
+    );
+
+    // Plain certify: the key is already certified (by the old set).
+    const plain = await use(p, ['certify', '--file', fresh.file(1)], P1);
+    expect(plain.err).toMatch(/already certified/);
+    expect(plain.err).toMatch(/--again/);
+    // The old set can't re-certify any more; the new one can, at the same serial.
+    expect((await use(p, ['certify', '--again', '--file', old.file(2)], P2)).code).toBe(1);
+    const again = await use(p, ['certify', '--again', '--file', fresh.file(2)], P2);
+    expect(again.code, again.err).toBe(0);
+    expect(again.err).toMatch(/Re-certified/);
+    expect((await keys(p)).find((k) => k.keyId === 'managed')!.serial).toBe(1);
+  });
 });

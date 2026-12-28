@@ -87,6 +87,12 @@ final class OTAConfigParseTests: XCTestCase {
         XCTAssertEqual(two.serverURL.absoluteString, "https://ota.example")
     }
 
+    func testABuildTrustingTheOldAndNewSetsReadsFourKeys() throws {
+        let four = (0..<4).map { _ in TestKey().raw }
+        let c = try XCTUnwrap(parse(["OTARecoveryKeys": four.map { $0.base64EncodedString() }.joined(separator: ",")]))
+        XCTAssertEqual(c.recoveryKeys, four)
+    }
+
     func testThePublicKeyIsOptionalOnlyWithRecoveryKeys() {
         XCTAssertNil(parse([:]))
         let c = parse(["OTAPublicKey": k1.base64EncodedString()])
@@ -96,8 +102,8 @@ final class OTAConfigParseTests: XCTestCase {
 
     func testBadKeysAreRefused() {
         XCTAssertNil(parse(["OTARecoveryKeys": Data(count: 31).base64EncodedString()]))
-        let three = [k1, k2, TestKey().raw].map { $0.base64EncodedString() }.joined(separator: ",")
-        XCTAssertNil(parse(["OTARecoveryKeys": three]))
+        let five = (0..<5).map { _ in TestKey().raw.base64EncodedString() }.joined(separator: ",")
+        XCTAssertNil(parse(["OTARecoveryKeys": five]))
         XCTAssertNil(parse(["OTAPublicKey": Data(count: 5).base64EncodedString()]))
     }
 }

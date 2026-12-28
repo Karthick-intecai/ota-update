@@ -129,6 +129,13 @@ class OtaConfigParseTest {
         assertEquals("https://ota.example", two.serverUrl)
     }
 
+    @Test fun aBuildTrustingTheOldAndNewSetsReadsFourKeys() {
+        val four = List(4) { TestKey().raw }
+        val c = parse("dev.ota.recoveryKeys" to four.joinToString(",") { b64.encodeToString(it) })
+        assertEquals(4, c.recoveryKeys.size)
+        assertArrayEquals(four[3], c.recoveryKeys[3])
+    }
+
     @Test fun thePublicKeyIsOptionalOnlyWithRecoveryKeys() {
         assertThrows(IllegalStateException::class.java) { parse() }
         val c = parse("dev.ota.publicKey" to b64.encodeToString(k1))
@@ -138,8 +145,8 @@ class OtaConfigParseTest {
 
     @Test fun badKeysAreRefused() {
         assertThrows(IllegalArgumentException::class.java) { parse("dev.ota.recoveryKeys" to b64.encodeToString(ByteArray(31))) }
-        val three = listOf(k1, k2, TestKey().raw).joinToString(",") { b64.encodeToString(it) }
-        assertThrows(IllegalArgumentException::class.java) { parse("dev.ota.recoveryKeys" to three) }
+        val five = List(5) { TestKey().raw }.joinToString(",") { b64.encodeToString(it) }
+        assertThrows(IllegalArgumentException::class.java) { parse("dev.ota.recoveryKeys" to five) }
         assertThrows(IllegalArgumentException::class.java) { parse("dev.ota.publicKey" to b64.encodeToString(ByteArray(5))) }
     }
 }

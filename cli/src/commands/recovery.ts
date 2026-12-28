@@ -136,6 +136,17 @@ async function init(
     ...(opts.replace && { replace: true }),
   });
   ctx.io.err(`Registered the recovery keys for ${org}.`);
+  if (opts.replace) {
+    ctx.io.err(
+      'React Native: `ota init --force` now prints the old and new recovery keys; ship store builds ' +
+        'with both. Once most users have them, run `ota recovery certify --again` in each app ' +
+        'folder: from then on only builds that trust the new set get updates.',
+    );
+    ctx.io.err(
+      'Expo: builds trust one root, so `certify --again` (needed before the next rotation) moves ' +
+        'updates to builds with the new root certificate only.',
+    );
+  }
   ctx.io.err(
     'Next: `ota recovery certify` in each app folder, then `ota init --force` prints what to build into the app.',
   );
@@ -194,12 +205,29 @@ function certifyKey(
 const activeManaged = (keys: KeyDetails[]) =>
   keys.filter((k) => k.custody === 'managed' && k.status === 'active');
 
-async function certify(ctx: Ctx, opts: { file: string }): Promise<void> {
+async function certify(ctx: Ctx, opts: { file: string; again?: boolean }): Promise<void> {
   const s = await session(ctx);
   const h = await loadHolder(ctx, opts.file);
   sameOrg(h, s);
   const { app, keys } = await appAndKeys(s);
   const current = activeManaged(keys);
+  if (opts.again) {
+    // After `init --replace`: the same key, the same serial, vouched for by the new set.
+    const highest = highestSerial(keys);
+    const key = current.find((k) => k.serial === highest && highest > 0);
+    if (!key)
+      throw new CliError('No certified key to re-certify: run `ota recovery certify` first.');
+    const r = await certifyKey(s, h, app, key, highest);
+    ctx.io.err(
+      `Re-certified key "${r.keyId}" (serial ${r.serial}) with the new recovery set (holder ${h.file.holder}).`,
+    );
+    ctx.io.err(
+      app.framework === 'expo'
+        ? 'Expo builds made before the replacement now refuse updates until they get a store build.'
+        : 'Builds that trust only the old set now refuse updates: they need a store build.',
+    );
+    return;
+  }
   const key =
     current.find((k) => k.serial === null && k.keyId === s.config.signing.keyId) ??
     current.find((k) => k.serial === null);
@@ -207,6 +235,10 @@ async function certify(ctx: Ctx, opts: { file: string }): Promise<void> {
     const done = current.find((k) => k.serial !== null);
     if (done) {
       ctx.io.err(`Key "${done.keyId}" is already certified (serial ${done.serial}).`);
+      ctx.io.err(
+        'After replacing the recovery set, `ota recovery certify --again` re-certifies it with the ' +
+          'new set, once most users have a build that trusts the new set.',
+      );
       return;
     }
     throw new CliError('This app has no key held by OTA to certify. Run `ota keys list`.');
@@ -363,7 +395,8 @@ export const register: Register = (program, action) => {
     .command('certify')
     .description("Vouch for this app's signing key with a recovery file")
     .requiredOption('--file <path>', 'your recovery file')
-    .action(action(async (ctx, opts: { file: string }) => certify(ctx, opts)));
+    .option('--again', 're-certify the current key with a replaced recovery set (same serial)')
+    .action(action(async (ctx, opts: { file: string; again?: boolean }) => certify(ctx, opts)));
 
   recovery
     .command('rotate')

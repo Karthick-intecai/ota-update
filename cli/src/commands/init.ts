@@ -113,6 +113,8 @@ function expoBlock(server: string, app: AppView, keyId: string, recovery: boolea
 
 interface RecoverySetView {
   holders: { holder: number; ed25519PublicKey: string; certificate: string }[];
+  /** The set this one replaced: builds trust both until most users have a new build. */
+  previousHolders?: { holder: number; ed25519PublicKey: string }[];
 }
 
 /** The organization's recovery set, or null when it has none. */
@@ -209,7 +211,11 @@ async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
       runtimeVersion,
       publicKey,
     });
-    const keysValue = recovery?.holders.map((h) => h.ed25519PublicKey).join(',');
+    const keysValue = recovery
+      ? [...recovery.holders, ...(recovery.previousHolders ?? [])]
+          .map((h) => h.ed25519PublicKey)
+          .join(',')
+      : undefined;
     ctx.io.err(`Then put these in ${ANDROID_MANIFEST}, inside <application>:`);
     ctx.io.out(v.android);
     if (keysValue) {

@@ -15,7 +15,7 @@ data class OtaConfig(
     /** The signing key built into the app (counts as key serial 1); optional when [recoveryKeys] are set. */
     val publicKey: ByteArray?,
     val platform: String = "android",
-    /** The organization's recovery keys (raw Ed25519, 1 or 2): they vouch for signing keys by key certificate. */
+    /** The organization's recovery keys (raw Ed25519, 1 to 4): they vouch for signing keys by key certificate. */
     val recoveryKeys: List<ByteArray> = emptyList(),
 ) {
     init {
@@ -26,7 +26,7 @@ data class OtaConfig(
         /**
          * Reads `dev.ota.serverUrl`, `dev.ota.appId`, `dev.ota.channel` (optional, default production),
          * `dev.ota.runtimeVersion`, `dev.ota.publicKey` (base64, 32 raw bytes) and `dev.ota.recoveryKeys`
-         * (1 or 2 such keys, comma-separated) meta-data.
+         * (up to 4 such keys, comma-separated) meta-data.
          */
         fun fromContext(context: Context): OtaConfig {
             @Suppress("DEPRECATION")
@@ -45,7 +45,8 @@ data class OtaConfig(
                     ?.filter { it.isNotEmpty() }
                     ?.map { key(it, "dev.ota.recoveryKeys") }
                     .orEmpty()
-            require(recoveryKeys.size <= 2) { "dev.ota.recoveryKeys holds at most 2 keys" }
+            // 2 per set; a build made after a set replacement trusts the old and new sets (4).
+            require(recoveryKeys.size <= 4) { "dev.ota.recoveryKeys holds at most 4 keys" }
             val publicKey = get("dev.ota.publicKey")?.takeIf { it.isNotBlank() }?.let { key(it, "dev.ota.publicKey") }
             if (publicKey == null && recoveryKeys.isEmpty()) error("dev.ota.publicKey missing")
             return OtaConfig(
