@@ -1,10 +1,10 @@
 import { Controller, Get, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Role } from '../authz/principal';
 import { Requires } from '../authz/requires.decorator';
 import type { Db } from '../db/client';
 import { memberOrgs } from '../db/definer';
-import { user } from '../db/schema';
+import { account, user } from '../db/schema';
 import { Ctx, type RequestContext } from '../http/request-context';
 import { DB } from '../tokens';
 
@@ -17,6 +17,11 @@ export interface MeResponse {
     twoFactorEnabled: boolean;
     /** True once the dashboard has offered two-factor setup (it offers it once per account). */
     twoFactorPrompted: boolean;
+    /**
+     * True when the account has a password: changing two-factor then needs it. Google/GitHub-only
+     * accounts change it with a fresh sign-in alone.
+     */
+    hasPassword: boolean;
   };
   orgs: { slug: string; name: string; role: Role }[];
 }
@@ -45,6 +50,17 @@ export class MeController {
       })
       .from(user)
       .where(eq(user.id, userId));
+    const [withPassword] = await this.db
+      .select({ id: account.id })
+      .from(account)
+      .where(
+        and(
+          eq(account.userId, userId),
+          eq(account.providerId, 'credential'),
+          isNotNull(account.password),
+        ),
+      )
+      .limit(1);
     const orgs = await memberOrgs(this.db, userId);
     return {
       user: {
@@ -54,6 +70,7 @@ export class MeController {
         emailVerified: row!.emailVerified,
         twoFactorEnabled: row!.twoFactorEnabled ?? false,
         twoFactorPrompted: row!.twoFactorPromptedAt !== null,
+        hasPassword: withPassword !== undefined,
       },
       orgs: orgs.map(({ slug, name, role }) => ({ slug, name, role })),
     };

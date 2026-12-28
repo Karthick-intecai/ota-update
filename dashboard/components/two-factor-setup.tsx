@@ -64,9 +64,12 @@ type Step =
  * `reauth_required`).
  */
 export function TwoFactorSetup({
+  password,
   onDone,
   onError,
 }: {
+  /** The current password, for accounts that have one. */
+  password?: string;
   onDone: () => void;
   onError: (e: unknown) => void;
 }) {
@@ -81,7 +84,7 @@ export function TwoFactorSetup({
   useEffect(() => {
     let live = true;
     void (async () => {
-      const { data, error } = await authClient.twoFactor.enable({});
+      const { data, error } = await authClient.twoFactor.enable(password ? { password } : {});
       if (!live) return;
       if (error || !data || !('totpURI' in data)) return onError(error);
       const qr = await QRCode.toDataURL(data.totpURI);

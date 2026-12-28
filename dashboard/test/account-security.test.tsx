@@ -21,10 +21,16 @@ import AccountSecurityPage from '../app/account/security/page';
 const CODES = Array.from({ length: 10 }, (_, i) => `code-${i}`);
 const URI = 'otpauth://totp/OTA:owner@acme.example?secret=JBSWY3DPEHPK3PXP&issuer=OTA';
 
-function signedIn(twoFactorEnabled: boolean) {
+function signedIn(twoFactorEnabled: boolean, hasPassword = false) {
   routes.set('GET /v1/me', {
     ...ME,
-    user: { ...ME.user, emailVerified: true, twoFactorEnabled, twoFactorPrompted: true },
+    user: {
+      ...ME.user,
+      emailVerified: true,
+      twoFactorEnabled,
+      twoFactorPrompted: true,
+      hasPassword,
+    },
   });
 }
 
@@ -117,5 +123,45 @@ describe('/account/security', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Create new backup codes' }));
     const link = await screen.findByRole('link', { name: 'Sign in again' });
     expect(link.getAttribute('href')).toBe('/sign-in?next=%2Faccount%2Fsecurity');
+  });
+});
+
+describe('/account/security for an account with a password', () => {
+  test('setup asks for the current password and sends it', async () => {
+    signedIn(false, true);
+    tf.enable.mockResolvedValue({ data: { totpURI: URI, backupCodes: CODES }, error: null });
+    render(<AccountSecurityPage />);
+    const setUp = await screen.findByRole('button', { name: 'Set up two-factor' });
+    expect((setUp as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Current password'), {
+      target: { value: 'my password' },
+    });
+    fireEvent.click(setUp);
+    await screen.findByAltText('QR code for your authenticator app');
+    expect(tf.enable).toHaveBeenCalledWith({ password: 'my password' });
+  });
+
+  test('new backup codes and turning off send the password', async () => {
+    signedIn(true, true);
+    tf.generateBackupCodes.mockResolvedValue({ data: { backupCodes: CODES }, error: null });
+    tf.disable.mockResolvedValue({ data: { status: true }, error: null });
+    render(<AccountSecurityPage />);
+    fireEvent.change(await screen.findByLabelText('Current password'), {
+      target: { value: 'my password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create new backup codes' }));
+    await waitFor(() =>
+      expect(tf.generateBackupCodes).toHaveBeenCalledWith({ password: 'my password' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off two-factor' }));
+    await waitFor(() => expect(tf.disable).toHaveBeenCalledWith({ password: 'my password' }));
+  });
+
+  test('a Google/GitHub-only account sees no password field', async () => {
+    signedIn(true, false);
+    render(<AccountSecurityPage />);
+    await screen.findByText('On');
+    expect(screen.queryByLabelText('Current password')).toBeNull();
   });
 });

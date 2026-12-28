@@ -335,6 +335,29 @@ describe('signing in with two-factor on', () => {
       expect(await res.json()).toMatchObject({ twoFactorRedirect: true });
     });
 
+    test('turning two-factor off forgets trusted devices in every browser', async () => {
+      const { secret } = await twoFactorUser('trust-off@example.com');
+      const { trust } = await trustedSignIn('trust-off@example.com', secret);
+      // Turned off from another browser (its own fresh code sign-in, no trust cookie).
+      const other = await request(t, VERIFY_TOTP, {
+        body: { code: totp(secret) },
+        cookie: await passwordStep('trust-off@example.com'),
+      });
+      const off = await request(t, '/api/auth/two-factor/disable', {
+        body: { password: PASSWORD },
+        cookie: sessionCookie(other),
+      });
+      expect(off.status).toBe(200);
+      // On again, with a new secret: the first browser must be asked for the code.
+      const again = await request(t, '/api/auth/sign-in/email', {
+        body: { email: 'trust-off@example.com', password: PASSWORD },
+      });
+      await enableTwoFactor(sessionCookie(again));
+
+      const res = await signInWith('trust-off@example.com', trust);
+      expect(await res.json()).toMatchObject({ twoFactorRedirect: true });
+    });
+
     test('POST /v1/me/trusted-devices/forget forgets them and records the event', async () => {
       const { secret, userId } = await twoFactorUser('trust-forget@example.com');
       const { trust, session: cookie } = await trustedSignIn('trust-forget@example.com', secret);
@@ -844,6 +867,29 @@ describe('two-factor without a password, and the once-per-account prompt', () =>
     const res = await request(t, '/api/auth/two-factor/enable', { body: {}, cookie });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { totpURI: string }).totpURI).toMatch(/^otpauth:\/\/totp\//);
+  });
+
+  test('/v1/me shows hasPassword: true for a password account, false for a Google-only one', async () => {
+    const { cookie } = await signUpVerified(t, 'has-password@example.com');
+    expect(await (await request(t, '/v1/me', { cookie })).json()).toMatchObject({
+      user: { hasPassword: true },
+    });
+    fake.setNextUser('google', {
+      sub: 'g-only-2',
+      email: 'google-only-2@example.com',
+      emailVerified: true,
+      name: 'Google Only',
+    });
+    const google = await oauthSignIn(t, 'google');
+    expect(await (await request(t, '/v1/me', { cookie: google.cookie })).json()).toMatchObject({
+      user: { hasPassword: false },
+    });
+  });
+
+  test('a password account cannot enable two-factor without its password', async () => {
+    const { cookie } = await signUpVerified(t, 'needs-password@example.com');
+    const res = await request(t, '/api/auth/two-factor/enable', { body: {}, cookie });
+    expect(res.status).toBe(400);
   });
 
   test('/v1/me shows twoFactorPrompted false, then true after POST /v1/me/two-factor-prompt; a second POST keeps the first time', async () => {

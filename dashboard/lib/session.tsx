@@ -17,6 +17,8 @@ export interface Me {
     twoFactorEnabled?: boolean;
     /** True once the dashboard has offered two-factor setup (offered once per account). */
     twoFactorPrompted?: boolean;
+    /** The account has a password: two-factor changes then need it. */
+    hasPassword?: boolean;
   };
   orgs: { slug: string; name: string; role: 'owner' | 'admin' | 'developer' | 'viewer' }[];
 }

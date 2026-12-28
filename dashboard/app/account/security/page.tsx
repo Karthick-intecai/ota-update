@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { BackupCodes, TwoFactorSetup } from '../../../components/two-factor-setup';
-import { Button, Card, ErrorText, PageTitle } from '../../../components/ui';
+import { Button, Card, ErrorText, inputClass, PageTitle } from '../../../components/ui';
 import { api, hasCode } from '../../../lib/api';
 import { authClient } from '../../../lib/auth-client';
 import { RequireSession, signInPath, useSession } from '../../../lib/session';
@@ -37,6 +37,11 @@ function Security() {
   const [forgotten, setForgotten] = useState<number>();
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
+  const needsPassword = me.user.hasPassword === true;
+  const [password, setPassword] = useState('');
+  /** What two-factor changes send: the password for accounts that have one. */
+  const proof = needsPassword ? { password } : {};
+  const missingPassword = needsPassword && password === '';
 
   /** Runs a change; a failure is shown (a stale sign-in as the "sign in again" link). */
   async function run(change: () => Promise<void>) {
@@ -53,7 +58,7 @@ function Security() {
 
   const newCodes = () =>
     run(async () => {
-      const { data, error } = await authClient.twoFactor.generateBackupCodes({});
+      const { data, error } = await authClient.twoFactor.generateBackupCodes(proof);
       if (error || !data) throw error;
       setCodes(data.backupCodes);
     });
@@ -61,7 +66,7 @@ function Security() {
   const turnOff = () =>
     run(async () => {
       setConfirmOff(false);
-      const { error } = await authClient.twoFactor.disable({});
+      const { error } = await authClient.twoFactor.disable(proof);
       if (error) throw error;
       setEnabled(false);
       setCodes(undefined);
@@ -105,15 +110,28 @@ function Security() {
           </span>
         </div>
 
+        {needsPassword && !settingUp && (
+          <label className="flex flex-col gap-1">
+            <span className="font-medium">Current password</span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              className={`${inputClass} max-w-xs`}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+        )}
         {!enabled && !settingUp && (
           <div>
-            <Button variant="primary" onClick={() => setSettingUp(true)}>
+            <Button variant="primary" disabled={missingPassword} onClick={() => setSettingUp(true)}>
               Set up two-factor
             </Button>
           </div>
         )}
         {!enabled && settingUp && (
           <TwoFactorSetup
+            password={needsPassword ? password : undefined}
             onDone={() => {
               setSettingUp(false);
               setEnabled(true);
@@ -126,10 +144,14 @@ function Security() {
         )}
         {enabled && (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={newCodes} disabled={busy}>
+            <Button onClick={newCodes} disabled={busy || missingPassword}>
               Create new backup codes
             </Button>
-            <Button variant="danger" onClick={() => setConfirmOff(true)} disabled={busy}>
+            <Button
+              variant="danger"
+              onClick={() => setConfirmOff(true)}
+              disabled={busy || missingPassword}
+            >
               Turn off
             </Button>
           </div>

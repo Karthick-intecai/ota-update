@@ -215,4 +215,25 @@ describe('organization that requires two-factor', () => {
     );
     expect(screen.queryByText('org page')).toBeNull();
   });
+
+  test('the panel lets the member leave the organization', async () => {
+    nav.params = { org: 'acme' };
+    nav.pathname = '/o/acme';
+    routes.set(
+      'GET /v1/orgs/acme',
+      fail('two_factor_required', 'Acme requires two-factor authentication.'),
+    );
+    routes.set(`DELETE /v1/orgs/acme/members/${ME.user.id}`, undefined);
+    render(
+      <OrgLayout>
+        <p>org page</p>
+      </OrgLayout>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave organization' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave Acme' }));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/'));
+    expect(
+      calls.some((c) => c.method === 'DELETE' && c.path === `/v1/orgs/acme/members/${ME.user.id}`),
+    ).toBe(true);
+  });
 });

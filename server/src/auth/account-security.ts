@@ -160,6 +160,8 @@ export function accountSecurity(options: { db: Db; dashboardUrl: string }) {
                 await record(before.user.id, 'two_factor.enabled');
               }
             } else if (ctx.path === '/two-factor/disable') {
+              // The plugin forgets only this browser's trust; turning 2FA off ends it everywhere.
+              await forgetTrustedDevices(db, before.user.id);
               await record(before.user.id, 'two_factor.disabled');
             } else if (ctx.path === '/two-factor/generate-backup-codes') {
               await record(before.user.id, 'two_factor.backup_codes_regenerated');
