@@ -2,9 +2,9 @@ import { createPublicKey, randomUUID, verify } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { loadConfig } from '../src/config';
 import { HttpKeySafe, KeySafeUnavailable, transitKeyName } from '../src/keys/key-safe';
-import { testEnv } from './helpers/env';
+import { keySafeEnv, testEnv } from './helpers/env';
 
-const config = loadConfig(testEnv());
+const config = loadConfig({ ...testEnv(), ...keySafeEnv() });
 const safe = () => new HttpKeySafe(config.keySafe!);
 const fresh = () => transitKeyName(randomUUID(), 'main');
 
@@ -61,7 +61,6 @@ describe('key safe (OpenBao transit)', () => {
   });
 
   test('without a token configured there is no key safe', () => {
-    const env = { ...testEnv(), OTA_KEY_SAFE_TOKEN: '' };
-    expect(loadConfig(env).keySafe).toBeNull();
+    expect(loadConfig(testEnv()).keySafe).toBeNull();
   });
 });

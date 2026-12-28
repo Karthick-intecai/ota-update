@@ -1,14 +1,18 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
 import { audit } from '../audit/audit';
-import { ENV_NAMES, type EnvName } from '../authz/principal';
+import { ENV_NAMES, userIdOf, type EnvName } from '../authz/principal';
 import { tenantTx } from '../authz/tenant';
 import { isUniqueViolation, type Db, type Tx } from '../db/client';
-import { apps, channels, environments, projects } from '../db/schema';
+import { appKeys, apps, channels, environments, projects } from '../db/schema';
 import { conflict, notFound } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
 import { newPublicId } from '../ids';
-import { DB } from '../tokens';
+import type { Config } from '../config';
+import type { KeySafe } from '../keys/key-safe';
+import { DEFAULT_MANAGED_KEY_ID, prepareManagedKey } from '../keys/managed-key';
+import { CONFIG, DB, KEY_SAFE } from '../tokens';
 
 export type Framework = 'expo' | 'react-native';
 export type Platform = 'android' | 'ios';
@@ -51,7 +55,11 @@ const appColumns = {
  */
 @Injectable()
 export class CatalogService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(CONFIG) private readonly config: Config,
+    @Inject(KEY_SAFE) private readonly safe: KeySafe,
+  ) {}
 
   /** The organization's projects by slug; a CI token sees only its own. */
   listProjects(ctx: RequestContext): Promise<ProjectView[]> {
@@ -130,21 +138,50 @@ export class CatalogService {
 
   /**
    * Creates an app with its three environments, each with a `default` channel, in one transaction.
-   * A slug taken in the project, including by a parallel request, is 409.
+   * A slug taken in the project, including by a parallel request, is 409. With a key safe
+   * configured, the app also gets managed signing key `ota-main`, made before the transaction
+   * (503 `key_safe_unavailable` and no app if the key safe can't).
    */
-  createApp(
+  async createApp(
     ctx: RequestContext,
     projectSlug: string,
     input: { name: string; slug: string; framework: Framework; platforms: Platform[] },
   ): Promise<AppView> {
+    const appId = randomUUID();
+    const key = this.config.keySafe
+      ? await prepareManagedKey(
+          this.safe,
+          { id: appId, slug: input.slug, framework: input.framework },
+          DEFAULT_MANAGED_KEY_ID,
+        )
+      : null;
     return onTakenSlug(
       tenantTx(this.db, ctx, async (tx) => {
         const orgId = ctx.org!.id;
         const project = await resolveProject(tx, ctx, projectSlug);
         const [row] = await tx
           .insert(apps)
-          .values({ publicId: newPublicId('app'), orgId, projectId: project.id, ...input })
+          .values({
+            id: appId,
+            publicId: newPublicId('app'),
+            orgId,
+            projectId: project.id,
+            ...input,
+          })
           .returning({ ...appColumns, internalId: apps.id });
+        if (key) {
+          await tx.insert(appKeys).values({
+            publicId: newPublicId('key'),
+            orgId,
+            appId,
+            algorithm: key.algorithm,
+            keyId: DEFAULT_MANAGED_KEY_ID,
+            publicKeyPem: key.publicKeyPem,
+            certificatePem: key.certificatePem,
+            custody: 'managed',
+            createdBy: userIdOf(ctx.principal),
+          });
+        }
         const envs = await tx
           .insert(environments)
           .values(
@@ -172,6 +209,7 @@ export class CatalogService {
           slug: { to: view.slug },
           framework: { to: view.framework },
           platforms: { to: view.platforms },
+          ...(key && { signingKey: { to: `${DEFAULT_MANAGED_KEY_ID} (managed)` } }),
         });
         return view;
       }),

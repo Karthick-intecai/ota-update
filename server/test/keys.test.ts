@@ -98,6 +98,7 @@ describe('registering keys', () => {
       algorithm: 'ed25519',
       keyId: 'main',
       status: 'active',
+      custody: 'customer',
     });
 
     const list = await request(t, KEYS, { cookie: developer.cookie });
@@ -285,6 +286,7 @@ describe('retiring keys', () => {
       algorithm: 'ed25519',
       keyId: 'main',
       status: 'retired',
+      custody: 'customer',
     });
 
     const [listed] = (await (await request(t, KEYS, { cookie: developer.cookie })).json()) as {

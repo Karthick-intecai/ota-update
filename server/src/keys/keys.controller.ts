@@ -5,18 +5,30 @@ import { Ctx, type RequestContext } from '../http/request-context';
 import { ZodPipe } from '../http/zod.pipe';
 import { KeysService, type KeyDetails, type KeyView } from './keys.service';
 
-const registerBody = z.object({
+const keyIdField = z
+  .string()
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
+    'Use 1–64 letters, digits, dots, hyphens and underscores, starting with a letter or digit.',
+  )
+  .default('main');
+
+/** A key the customer holds: its public half (today's body). */
+const customerBody = z.object({
+  custody: z.literal('customer').default('customer'),
   algorithm: z.enum(['ed25519', 'rsa-v1_5-sha256']),
-  keyId: z
-    .string()
-    .regex(
-      /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
-      'Use 1–64 letters, digits, dots, hyphens and underscores, starting with a letter or digit.',
-    )
-    .default('main'),
+  keyId: keyIdField,
   // The 16 KB limit is checked by parsePublicKey, with a key-specific code.
   publicKey: z.string(),
 });
+
+/** A key the key safe makes and holds; the algorithm follows the app's framework. */
+const managedBody = z.strictObject({
+  custody: z.literal('managed'),
+  keyId: keyIdField,
+});
+
+const registerBody = z.union([managedBody, customerBody]);
 
 /**
  * An app's public signing keys (spec 5.6). Registering and retiring need `key.write` (admin and
@@ -26,7 +38,11 @@ const registerBody = z.object({
 export class KeysController {
   constructor(@Inject(KeysService) private readonly keys: KeysService) {}
 
-  /** `{ id, algorithm, keyId, status: 'active' }`; a private key is 422 `private_key_rejected`. */
+  /**
+   * `{ id, algorithm, keyId, status: 'active', custody }`. With `custody: 'managed'` the key safe
+   * makes the key (503 `key_safe_unavailable` if it can't); otherwise registers a public key, and a
+   * private key is 422 `private_key_rejected`.
+   */
   @Post()
   @HttpCode(201)
   @Requires('key.write')
@@ -36,6 +52,8 @@ export class KeysController {
     @Param('app') app: string,
     @Body(new ZodPipe(registerBody)) body: z.infer<typeof registerBody>,
   ): Promise<KeyView> {
+    if (body.custody === 'managed')
+      return this.keys.createManaged(ctx, { project, app }, body.keyId);
     return this.keys.register(ctx, { project, app }, body);
   }
 

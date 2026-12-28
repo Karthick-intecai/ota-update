@@ -212,6 +212,10 @@ export const appKeys = pgTable(
     algorithm: text('algorithm').notNull(),
     keyId: text('key_id').notNull(),
     publicKeyPem: text('public_key_pem').notNull(),
+    /** `managed`: held by the key safe, which signs; `customer`: the customer holds the private key. */
+    custody: text('custody').notNull().default('customer'),
+    /** Expo managed keys: the self-signed code-signing certificate (public). */
+    certificatePem: text('certificate_pem'),
     status: text('status').notNull().default('active'),
     createdBy: text('created_by')
       .notNull()
@@ -228,5 +232,6 @@ export const appKeys = pgTable(
     }).onDelete('cascade'),
     check('app_keys_algorithm_check', sql`${t.algorithm} in ('ed25519', 'rsa-v1_5-sha256')`),
     check('app_keys_status_check', sql`${t.status} in ('active', 'retired')`),
+    check('app_keys_custody_check', sql`${t.custody} in ('managed', 'customer')`),
   ],
 );
