@@ -68,6 +68,17 @@ test('running it again is a no-op that does not throw', async () => {
   expect(rows).toEqual([{ ok: 1 }]);
 });
 
+test('skipMigrations creates roles and an empty database, no migrations (restore path)', async () => {
+  await dropDb();
+  await initDatabase({ ...opts, skipMigrations: true });
+  const tables = await q(
+    urlAs('ota_owner', opts.ownerPassword),
+    "select 1 from information_schema.tables where table_schema in ('public', 'drizzle')",
+  );
+  expect(tables).toEqual([]);
+  await initDatabase(opts); // then the normal init migrates it
+});
+
 test('creates no test database', async () => {
   const rows = await q(superuserUrl, `select 1 from pg_database where datname = '${DB_NAME}_test'`);
   expect(rows).toEqual([]);

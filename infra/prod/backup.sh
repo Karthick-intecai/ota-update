@@ -4,9 +4,12 @@
 # Prints the backup folder. Restore needs the same .env.prod (OTA_SECRET_KEY): keep a copy of it
 # somewhere safe, separately from the backups.
 set -euo pipefail
+# Dumps hold password hashes, emails and sessions: only this user may read them.
+umask 077
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 KEEP=${OTA_BACKUP_KEEP:-7}
 mkdir -p backups
+chmod 700 backups
 dir="backups/$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$dir/files"
 dc exec -T postgres pg_dump -U postgres -Fc ota_server > "$dir/db.dump"

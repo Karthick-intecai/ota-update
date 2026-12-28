@@ -4,7 +4,9 @@
  * Idempotent: a re-run updates role passwords and applies only new migrations. No test database.
  *
  * Env: POSTGRES_SUPERUSER_URL (a maintenance database, e.g. `postgres`), OTA_OWNER_PASSWORD,
- * OTA_APP_PASSWORD, and OTA_DATABASE (default `ota_server`).
+ * OTA_APP_PASSWORD, and OTA_DATABASE (default `ota_server`). OTA_INIT_SKIP_MIGRATIONS=1 stops after
+ * the roles and an empty database: infra/prod/restore.sh restores a dump into it, then runs the
+ * normal init so a backup older than the image gets the newer migrations.
  */
 import { runMigrations } from './migrate';
 import { SERVER_DATABASE, setupRoles } from './setup-roles';
@@ -14,6 +16,8 @@ export interface InitOptions {
   database: string;
   ownerPassword: string;
   appPassword: string;
+  /** Roles and the database only (restore path). */
+  skipMigrations?: boolean;
 }
 
 /** ota_owner's URL on `database`, on the superuser URL's host and port. */
@@ -29,7 +33,7 @@ export async function initDatabase(o: InitOptions): Promise<void> {
   await setupRoles(o.superuserUrl, { ownerPassword: o.ownerPassword, appPassword: o.appPassword }, [
     o.database,
   ]);
-  await runMigrations(ownerUrl(o));
+  if (!o.skipMigrations) await runMigrations(ownerUrl(o));
 }
 
 function requiredEnv(name: string): string {
@@ -45,8 +49,11 @@ async function main(): Promise<void> {
     database,
     ownerPassword: requiredEnv('OTA_OWNER_PASSWORD'),
     appPassword: requiredEnv('OTA_APP_PASSWORD'),
+    skipMigrations: process.env.OTA_INIT_SKIP_MIGRATIONS === '1',
   });
-  console.log(`✓ database ${database}: roles ready, migrations applied`);
+  const done =
+    process.env.OTA_INIT_SKIP_MIGRATIONS === '1' ? 'no migrations (restore)' : 'migrations applied';
+  console.log(`✓ database ${database}: roles ready, ${done}`);
 }
 
 if (require.main === module) {

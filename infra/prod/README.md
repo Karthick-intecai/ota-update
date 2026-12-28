@@ -27,8 +27,9 @@ infra/prod/up.sh             # setup if needed, build, start, wait until healthy
 infra/prod/smoke.sh          # checks through Caddy by host name; exit 0 = healthy
 infra/prod/down.sh           # stop (keeps data); down.sh -v also deletes the volumes
 infra/prod/backup.sh         # pg_dump + release files → infra/prod/backups/<UTC>/ (keeps 7)
-infra/prod/restore.sh <dir>  # restore a backup into a stack with empty volumes
+infra/prod/restore.sh <dir>  # restore a backup into empty volumes (refuses a stack with data; --force)
 infra/prod/restore-test.sh   # seed → backup → restore into a throwaway stack → check → remove it
+infra/prod/restore-safety-test.sh # old backup on a fresh machine, refusal over data, private files
 infra/prod/check-images.sh   # images: non-root, no secrets in history, bsdiff, files present
 infra/prod/emulator-proof.sh # the React Native device run (R0–R4) against this stack
 docker compose -p ota-prod --env-file infra/prod/.env.prod -f infra/prod/compose.yml logs -f server
@@ -51,10 +52,19 @@ image has the API URL built in, so it is rebuilt when the domain changes.
 ## Backups
 
 `backup.sh` writes `db.dump` (`pg_dump -Fc`), `files/` (the bucket, copied with rclone) and
-`manifest.json` (time, sizes, file count, migration level). `restore.sh` brings up storage and
-Postgres, runs `db-init`, restores the dump over it (`pg_restore --clean`), copies the files back,
-then starts the rest. `restore-test.sh` proves the round trip on a throwaway stack
-(`api.ota-restore.localhost:8090`) and deletes it afterwards.
+`manifest.json` (time, sizes, file count, migration level), readable only by you (`backups/` is
+700, files 600). Keeps the newest 7.
+
+`restore.sh` is for empty volumes: a fresh machine (copy the old `.env.prod` in first) or a
+throwaway stack. It builds the images, recreates `s3.json`, creates the roles and an empty
+database, restores the dump, then runs the normal `db-init`, so a backup older than the code ends
+at the code's migration level. It refuses a stack that already holds data unless you pass
+`--force`.
+
+`restore-test.sh` proves the round trip on a throwaway stack (`api.ota-restore.localhost:8090`)
+and deletes it afterwards. It seeds a test account into the stack it backs up, so run it locally,
+not against the live VM, until 7b adds a seed-free mode. `restore-safety-test.sh` covers an old
+backup on a fresh machine, the refusal, and file permissions, on its own throwaway stack.
 
 ## What changes in 7b (the VM)
 
@@ -65,6 +75,9 @@ then starts the rest. `restore-test.sh` proves the round trip on a throwaway sta
 - Client IPs: behind Cloudflare, Caddy passes `CF-Connecting-IP` so rate limits see real clients
   (locally, Docker Desktop shows every client as its gateway; accepted).
 - Real email: `SMTP_URL` to the provider instead of Mailpit.
-- Backups: `backup.sh` from cron, plus a copy off the VM (Cloudflare R2); restore-test monthly.
+- Backups: `backup.sh` from cron, plus a copy off the VM (Cloudflare R2). A restore test that
+  needs no seed account (latest backup → throwaway stack), so it can run regularly on the VM.
+- `smoke.sh`, `restore-test.sh` and `emulator-proof.sh` reach the stack as `*.ota.localhost`; on the
+  VM they must connect to `127.0.0.1` with the real host names (`curl --connect-to`).
 - An external uptime checker and status page on `https://api.<domain>/health/ready`.
 - The emulator route (`http://localhost`) is local only.

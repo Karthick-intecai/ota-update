@@ -31,7 +31,7 @@ trap teardown EXIT
 OTA_ENV_FILE="$RENV" bash "$HERE/down.sh" -v >/dev/null 2>&1 || true
 
 echo "== restore into ota-restore"
-OTA_ENV_FILE="$RENV" bash "$HERE/restore.sh" "$BACKUP"
+OTA_RESTORE_NO_BUILD=1 OTA_ENV_FILE="$RENV" bash "$HERE/restore.sh" "$BACKUP"
 
 echo "== checks"
 API=http://api.ota-restore.localhost:8090
