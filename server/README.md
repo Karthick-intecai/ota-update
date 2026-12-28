@@ -183,25 +183,17 @@ client ID and secret are set in `infra/.env`.
 2. **Verify:** open the "Verify your email address" message in Mailpit and click the link. It lands
    on `/verify-email?verified=1`, which says the email is verified.
 3. **Sign in** at `/sign-in`. You land on `/`.
-4. **Turn on two-factor.** No page does this yet. Sign in with curl, then enable it and confirm the
-   first code within 15 minutes of that sign-in:
-
-   ```sh
-   jar=$(mktemp)
-   H=(-H 'Origin: http://localhost:3000' -H 'content-type: application/json')
-   curl -s -c "$jar" "${H[@]}" -d '{"email":"you@example.com","password":"your password"}' \
-     http://localhost:4000/api/auth/sign-in/email
-   curl -s -b "$jar" "${H[@]}" -d '{"password":"your password"}' \
-     http://localhost:4000/api/auth/two-factor/enable
-   # → {"totpURI":"otpauth://totp/OTA:…?secret=…","backupCodes":[…10 codes…]}
-   # Add the totpURI to an authenticator app (or: oathtool --totp -b <secret>), then:
-   curl -s -b "$jar" "${H[@]}" -d '{"code":"123456"}' \
-     http://localhost:4000/api/auth/two-factor/verify-totp
-   ```
-
+4. **Turn on two-factor.** After the first sign-in, `/setup-2fa` asks "Protect your account
+   with two-factor authentication". Click **Set up now** (or **Skip for now**: a banner "Two-factor
+   authentication is off." then stays on every page until it's on). On `/account/security`:
+   scan the QR code with an authenticator app (or `oathtool --totp -b <key shown>`), enter the code,
+   save the 10 backup codes, tick "I saved these codes" and click Finish: the status says **On**.
 5. **Sign out** (clear the site's cookies for localhost, or `POST /api/auth/sign-out` with the
    browser's cookie), then **sign in again**. Sign-in goes to `/two-factor`. Enter the
    authenticator code: you land on `/`. A wrong code shows "Invalid code" and stays.
+   **Trust this device:** sign out, sign in, tick "Trust this device for 30 days" with the code;
+   sign out and in again: no code is asked. On `/account/security`, "Forget trusted devices" says
+   "Forgot 1 device." and the next sign-in asks for the code again.
 6. **Backup code:** sign out and in again, then on `/two-factor` click "Use a backup code" and
    enter one of the codes from step 4. You land on `/`.
 7. **Create an organization** at `/welcome`. The slug `api` shows "This slug is reserved."; a free
@@ -220,7 +212,11 @@ client ID and secret are set in `infra/.env`.
    click Deny: "Denied. The terminal will not be signed in." `POST /v1/device/token` with that
    `device_code` answers 400 `{"error":"access_denied"}`, and Approve on the same link now says
    "No such code, or it has expired or been used."
-10. **Server down:** stop the server (leave the dashboard running). On `/two-factor` enter any
+10. **Require 2FA for the organization:** as the owner (2FA on), on Team tick "Require two-factor
+    authentication for all members". Invite a second user without 2FA: their org pages show "<Org>
+    requires two-factor authentication…" with "Set up two-factor", and `ota release` with their CLI
+    token prints the same message with the link. After they set up 2FA, the pages open.
+11. **Server down:** stop the server (leave the dashboard running). On `/two-factor` enter any
     6-digit code and click Verify, and on `/sign-in` submit an email and password. Each page shows
     the browser's network error ("Failed to fetch" in Chrome) and its button can be pressed again.
 
