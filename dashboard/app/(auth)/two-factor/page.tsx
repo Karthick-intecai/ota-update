@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { errorText } from '../../../lib/api';
 import { authClient } from '../../../lib/auth-client';
+import { safeNext } from '../../../lib/session';
 
 /**
  * The second step of a sign-in for a user with two-factor on: reached from password sign-in on
@@ -17,6 +18,7 @@ export default function TwoFactorPage() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [trust, setTrust] = useState(false);
 
   function switchMethod() {
     setBackup(!backup);
@@ -28,13 +30,13 @@ export default function TwoFactorPage() {
     event.preventDefault();
     setError(undefined);
     setBusy(true);
-    const body = { code: code.trim() };
+    const body = trust ? { code: code.trim(), trustDevice: true } : { code: code.trim() };
     try {
       const { error } = backup
         ? await authClient.twoFactor.verifyBackupCode(body)
         : await authClient.twoFactor.verifyTotp(body);
       if (error) setError(errorText(error));
-      else router.push('/');
+      else router.push(safeNext(new URLSearchParams(window.location.search).get('next')));
     } catch (e) {
       // No HTTP answer at all (server down, network, CORS): the client rejects.
       setError(errorText(e));
@@ -77,6 +79,12 @@ export default function TwoFactorPage() {
               <small id="code-hint">The 6-digit code from your authenticator app.</small>
             </>
           )}
+        </p>
+        <p>
+          <label>
+            <input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} />{' '}
+            Trust this device for 30 days
+          </label>
         </p>
         {error && <p role="alert">{error}</p>}
         <button type="submit" disabled={busy}>

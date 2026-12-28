@@ -59,7 +59,10 @@ export default function SignInPage() {
       }
       // With two-factor on, there is no session yet: the code is asked on /two-factor.
       const needsCode = !!data && 'twoFactorRedirect' in data && data.twoFactorRedirect === true;
-      router.push(needsCode ? '/two-factor' : nextPath());
+      const next = nextPath();
+      const codePage =
+        next === '/' ? '/two-factor' : `/two-factor?next=${encodeURIComponent(next)}`;
+      router.push(needsCode ? codePage : next);
     } catch (e) {
       // No HTTP answer at all (server down, network, CORS): the client rejects.
       setError(errorText(e));

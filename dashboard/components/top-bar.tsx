@@ -73,6 +73,7 @@ export function TopBar() {
         <div className="ml-auto flex items-center gap-4">
           <Link href={`/o/${org}/settings/team`}>Team</Link>
           {project && <Link href={`/o/${org}/p/${project}/settings`}>CI tokens</Link>}
+          <Link href="/account/security">Account</Link>
           <span className="text-zinc-600" title={me.user.email}>
             {me.user.name || me.user.email}
           </span>
