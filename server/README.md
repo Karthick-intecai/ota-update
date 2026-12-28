@@ -295,7 +295,7 @@ OpenBao here runs in dev mode (in-memory, unsealed, root token): keys are lost w
 restarts. Production OpenBao (storage, unsealing, backups) comes with build 7b.
 
 **The API's token needs only this policy** (`KEY_SAFE_POLICY` in `src/keys/key-safe.ts`); with it,
-mount transit once as an operator (`bao secrets enable transit`), since the API can't:
+mount transit once as an operator (`bao secrets enable transit`), since the API can't (the production stack's `infra/prod/bao-init.sh` does all of this):
 
 ```hcl
 path "transit/keys/app-*" {

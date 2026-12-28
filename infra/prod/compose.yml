@@ -15,6 +15,7 @@ networks:
 volumes:
   pg:
   s3:
+  openbao:
 
 services:
   caddy:
@@ -54,12 +55,18 @@ services:
       S3_BUCKET: ota-artifacts
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      # Managed signing. Empty token (before infra/prod/bao-init.sh): no managed keys, the old way.
+      OTA_KEY_SAFE_URL: http://openbao:8200
+      OTA_KEY_SAFE_TOKEN: ${OTA_KEY_SAFE_TOKEN:-}
     depends_on:
       db-init: { condition: service_completed_successfully }
       s3-init: { condition: service_completed_successfully }
+      openbao: { condition: service_healthy }
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      # Ready, or failing only because the key safe is sealed: the stack stays up (phones, sign-in,
+      # own-key releases work) and readiness tells the uptime check to alert until unseal.sh.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(async r=>{const b=await r.json();process.exit(r.ok||(b.failing||[]).join()==='key_safe'?0:1)},()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -123,6 +130,24 @@ services:
       s3: { condition: service_healthy }
     entrypoint: ["/bin/sh", "-c", "echo 's3.bucket.create -name ota-artifacts' | weed shell -master=s3:9333; echo 's3.bucket.list' | weed shell -master=s3:9333 | grep -q ota-artifacts"]
     restart: "no"
+
+  # Key safe for managed signing: keys on disk (volume openbao), sealed after every start until
+  # infra/prod/unseal.sh. First start: infra/prod/bao-init.sh. No host port.
+  openbao:
+    image: openbao/openbao:2.7.4
+    command: ["server", "-config=/openbao/config/config.hcl"]
+    environment:
+      BAO_ADDR: http://127.0.0.1:8200
+    volumes:
+      - openbao:/openbao/file
+      - ./openbao/config.hcl:/openbao/config/config.hcl:ro
+    restart: unless-stopped
+    healthcheck:
+      # Running counts as healthy, sealed or not: unseal state is reported by the API's readiness.
+      test: ["CMD-SHELL", "wget -qO- 'http://127.0.0.1:8200/v1/sys/health?sealedcode=200&uninitcode=200' >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   # Local only (profile local-mail, enabled by up.sh while SMTP_URL points here): catches sign-up
   # and reset emails. UI/API on 127.0.0.1 only. The VM sends real email (SMTP_URL).

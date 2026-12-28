@@ -17,3 +17,9 @@ cat <<URLS
 URLS
 case ",$COMPOSE_PROFILES," in *,local-mail,*) echo "  mail       http://127.0.0.1:${OTA_MAIL_UI_PORT:-8026}" ;; esac
 case ",$COMPOSE_PROFILES," in *,tunnel,*) echo "  tunnel     on (Cloudflare serves https for the names above)" ;; esac
+case "$(bao_state)" in
+  uninitialized) echo "  key safe   not initialized: run infra/prod/bao-init.sh (once)" ;;
+  sealed) echo "  key safe   SEALED: run infra/prod/unseal.sh (managed releases fail until then)" ;;
+  ok) echo "  key safe   unsealed" ;;
+  *) echo "  key safe   not answering: docker compose logs openbao" ;;
+esac

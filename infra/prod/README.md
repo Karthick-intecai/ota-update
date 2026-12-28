@@ -62,6 +62,24 @@ from anywhere else the header is ignored. The API sees Caddy's decision in `X-Fo
 Public URLs come from `OTA_DOMAIN`, `OTA_PUBLIC_SCHEME` and `OTA_PUBLIC_PORT_SUFFIX`. The dashboard
 image has the API URL built in, so it is rebuilt when the domain changes.
 
+## Key safe (OpenBao)
+
+`openbao` keeps managed signing keys on disk (volume `openbao`, Raft storage) and is **sealed after
+every start**. No host port; only the API reaches it.
+
+- **First time:** `infra/prod/bao-init.sh`, at a terminal. It shows 3 unseal key shares and the
+  root token once (never written anywhere). Store the shares offline (password manager, paper,
+  ideally apart), then type `stored`. It unseals, mounts transit, creates the `ota-server` token
+  (create/read/sign `app-*` keys only) and the `ota-backup` token (Raft snapshots only), writes both
+  to `.env.prod`, revokes the root token and restarts the API.
+- **After a restart** (VM reboot, deploy, `docker compose restart`): `infra/prod/unseal.sh` asks for
+  2 of the 3 shares, hidden. Until then `/health/ready` answers 503 with
+  `"failing":["key_safe"],"keySafe":"sealed"`, managed releases and new managed apps get 503
+  `key_safe_unavailable` (never unsigned), and everything else keeps working: phones, sign-in,
+  own-key releases. `up.sh` prints the key safe state.
+- **Lose 2 of the 3 shares and every managed key is gone**: apps move to new keys with
+  `ota recovery rotate` (recovery keys) or a store build.
+
 ## Backups
 
 `backup.sh` writes `db.dump` (`pg_dump -Fc`), `files/` (the bucket, copied with rclone) and
