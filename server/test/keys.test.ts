@@ -107,6 +107,7 @@ describe('registering keys', () => {
       {
         ...view,
         publicKey: ed25519().publicPem,
+        certificate: null,
         createdAt: expect.any(String),
         retiredAt: null,
       },
