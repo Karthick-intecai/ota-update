@@ -1,0 +1,18 @@
+
+Running 1 test using 1 worker
+
+Wrote /private/var/folders/fs/86_xh27s16b2w_0_tv7rz0gc0000gn/T/ota-dash-e2e-bvbqQD/rn-app/ota.json for react-native app "rn-app" (android).
+Next: `ota keys init` creates the signing key.
+Then put these in android/app/src/main/AndroidManifest.xml, inside <application>:
+And these in ios/<your app>/Info.plist:
+`ota keys init` prints the dev.ota.publicKey / OTAPublicKey value to add.
+Change the channel to "<environment>/<channel>" to follow another channel.
+Wrote keys/ota-main-private.pem (git-ignored; keep it secret and backed up)
+Wrote keys/ota-main-public.pem
+Registered key "main" (ed25519) for rn-app.
+Put the public key in the app (AndroidManifest.xml and Info.plist):
+android: 2 files (2 uploaded), release 4bb1373c-5028-4e2a-9916-6ab06700ce40 (runtime 2.0.0)
+android: 2 files (1 uploaded), release ccd5d631-86e7-4888-9661-b1c0efb00bcc (runtime 2.0.0)
+  ✓  1 e2e/dashboard.spec.ts:81:1 › the dashboard flow, end to end (15.5s)
+
+  1 passed (16.6s)

@@ -10,11 +10,10 @@ import { spawn, execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { API } from '../playwright.config';
+import { API, EVIDENCE_DIR, MAILPIT } from '../playwright.config';
 
 const ROOT = path.resolve(__dirname, '../..');
-const EVID = path.join(ROOT, 'docs/research/poc/phase-2-6-dashboard-e2e');
-const MAILPIT = 'http://localhost:8025';
+const EVID = path.join(ROOT, 'docs/research/poc', EVIDENCE_DIR);
 const OTA = path.join(ROOT, 'cli/dist/index.js');
 const RUNTIME = '2.0.0'; // from the fixture's AndroidManifest meta-data
 
