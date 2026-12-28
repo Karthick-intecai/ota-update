@@ -13,7 +13,10 @@ interface EnvironmentView {
   channels: { name: string }[];
 }
 
-/** Deploys a committed release to a chosen environment / channel at a rollout % (spec §5). */
+/**
+ * Deploys a committed release to a chosen environment / channel at a rollout % (spec §5), or sends
+ * it for approval where the environment needs it.
+ */
 export function DeployDialog({
   appUrl,
   release,
@@ -33,6 +36,7 @@ export function DeployDialog({
   const [rollout, setRollout] = useState(100);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
+  const [queued, setQueued] = useState(false);
   const targetId = useId();
   const rolloutId = useId();
 
@@ -44,15 +48,30 @@ export function DeployDialog({
     setBusy(true);
     setError(undefined);
     try {
-      await api(
+      const res = await api<{ status?: string }>(
         `${appUrl}/environments/${env}/channels/${channel}/deployments/${release.platform}/${encodeURIComponent(release.runtimeVersion)}`,
         { method: 'PUT', body: JSON.stringify({ releaseId: release.id, rolloutPercent: rollout }) },
       );
-      onDone();
+      // Where approval is on, a developer's deploy waits for an owner or admin (release rules).
+      if (res?.status === 'pending_approval') setQueued(true);
+      else onDone();
     } catch (e) {
       setError(e);
       setBusy(false);
     }
+  }
+
+  if (queued) {
+    return (
+      <Modal title={`Deploy ${shortId(release.id)}`} onClose={onDone}>
+        <p className="text-zinc-700">Sent for approval. An owner or admin will review it.</p>
+        <div className="flex justify-end">
+          <Button variant="primary" onClick={onDone}>
+            Close
+          </Button>
+        </div>
+      </Modal>
+    );
   }
 
   return (

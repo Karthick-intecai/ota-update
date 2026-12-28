@@ -52,3 +52,21 @@ export interface AppDeployment {
   rolledBackAt: string | null;
   updatedAt: string;
 }
+
+/** A deployment waiting for an owner or admin to approve it (release rules). */
+export interface DeploymentRequest {
+  id: string;
+  env: string;
+  channel: string;
+  platform: Platform;
+  runtimeVersion: string;
+  releaseId: string;
+  rolloutPercent: number;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'superseded' | 'expired';
+  requestedBy: { kind: 'user' | 'ci'; id: string; name: string };
+  createdAt: string;
+  expiresAt: string;
+  decidedBy: { id: string; name: string } | null;
+  decidedAt: string | null;
+  reason: string | null;
+}

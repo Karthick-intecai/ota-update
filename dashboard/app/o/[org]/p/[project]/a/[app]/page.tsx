@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { DeployDialog } from '../../../../../../../components/deploy-dialog';
 import { DeploymentCard } from '../../../../../../../components/deployment-card';
+import { PendingRequests } from '../../../../../../../components/pending-requests';
 import { ReleaseTable } from '../../../../../../../components/release-table';
 import {
   Button,
@@ -15,7 +16,12 @@ import {
 } from '../../../../../../../components/ui';
 import { api } from '../../../../../../../lib/api';
 import { FRAMEWORK_LABEL, PLATFORM_LABEL } from '../../../../../../../lib/format';
-import type { App, AppDeployment, Release } from '../../../../../../../lib/types';
+import type {
+  App,
+  AppDeployment,
+  DeploymentRequest,
+  Release,
+} from '../../../../../../../lib/types';
 import { isNotFound, useApi } from '../../../../../../../lib/use-api';
 
 interface Page {
@@ -23,7 +29,7 @@ interface Page {
   nextCursor: string | null;
 }
 
-/** `/o/:org/p/:project/a/:app`: deployments panel and releases (spec §5). */
+/** `/o/:org/p/:project/a/:app`: releases waiting for approval, deployments, releases (spec §5). */
 export default function AppPage() {
   const { org, project, app } = useParams<{ org: string; project: string; app: string }>();
   const appUrl = `/v1/orgs/${org}/projects/${project}/apps/${app}`;
@@ -31,6 +37,8 @@ export default function AppPage() {
   const info = useApi<App>(appUrl);
   const first = useApi<Page>(`${appUrl}/releases`);
   const deployments = useApi<AppDeployment[]>(`${appUrl}/deployments`);
+  const requestsUrl = `${appUrl}/deployment-requests`;
+  const requests = useApi<DeploymentRequest[]>(requestsUrl);
   const [deploying, setDeploying] = useState<Release>();
   const [more, setMore] = useState<Release[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -84,6 +92,16 @@ export default function AppPage() {
           App settings
         </Link>
       </div>
+
+      <PendingRequests
+        org={org}
+        requestsUrl={requestsUrl}
+        requests={requests.data}
+        onChanged={() => {
+          requests.refetch();
+          deployments.refetch();
+        }}
+      />
 
       <section aria-labelledby="deployments-h" className="flex flex-col gap-3.5">
         <h2 id="deployments-h" className="text-[17px] font-semibold">
@@ -150,6 +168,7 @@ export default function AppPage() {
           onDone={() => {
             setDeploying(undefined);
             deployments.refetch();
+            requests.refetch();
           }}
         />
       )}
