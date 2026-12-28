@@ -48,6 +48,14 @@ export interface PublishOptions {
   bytes?: Buffer;
   /** Extra asset files (role `asset`, `image/png`). */
   assets?: Buffer[];
+  /** The key to commit with (default `main`). */
+  keyId?: string;
+  /** Commit without signatures (a managed key: the server signs). */
+  unsigned?: boolean;
+  /** Who commits (default: `as`). */
+  commitAs?: Member;
+  /** The commit's expected status (default 200). */
+  expectCommit?: number;
 }
 
 /** Test helpers that drive the release API the way the CLI will (native-v1). */
@@ -92,6 +100,7 @@ export function releaseFlow(t: TestApp) {
     org: ReleaseOrg,
     opts: PublishOptions = {},
   ): Promise<{
+    commit: Response;
     id: string;
     sequence: number;
     launchSha256: string;
@@ -152,17 +161,20 @@ export function releaseFlow(t: TestApp) {
     const description = expo ? expoDescription(facts) : nativeDescription(facts);
     const rollback = expo ? expoRollback(facts) : nativeRollback(facts);
     const committed = await request(t, `${org.appUrl}/releases/${d.id}/commit`, {
-      cookie: as.cookie,
+      cookie: (opts.commitAs ?? as).cookie,
       body: {
-        keyId: 'main',
+        keyId: opts.keyId ?? 'main',
         description: description.toString('base64'),
-        descriptionSignature: org.key.sign(description),
         rollback: rollback.toString('base64'),
-        rollbackSignature: org.key.sign(rollback),
+        ...(!opts.unsigned && {
+          descriptionSignature: org.key.sign(description),
+          rollbackSignature: org.key.sign(rollback),
+        }),
       },
     });
-    expect(committed.status, await committed.clone().text()).toBe(200);
+    expect(committed.status, await committed.clone().text()).toBe(opts.expectCommit ?? 200);
     return {
+      commit: committed,
       id: d.id,
       sequence: d.sequence,
       launchSha256: file.sha256,

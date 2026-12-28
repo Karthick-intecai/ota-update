@@ -45,9 +45,10 @@ const base64 = z
 const commitBody = z.object({
   keyId: z.string().min(1).max(64),
   description: base64,
-  descriptionSignature: base64,
+  // Required for a customer key; left out for a managed key (the key safe signs).
+  descriptionSignature: base64.optional(),
   rollback: base64,
-  rollbackSignature: base64,
+  rollbackSignature: base64.optional(),
 });
 
 const listQuery = pageQuery.extend({
