@@ -280,6 +280,31 @@ const channelRoutes = (env: EnvName): RouteCase[] => [
   },
 ];
 
+/**
+ * The release rules routes of one environment. The PUT writes the environment's default rule, so
+ * the world is unchanged whoever succeeds.
+ */
+const releaseRuleRoutes = (env: EnvName): RouteCase[] => [
+  {
+    method: 'GET',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/rules',
+    path: (w, org) => `${envUrl(w, org, env)}/rules`,
+    permission: 'org.read',
+    env,
+  },
+  {
+    method: 'PUT',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/rules',
+    path: (w, org) => `${envUrl(w, org, env)}/rules`,
+    body: () => ({
+      releaseAccess: env === 'production' ? 'admins' : 'developers',
+      requireApproval: false,
+    }),
+    permission: 'release_rules.manage',
+    env,
+  },
+];
+
 /** The deployment routes of one environment (ROUTES lists them once per environment). */
 const deploymentRoutes = (env: EnvName): RouteCase[] => [
   {
@@ -592,6 +617,9 @@ export const ROUTES: RouteCase[] = [
   ...deploymentRoutes('development'),
   ...deploymentRoutes('staging'),
   ...deploymentRoutes('production'),
+  ...releaseRuleRoutes('development'),
+  ...releaseRuleRoutes('staging'),
+  ...releaseRuleRoutes('production'),
   {
     method: 'POST',
     pattern: '/v1/orgs/:org/projects/:project/apps/:app/keys',
