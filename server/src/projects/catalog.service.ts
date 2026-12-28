@@ -153,6 +153,8 @@ export class CatalogService {
               orgId,
               appId: row!.internalId,
               name,
+              // Today's rule as the starting point: only admins and the owner release to production.
+              releaseAccess: name === 'production' ? 'admins' : 'developers',
             })),
           )
           .returning({ id: environments.id });

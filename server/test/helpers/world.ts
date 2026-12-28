@@ -8,7 +8,9 @@ import {
   apps,
   blobs,
   channels,
+  deploymentRequests,
   deployments,
+  environmentReleasers,
   environments,
   invitations,
   memberships,
@@ -903,6 +905,30 @@ async function seedReleaseRows(orgId: string): Promise<void> {
       runtimeVersion: 'world',
       currentReleaseId: release!.id,
     });
+    // A decided (not pending) request and a picked developer on staging: rows for the snapshot
+    // that never change what the routes under test do.
+    const [developer] = await tx
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(and(eq(memberships.orgId, orgId), eq(memberships.role, 'developer')));
+    await tx.insert(deploymentRequests).values({
+      orgId,
+      channelId: channel!.id,
+      platform: 'android',
+      runtimeVersion: 'world',
+      releaseId: release!.id,
+      rolloutPercent: 100,
+      requestedByUserId: developer!.userId,
+      status: 'rejected',
+      expiresAt: new Date(),
+    });
+    const [staging] = await tx
+      .select({ id: environments.id })
+      .from(environments)
+      .where(and(eq(environments.appId, app!.id), eq(environments.name, 'staging')));
+    await tx
+      .insert(environmentReleasers)
+      .values({ orgId, environmentId: staging!.id, userId: developer!.userId });
     await tx
       .insert(patchJobs)
       .values({ orgId, appId: app!.id, fromSha256: sha('a'), toSha256: sha('b'), status: 'done' });
