@@ -137,6 +137,15 @@ class LaunchDeciderTest {
         assertEquals("dev-1", d.newState.deviceId)
     }
 
+    @Test fun binaryChangeKeepsTheHighestKeySerial() {
+        // A store update must not undo a recovery rotation: the retired key stays refused.
+        val st = state(current = "u1").copy(keySerial = 2, keySerialAppId = "app_test")
+        val d = LaunchDecider.decide(st, "2|1.1", updatesDir) { manifests[it] }
+        assertTrue(d.wipeUpdates)
+        assertEquals(2L, d.newState.keySerial)
+        assertEquals("app_test", d.newState.keySerialAppId)
+    }
+
     @Test fun badIdIsNeverLaunched() {
         install("u2")
         val d = decide(state(current = "u2", bad = setOf("u2")))
