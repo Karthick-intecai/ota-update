@@ -46,7 +46,7 @@ ota release --deploy production              # builds, uploads only new files, s
 | `ota keys init` | Creates `ota.json`'s `signing.keyId` key and registers its public key. |
 | `ota keys list` | The app's keys on the server. |
 | `ota keys rotate --key-id <new>` | New key; future releases sign with it. Ship a store build with the new public key/certificate first. |
-| `ota release [--platform] [--deploy <env>[/<channel>]] [--rollout N] [--message <text>] [--from <dir>]` | Releases every platform (or one). Prints `<platform> <release id>` per release. If any platform fails, nothing is deployed. `--from` uses a finished `expo export` / `react-native bundle` folder. |
+| `ota release [--platform] [--deploy <env>[/<channel>]] [--rollout N] [--message <text>] [--from <dir>] [--runtime-version <v>]` | Releases every platform (or one). Prints `<platform> <release id>` per release. If any platform fails, nothing is deployed. `--from` uses a finished `expo export` / `react-native bundle` folder. `--runtime-version` labels the release for phones on that runtime instead of the project's own (it warns when they differ: only the label changes, so the code must have been built for that runtime). |
 | `ota deploy <release-id> [--env --channel --rollout N]` | Points a channel at a release (platform and runtime come from the release). |
 | `ota rollout <N>` / `ota pause` / `ota resume` / `ota rollback` | Change the current deployment. Flags: `--env` (production), `--channel` (default), `--platform` (all), `--runtime` (the app's). Each prints the deployment after the change. |
 | `ota doctor` | Tool checks, plus project checks inside a folder with `ota.json`. |

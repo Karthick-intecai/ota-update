@@ -44,6 +44,8 @@ export interface AdapterContext {
   exportDir?: string;
   /** Expo: a JSON file to use instead of running `expo config` (OTA_EXPO_CONFIG_FILE). */
   expoConfigFile?: string;
+  /** `ota release --runtime-version`: label the build with this runtime instead of the project's. */
+  runtimeVersion?: string;
 }
 
 export interface FrameworkAdapter {

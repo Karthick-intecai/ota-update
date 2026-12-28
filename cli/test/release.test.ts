@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { ota } from './helpers/cli.js';
@@ -171,5 +173,85 @@ describe('ota release', () => {
     expect(r.code).toBe(0);
     expect(r.err).toMatch(/production\/default android 1\.0\.0: waiting for approval \(request /);
     expect(await deployments(p)).toEqual([]);
+  });
+
+  describe('--runtime-version', () => {
+    const runtimeOf = async (p: TestProject, id: string) =>
+      (
+        await server.call<{ runtimeVersion: string }>('GET', `${appBase(p)}/releases/${id}`, {
+          token: p.token,
+        })
+      ).runtimeVersion;
+
+    test('labels the release with the given runtime and warns when the project says another', async () => {
+      const p = await expoProject();
+      const r = await ota(['release', '--from', 'dist', '--runtime-version', '0.9.0'], {
+        cwd: p.dir,
+        env: p.env,
+      });
+      expect(r.code, r.err).toBe(0);
+      expect(await runtimeOf(p, r.out.trim().split(' ')[1]!)).toBe('0.9.0');
+      expect(r.err).toMatch(/runtime 0\.9\.0/);
+      expect(r.err).toMatch(
+        /android: the project says runtime 1\.0\.0, but this release is for 0\.9\.0\. Make sure this code was built for 0\.9\.0\./,
+      );
+    });
+
+    test('the same value as the project: no warning', async () => {
+      const p = await expoProject();
+      const r = await ota(['release', '--from', 'dist', '--runtime-version', '1.0.0'], {
+        cwd: p.dir,
+        env: p.env,
+      });
+      expect(r.code, r.err).toBe(0);
+      expect(r.err).not.toMatch(/the project says/);
+    });
+
+    test('expo: works where the project uses a runtime policy the CLI cannot read', async () => {
+      const p = await expoProject();
+      writeFileSync(
+        path.join(p.dir, 'expo-config.json'),
+        JSON.stringify({
+          name: 'F',
+          slug: 'f',
+          version: '1.0.3',
+          runtimeVersion: { policy: 'appVersion' },
+        }),
+      );
+      expect((await ota(['release', '--from', 'dist'], { cwd: p.dir, env: p.env })).code).toBe(1);
+      const r = await ota(['release', '--from', 'dist', '--runtime-version', '1.0.3'], {
+        cwd: p.dir,
+        env: p.env,
+      });
+      expect(r.code, r.err).toBe(0);
+      expect(await runtimeOf(p, r.out.trim().split(' ')[1]!)).toBe('1.0.3');
+      expect(r.err).not.toMatch(/the project says/);
+    });
+
+    test('react-native: overrides the AndroidManifest runtime', async () => {
+      const p = await makeProject(server, 'react-native');
+      await ota(['keys', 'init'], { cwd: p.dir, env: p.env });
+      const r = await ota(['release', '--from', 'bundle-android', '--runtime-version', '1.9.0'], {
+        cwd: p.dir,
+        env: p.env,
+      });
+      expect(r.code, r.err).toBe(0);
+      expect(await runtimeOf(p, r.out.trim().split(' ')[1]!)).toBe('1.9.0');
+      expect(r.err).toMatch(/the project says runtime 2\.0\.0, but this release is for 1\.9\.0/);
+    });
+
+    test.each([[''], ['   '], ['a'.repeat(256)]])(
+      'refuses %j before building anything',
+      async (value) => {
+        const p = await expoProject();
+        const r = await ota(['release', '--from', 'dist', '--runtime-version', value], {
+          cwd: p.dir,
+          env: p.env,
+        });
+        expect(r.code).toBe(1);
+        expect(r.err).toMatch(/--runtime-version/);
+        expect(r.out).toBe('');
+      },
+    );
   });
 });
