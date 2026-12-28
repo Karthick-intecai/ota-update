@@ -150,10 +150,17 @@ describe('secureCookies', () => {
     expect(loadConfig(envWith({ OTA_PUBLIC_URL: 'https://ota.example' })).secureCookies).toBe(true);
   });
 
-  test('is true for a host that only starts with "localhost"', () => {
-    expect(loadConfig(envWith({ OTA_PUBLIC_URL: 'http://localhost.example' })).secureCookies).toBe(
-      true,
-    );
+  test('follows the scheme: plain http is never secure, whatever the host', () => {
+    for (const url of [
+      'http://api.ota.localhost:8080',
+      'http://localhost.example',
+      'http://10.0.2.2',
+    ]) {
+      expect(loadConfig(envWith({ OTA_PUBLIC_URL: url })).secureCookies).toBe(false);
+    }
+    expect(
+      loadConfig(envWith({ OTA_PUBLIC_URL: 'https://api.thedev.dpdns.org' })).secureCookies,
+    ).toBe(true);
   });
 });
 
@@ -204,12 +211,24 @@ describe('S3 storage', () => {
     );
     expect(config.s3).toEqual({
       endpoint: 'http://127.0.0.1:8333',
+      publicEndpoint: 'http://127.0.0.1:8333',
       bucket: 'b',
       accessKeyId: 'k',
       secretAccessKey: 's',
       region: 'us-east-1',
       forcePathStyle: true,
     });
+  });
+
+  test('S3_PUBLIC_ENDPOINT sets the presigning endpoint only', () => {
+    const c = loadConfig(
+      envWith({
+        S3_ENDPOINT: 'http://s3:8333',
+        S3_PUBLIC_ENDPOINT: 'http://s3.ota.localhost:8080',
+      }),
+    );
+    expect(c.s3.endpoint).toBe('http://s3:8333');
+    expect(c.s3.publicEndpoint).toBe('http://s3.ota.localhost:8080');
   });
 
   test('S3_FORCE_PATH_STYLE=false turns path style off', () => {
