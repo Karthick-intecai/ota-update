@@ -22,8 +22,17 @@ class UpdateCheckerTest {
     private val bundle = "bundle-v2".toByteArray()
     private val store get() = StateStore(tmp.root)
 
-    private fun checker(channel: String = "production"): UpdateChecker {
-        val config = OtaConfig(server.base(), "app_test", channel, "1.0.0", TestSigner.publicKey)
+    private val holder1 = TestKey()
+    private val holder2 = TestKey()
+    private val newKey = TestKey()
+
+    private fun checker(
+        channel: String = "production",
+        runtime: String = "1.0.0",
+        recoveryKeys: List<ByteArray> = emptyList(),
+        publicKey: ByteArray? = TestSigner.publicKey,
+    ): UpdateChecker {
+        val config = OtaConfig(server.base(), "app_test", channel, runtime, publicKey, recoveryKeys = recoveryKeys)
         val fetcher = UrlConnectionFetcher()
         return UpdateChecker(config, store, UpdateDownloader(fetcher, tmp.root), fetcher, BouncyCastleEd25519)
     }
@@ -261,5 +270,101 @@ class UpdateCheckerTest {
         server.enqueue(bytesResponse(bundle))
         checker().checkAndInstall("u1")
         assertEquals(listOf("u0", "u1", "u2"), File(tmp.root, "updates").list()!!.sorted())
+    }
+
+    // Recovery keys
+
+    private val recovery get() = listOf(holder1.raw, holder2.raw)
+
+    private fun certified(
+        serial: Long,
+        by: TestKey = holder2,
+        key: TestKey = newKey,
+        sequence: Long = 5,
+        runtime: String = "1.0.0",
+    ): MockResponse {
+        val p = payload(sequence = sequence, runtime = runtime)
+        return TestSigner.envelope("release", p, key.sign(p), keyCertificate(by, key.raw, serial))
+    }
+
+    @Test fun aCertifiedKeyVerifiesTheReleaseAndItsSerialIsStored() {
+        server.enqueue(certified(serial = 2))
+        server.enqueue(bytesResponse(bundle))
+        assertEquals(CheckResult.Installed("u2"), checker(recoveryKeys = recovery).checkAndInstall(null))
+        assertEquals(2L, store.read().keySerial)
+        assertEquals("app_test", store.read().keySerialAppId)
+    }
+
+    @Test fun afterSerial2TheEmbeddedKeyIsRefused() {
+        store.write(EngineState.EMPTY.copy(keySerial = 2, keySerialAppId = "app_test"))
+        server.enqueue(TestSigner.envelope("release", payload()))
+        val r = checker(recoveryKeys = recovery).checkAndInstall(null)
+        assertTrue(r.toString(), r is CheckResult.Rejected)
+        assertNull(store.read().current)
+    }
+
+    @Test fun theEmbeddedKeyWorksWhileTheStoredSerialIsAtMost1() {
+        store.write(EngineState.EMPTY.copy(keySerial = 1, keySerialAppId = "app_test"))
+        server.enqueue(TestSigner.envelope("release", payload()))
+        server.enqueue(bytesResponse(bundle))
+        assertEquals(CheckResult.Installed("u2"), checker(recoveryKeys = recovery).checkAndInstall(null))
+    }
+
+    @Test fun aSerialBelowTheStoredOneIsRefused() {
+        store.write(EngineState.EMPTY.copy(keySerial = 3, keySerialAppId = "app_test"))
+        server.enqueue(certified(serial = 2))
+        assertTrue(checker(recoveryKeys = recovery).checkAndInstall(null) is CheckResult.Rejected)
+        assertEquals(3L, store.read().keySerial)
+    }
+
+    @Test fun aCertificateByAnUnknownKeyIsRefused() {
+        server.enqueue(certified(serial = 2, by = TestKey()))
+        assertTrue(checker(recoveryKeys = recovery).checkAndInstall(null) is CheckResult.Rejected)
+        assertEquals(0L, store.read().keySerial)
+    }
+
+    @Test fun aReleaseNotSignedByTheCertifiedKeyIsRefused() {
+        val p = payload()
+        server.enqueue(TestSigner.envelope("release", p, TestSigner.sign(p), keyCertificate(holder1, newKey.raw, 2)))
+        assertTrue(checker(recoveryKeys = recovery).checkAndInstall(null) is CheckResult.Rejected)
+        assertEquals(0L, store.read().keySerial)
+    }
+
+    @Test fun theSerialSurvivesARuntimeChange() {
+        store.write(EngineState.EMPTY.copy(keySerial = 2, keySerialAppId = "app_test", sequenceScope = "app_test\n1.0.0"))
+        server.enqueue(TestSigner.envelope("release", payload(runtime = "2.0.0")))
+        assertTrue(checker(runtime = "2.0.0", recoveryKeys = recovery).checkAndInstall(null) is CheckResult.Rejected)
+        server.enqueue(certified(serial = 2, runtime = "2.0.0"))
+        server.enqueue(bytesResponse(bundle))
+        assertEquals(CheckResult.Installed("u2"), checker(runtime = "2.0.0", recoveryKeys = recovery).checkAndInstall(null))
+    }
+
+    @Test fun anotherAppsSerialDoesNotCount() {
+        store.write(EngineState.EMPTY.copy(keySerial = 9, keySerialAppId = "app_other"))
+        server.enqueue(TestSigner.envelope("release", payload()))
+        server.enqueue(bytesResponse(bundle))
+        assertEquals(CheckResult.Installed("u2"), checker(recoveryKeys = recovery).checkAndInstall(null))
+    }
+
+    @Test fun noEmbeddedKeyAndNoCertificateIsRefused() {
+        server.enqueue(TestSigner.envelope("release", payload()))
+        val r = checker(recoveryKeys = recovery, publicKey = null).checkAndInstall(null)
+        assertTrue(r is CheckResult.Rejected)
+    }
+
+    @Test fun aRollbackIsVerifiedWithTheCertifiedKey() {
+        store.write(seen(5).copy(current = "u1", lastGood = "u1"))
+        val p = TestSigner.rollbackJson(sequence = 6)
+        server.enqueue(TestSigner.envelope("rollback", p, newKey.sign(p), keyCertificate(holder1, newKey.raw, 2)))
+        assertEquals(CheckResult.RolledBack, checker(recoveryKeys = recovery, publicKey = null).checkAndInstall("u1"))
+        assertEquals(2L, store.read().keySerial)
+    }
+
+    @Test fun anAppWithoutRecoveryKeysIgnoresKeyCertificate() {
+        val p = payload()
+        server.enqueue(TestSigner.envelope("release", p, TestSigner.sign(p), "garbage".toByteArray() to ByteArray(64)))
+        server.enqueue(bytesResponse(bundle))
+        assertEquals(CheckResult.Installed("u2"), checker().checkAndInstall(null))
+        assertEquals(0L, store.read().keySerial)
     }
 }

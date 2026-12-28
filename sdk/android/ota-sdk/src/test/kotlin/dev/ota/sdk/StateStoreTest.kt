@@ -45,6 +45,8 @@ class StateStoreTest {
                 highestSequence = 7L,
                 sequenceScope = "app_test\n1.0.0",
                 binaryId = "1|1.0",
+                keySerial = 3L,
+                keySerialAppId = "app_test",
             )
         store().write(s)
         assertEquals(s, store().read())
@@ -79,5 +81,16 @@ class StateStoreTest {
     @Test fun writtenStateCarriesVersion2() {
         store().write(EngineState.EMPTY.copy(current = "u1"))
         assertEquals(2, org.json.JSONObject(java.io.File(tmp.root, "state.json").readText()).getInt("version"))
+    }
+
+    @Test fun stateWrittenBeforeKeySerialsReadsSerialZero() {
+        java.io.File(tmp.root, "state.json").writeText(
+            """{"current":"u1","lastGood":"u1","pending":null,"badIds":[],"rolledBackSequence":null,""" +
+                """"binaryId":"b","deviceId":"d","highestSequence":4,"sequenceScope":"s","version":2}""",
+        )
+        val s = store().read()
+        assertEquals("u1", s.current)
+        assertEquals(0L, s.keySerial)
+        assertEquals(null, s.keySerialAppId)
     }
 }

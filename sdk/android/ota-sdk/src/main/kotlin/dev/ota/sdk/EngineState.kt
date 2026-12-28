@@ -23,6 +23,9 @@ data class EngineState(
     val highestSequence: Long = 0,
     /** `"<appId>\n<runtimeVersion>"` the sequence numbers belong to; a change resets them. */
     val sequenceScope: String? = null,
+    /** Recovery keys: the highest key serial accepted for [keySerialAppId] (kept across runtime versions). */
+    val keySerial: Long = 0,
+    val keySerialAppId: String? = null,
 ) {
     companion object {
         val EMPTY = EngineState(null, null, null, emptySet(), null, null)

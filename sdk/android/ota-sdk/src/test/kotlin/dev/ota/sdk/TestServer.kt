@@ -75,6 +75,7 @@ object TestSigner {
         kind: String,
         payload: ByteArray,
         signature: ByteArray = sign(payload),
+        keyCertificate: Pair<ByteArray, ByteArray>? = null,
     ): MockResponse {
         val b64 = Base64.getEncoder()
         val body =
@@ -83,6 +84,14 @@ object TestSigner {
                 .put("payload", b64.encodeToString(payload))
                 .put("signature", b64.encodeToString(signature))
                 .put("keyId", "main")
+        if (keyCertificate != null) {
+            body.put(
+                "keyCertificate",
+                JSONObject()
+                    .put("payload", b64.encodeToString(keyCertificate.first))
+                    .put("signature", b64.encodeToString(keyCertificate.second)),
+            )
+        }
         return MockResponse().setBody(body.toString())
     }
 }
