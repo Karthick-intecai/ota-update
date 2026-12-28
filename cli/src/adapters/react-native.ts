@@ -91,7 +91,8 @@ export const reactNativeAdapter: FrameworkAdapter = {
   },
 
   async build(ctx, platform) {
-    const runtimeVersion = await reactNativeAdapter.runtimeVersion(ctx, platform);
+    const runtimeVersion =
+      ctx.runtimeVersion ?? (await reactNativeAdapter.runtimeVersion(ctx, platform));
     if (ctx.exportDir)
       return {
         platform,

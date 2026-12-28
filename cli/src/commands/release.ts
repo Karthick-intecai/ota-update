@@ -14,6 +14,7 @@ interface ReleaseOpts {
   rollout?: string;
   message?: string;
   from?: string;
+  runtimeVersion?: string;
 }
 
 async function release(ctx: Ctx, opts: ReleaseOpts): Promise<number> {
@@ -26,6 +27,14 @@ async function release(ctx: Ctx, opts: ReleaseOpts): Promise<number> {
   if (opts.rollout && !target) throw new CliError('--rollout needs --deploy.');
   if (opts.message !== undefined && opts.message.length > 1000)
     throw new CliError('--message is at most 1000 characters.');
+  const runtime = opts.runtimeVersion;
+  if (
+    runtime !== undefined &&
+    (runtime.trim() !== runtime || runtime.length < 1 || runtime.length > 255)
+  )
+    throw new CliError(
+      '--runtime-version needs 1-255 characters with no spaces at either end (e.g. 1.0.3).',
+    );
 
   const signer = loadSigner(ctx.env, s.config, s.dir);
   let keyId = s.config.signing.keyId;
@@ -36,7 +45,18 @@ async function release(ctx: Ctx, opts: ReleaseOpts): Promise<number> {
   const failed: string[] = [];
   for (const platform of platforms) {
     try {
-      const set = await adapter.build(adapterContext(ctx, s, opts.from), platform);
+      const actx = adapterContext(ctx, s, opts.from);
+      if (runtime !== undefined) {
+        // Only the label changes, not the code: say so when the project disagrees.
+        const own = await adapter.runtimeVersion(actx, platform).catch(() => undefined);
+        if (own !== undefined && own !== runtime)
+          ctx.io.err(
+            `${platform}: the project says runtime ${own}, but this release is for ${runtime}. ` +
+              `Make sure this code was built for ${runtime}.`,
+          );
+        actx.runtimeVersion = runtime;
+      }
+      const set = await adapter.build(actx, platform);
       const r = await publish(s.api, base, adapter, set, keyId, signer, opts.message);
       ctx.io.err(
         `${platform}: ${r.files} files (${r.uploaded} uploaded), release ${r.id} (runtime ${set.runtimeVersion})`,
@@ -82,6 +102,10 @@ export const register: Register = (program, action) => {
     .option('--deploy <env[/channel]>', 'deploy the releases after they all commit')
     .option('--rollout <percent>', 'rollout for --deploy (1-100, default 100)')
     .option('--message <text>', 'a note stored with the release')
+    .option(
+      '--runtime-version <version>',
+      "release for phones with this runtime version instead of the project's own",
+    )
     .option(
       '--from <dir>',
       'use this finished build (expo export / react-native bundle output) instead of building',

@@ -50,7 +50,8 @@ function runtimeOf(cfg: Record<string, unknown>): string {
   if (typeof rt === 'string' && rt.length > 0) return rt;
   throw new CliError(
     'Expo runtimeVersion must be a plain string: set runtimeVersion to a string in app.json / app.config ' +
-      '(e.g. "1.0.0"). Runtime policies like { "policy": "appVersion" } are not supported yet.',
+      '(e.g. "1.0.0"), or pass `ota release --runtime-version <version>`. Runtime policies like ' +
+      '{ "policy": "appVersion" } are not read yet.',
   );
 }
 
@@ -101,7 +102,7 @@ export const expoAdapter: FrameworkAdapter = {
 
   async build(ctx, platform) {
     const cfg = await expoConfig(ctx);
-    const runtimeVersion = runtimeOf(cfg);
+    const runtimeVersion = ctx.runtimeVersion ?? runtimeOf(cfg);
     let exportDir = ctx.exportDir;
     if (!exportDir) {
       exportDir = path.join(await mkdtemp(path.join(tmpdir(), 'ota-expo-export-')), 'dist');
