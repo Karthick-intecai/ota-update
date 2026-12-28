@@ -1,4 +1,4 @@
-import { calls, fail, nav, routes } from './setup-mocks';
+import { calls, fail, ME, nav, routes } from './setup-mocks';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import AppSettings from '../app/o/[org]/p/[project]/a/[app]/settings/page';
@@ -57,6 +57,80 @@ describe('app settings: keys', () => {
       ]),
     );
     await waitFor(() => expect(calls.filter((c) => c.path === KEYS).length).toBe(2));
+  });
+});
+
+describe('app settings: managed keys', () => {
+  const managed = {
+    id: 'key_m',
+    algorithm: 'ed25519',
+    keyId: 'managed',
+    status: 'active',
+    custody: 'managed',
+    publicKey: '-----BEGIN PUBLIC KEY-----\nMCow\n-----END PUBLIC KEY-----\n',
+    certificate: null,
+    createdAt: '2026-12-28T00:00:00Z',
+    retiredAt: null,
+  };
+  const own = { ...managed, id: 'key_1', keyId: 'main', custody: 'customer' };
+
+  beforeEach(() => {
+    nav.params = { org: 'acme', project: 'shop', app: 'rn-app' };
+    routes.set(`GET ${APP_URL}`, APP);
+    routes.set(`GET ${KEYS}`, [managed, own]);
+  });
+
+  test('each key says who holds it; the hint explains both', async () => {
+    render(<AppSettings />);
+    const rows = within(await screen.findByRole('table', { name: 'Signing keys' }));
+    expect(
+      within(rows.getByText('managed').closest('tr')!).getByText('Managed by OTA'),
+    ).toBeDefined();
+    expect(within(rows.getByText('main').closest('tr')!).getByText('Your own key')).toBeDefined();
+    expect(screen.getByText(/OTA’s key safe/)).toBeDefined();
+  });
+
+  test('a managed React Native key offers Copy public key', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(<AppSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy public key of managed' }));
+    expect(writeText).toHaveBeenCalledWith(managed.publicKey);
+    expect(screen.queryByRole('button', { name: 'Copy public key of main' })).toBeNull();
+  });
+
+  test('a managed Expo key offers Download certificate', async () => {
+    routes.set(`GET ${KEYS}`, [
+      { ...managed, algorithm: 'rsa-v1_5-sha256', certificate: '-----BEGIN CERTIFICATE-----\n' },
+    ]);
+    render(<AppSettings />);
+    expect(
+      await screen.findByRole('button', { name: 'Download certificate for managed' }),
+    ).toBeDefined();
+  });
+
+  test('Create managed key… asks for the key ID and posts it with custody managed', async () => {
+    routes.set(`POST ${KEYS}`, { id: 'key_2', keyId: 'k2', custody: 'managed' });
+    render(<AppSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create managed key…' }));
+    fireEvent.change(screen.getByLabelText('Key ID'), { target: { value: 'k2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
+    await waitFor(() =>
+      expect(mutations()).toEqual([
+        { method: 'POST', path: KEYS, body: { keyId: 'k2', custody: 'managed' } },
+      ]),
+    );
+    await waitFor(() => expect(calls.filter((c) => c.path === KEYS).length).toBe(2));
+  });
+
+  test('a developer sees no Create managed key…', async () => {
+    routes.set('GET /v1/me', {
+      ...ME,
+      orgs: [{ slug: 'acme', name: 'Acme', role: 'developer' }],
+    });
+    render(<AppSettings />);
+    await screen.findByRole('table', { name: 'Signing keys' });
+    expect(screen.queryByRole('button', { name: 'Create managed key…' })).toBeNull();
   });
 });
 

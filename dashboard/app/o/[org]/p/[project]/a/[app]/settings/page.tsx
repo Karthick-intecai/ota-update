@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../../../../../../../../components/confirm-dialog';
 import { ReleaseRules } from '../../../../../../../../components/release-rules';
 import {
@@ -12,9 +12,11 @@ import {
   NotFound,
   PageTitle,
   Table,
+  inputClass,
 } from '../../../../../../../../components/ui';
 import { api, API_URL } from '../../../../../../../../lib/api';
 import { timeAgo } from '../../../../../../../../lib/format';
+import { type Me } from '../../../../../../../../lib/session';
 import type { App } from '../../../../../../../../lib/types';
 import { isNotFound, useApi } from '../../../../../../../../lib/use-api';
 
@@ -23,6 +25,11 @@ interface Key {
   algorithm: string;
   keyId: string;
   status: 'active' | 'retired';
+  /** `managed`: OTA's key safe holds it and signs; `customer`: the customer holds the private key. */
+  custody: 'managed' | 'customer';
+  publicKey: string;
+  /** Expo managed keys: the code-signing certificate to build the app with. */
+  certificate: string | null;
   createdAt: string;
   retiredAt: string | null;
 }
@@ -43,7 +50,12 @@ export default function AppSettings() {
   const appUrl = `/v1/orgs/${org}/projects/${project}/apps/${app}`;
   const info = useApi<App>(appUrl);
   const keys = useApi<Key[]>(`${appUrl}/keys`);
+  const me = useApi<Me>('/v1/me');
+  const role = me.data?.orgs.find((o) => o.slug === org)?.role;
+  const canEdit = role === 'owner' || role === 'admin';
   const [retiring, setRetiring] = useState<Key>();
+  const [creating, setCreating] = useState(false);
+  const [newKeyId, setNewKeyId] = useState('');
   const [error, setError] = useState<unknown>();
 
   if (isNotFound(info.error)) return <NotFound />;
@@ -58,6 +70,31 @@ export default function AppSettings() {
     } catch (e) {
       setError(e);
     }
+  }
+
+  async function createManaged(e: FormEvent) {
+    e.preventDefault();
+    setError(undefined);
+    try {
+      await api(`${appUrl}/keys`, {
+        method: 'POST',
+        body: JSON.stringify({ keyId: newKeyId.trim(), custody: 'managed' }),
+      });
+      setCreating(false);
+      setNewKeyId('');
+      keys.refetch();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  function downloadCertificate(k: Key) {
+    const url = URL.createObjectURL(new Blob([k.certificate!], { type: 'application/x-pem-file' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ota-${k.keyId}-certificate.pem`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -91,8 +128,47 @@ export default function AppSettings() {
           Signing keys
         </h2>
         <p className="text-zinc-600">
-          Keys are made with <Code>ota keys init</Code>; the private key never leaves your machine.
+          Keys managed by OTA stay in OTA’s key safe, which signs each release; nobody can download
+          their private key. Your own keys are made with <Code>ota keys rotate --own-key</Code>;
+          their private key never leaves your machine.
         </p>
+        {canEdit && !creating && (
+          <div>
+            <Button onClick={() => setCreating(true)}>Create managed key…</Button>
+          </div>
+        )}
+        {creating && (
+          <Card>
+            <form
+              onSubmit={(e) => void createManaged(e)}
+              className="flex flex-wrap items-end gap-3"
+            >
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="new-key-id" className="font-medium">
+                  Key ID
+                </label>
+                <input
+                  id="new-key-id"
+                  className={inputClass}
+                  value={newKeyId}
+                  required
+                  maxLength={64}
+                  pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
+                  onChange={(e) => setNewKeyId(e.target.value)}
+                />
+              </div>
+              <Button variant="primary" type="submit">
+                Create key
+              </Button>
+              <Button onClick={() => setCreating(false)}>Cancel</Button>
+            </form>
+            <p className="mt-2 text-[13px] text-zinc-600">
+              Apps only accept releases signed with a key they were built with: ship a store build
+              with the new {a?.framework === 'expo' ? 'certificate' : 'public key'} before releasing
+              with it.
+            </p>
+          </Card>
+        )}
         {keys.loading && !keys.data && <Loading />}
         <ErrorText error={keys.error ?? error} />
         {keys.data && (
@@ -102,6 +178,7 @@ export default function AppSettings() {
               <tr>
                 <th scope="col">Key ID</th>
                 <th scope="col">Algorithm</th>
+                <th scope="col">Held by</th>
                 <th scope="col">Status</th>
                 <th scope="col">Added</th>
                 <th scope="col">
@@ -114,9 +191,28 @@ export default function AppSettings() {
                 <tr key={k.id}>
                   <td className="font-mono">{k.keyId}</td>
                   <td>{k.algorithm}</td>
+                  <td>{k.custody === 'managed' ? 'Managed by OTA' : 'Your own key'}</td>
                   <td>{k.status === 'active' ? 'Active' : 'Retired'}</td>
                   <td className="text-zinc-600">{timeAgo(k.createdAt)}</td>
-                  <td>
+                  <td className="flex flex-wrap gap-3">
+                    {k.custody === 'managed' && k.status === 'active' && k.certificate && (
+                      <Button
+                        variant="link"
+                        aria-label={`Download certificate for ${k.keyId}`}
+                        onClick={() => downloadCertificate(k)}
+                      >
+                        Download certificate
+                      </Button>
+                    )}
+                    {k.custody === 'managed' && k.status === 'active' && !k.certificate && (
+                      <Button
+                        variant="link"
+                        aria-label={`Copy public key of ${k.keyId}`}
+                        onClick={() => void navigator.clipboard?.writeText(k.publicKey)}
+                      >
+                        Copy public key
+                      </Button>
+                    )}
                     {k.status === 'active' && (
                       <Button
                         variant="dangerLink"
