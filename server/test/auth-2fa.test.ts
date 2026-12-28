@@ -344,6 +344,44 @@ describe('signing in with two-factor on', () => {
       expect(actions).toContain('two_factor.trusted_devices_forgotten');
     });
 
+    test('a Google sign-in from a trusted browser skips the code', async () => {
+      const { secret, userId } = await twoFactorUser('trust-google@example.com');
+      const { trust } = await trustedSignIn('trust-google@example.com', secret);
+      fake.setNextUser('google', {
+        sub: 'g-trust',
+        email: 'trust-google@example.com',
+        emailVerified: true,
+        name: 'Trusted',
+      });
+      const res = await fetchOAuthCallback(trust);
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).not.toBe(`${t.config.dashboardUrl}/two-factor`);
+      expect(setCookie(res, 'two_factor')).toBe('');
+      const me = await request(t, '/v1/me', { cookie: sessionCookie(res) });
+      expect(await me.json()).toMatchObject({ user: { id: userId } });
+      // Renewed: a fresh trust cookie replaces the one sent.
+      const renewed = setCookie(res, 'trust_device');
+      expect(renewed).not.toBe('');
+      expect(renewed).not.toBe(trust);
+      const last = (await eventsOf(userId)).at(-1);
+      expect([last?.action, last?.details]).toEqual(['signin.succeeded', { method: 'google' }]);
+    });
+
+    test("another user's trust cookie does not skip the code on a Google sign-in", async () => {
+      const a = await twoFactorUser('trust-a@example.com');
+      const { trust } = await trustedSignIn('trust-a@example.com', a.secret);
+      await twoFactorUser('trust-b@example.com');
+      fake.setNextUser('google', {
+        sub: 'g-b',
+        email: 'trust-b@example.com',
+        emailVerified: true,
+        name: 'B',
+      });
+      const res = await fetchOAuthCallback(trust);
+      expect(res.headers.get('location')).toBe(`${t.config.dashboardUrl}/two-factor`);
+      expect(setCookie(res, 'session_token')).toBe('');
+    });
+
     test('generating new backup codes records the event, with no codes in it', async () => {
       const { userId, cookie } = await twoFactorUser('codes-event@example.com');
       const res = await request(t, '/api/auth/two-factor/generate-backup-codes', {
@@ -422,7 +460,7 @@ describe('signing in with two-factor on', () => {
 });
 
 /** Runs the Google redirect flow and returns the raw callback response. */
-async function fetchOAuthCallback(): Promise<Response> {
+async function fetchOAuthCallback(extraCookie?: string): Promise<Response> {
   const start = await request(t, '/api/auth/sign-in/social', {
     body: { provider: 'google', callbackURL: `${t.config.dashboardUrl}/` },
   });
@@ -435,7 +473,8 @@ async function fetchOAuthCallback(): Promise<Response> {
   const callback = new URL(authorizationUrl.searchParams.get('redirect_uri')!);
   callback.searchParams.set('code', `code-${Math.random().toString(36).slice(2)}`);
   callback.searchParams.set('state', authorizationUrl.searchParams.get('state')!);
-  return fetch(callback, { headers: { cookie: stateCookie }, redirect: 'manual' });
+  const cookie = extraCookie ? `${stateCookie}; ${extraCookie}` : stateCookie;
+  return fetch(callback, { headers: { cookie }, redirect: 'manual' });
 }
 
 describe('stored two-factor secrets (server/docs/auth-secrets.md)', () => {
