@@ -41,6 +41,11 @@ export interface Config {
   };
   /** Base URL devices download release files from (`OTA_DELIVERY_URL`, default `publicUrl`). */
   deliveryUrl: string;
+  /**
+   * The key safe for managed signing (`OTA_KEY_SAFE_URL`, `OTA_KEY_SAFE_TOKEN`); null when no token
+   * is set, and then apps are created without a managed key.
+   */
+  keySafe: { url: string; token: string } | null;
   /** Run the patch worker in this process (`PATCH_WORKER`, `on` by default, `off` to skip). */
   patchWorker: boolean;
 }
@@ -113,6 +118,8 @@ const schema = z.object({
   OTA_TRUST_PROXY: trustProxy,
   OTA_DELIVERY_URL: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).optional()),
   PATCH_WORKER: z.enum(['on', 'off'], { error: 'must be on or off' }).default('on'),
+  OTA_KEY_SAFE_URL: url('http://127.0.0.1:8200'),
+  OTA_KEY_SAFE_TOKEN: optional,
   S3_ENDPOINT: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' })),
   S3_PUBLIC_ENDPOINT: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).optional()),
   S3_BUCKET: required,
@@ -162,6 +169,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     deliveryUrl: e.OTA_DELIVERY_URL ?? e.OTA_PUBLIC_URL,
     patchWorker: e.PATCH_WORKER === 'on',
+    keySafe: e.OTA_KEY_SAFE_TOKEN ? { url: e.OTA_KEY_SAFE_URL, token: e.OTA_KEY_SAFE_TOKEN } : null,
   };
 }
 

@@ -15,6 +15,9 @@ const LOCAL_DEFAULTS = {
   S3_BUCKET: 'ota-artifacts',
   S3_ACCESS_KEY_ID: 'otaadmin',
   S3_SECRET_ACCESS_KEY: 'otaadmin123',
+  // compose OpenBao in dev mode (infra/.env.example's local-only root token).
+  OTA_KEY_SAFE_URL: 'http://127.0.0.1:8200',
+  OTA_KEY_SAFE_TOKEN: 'ota-dev-root-token',
   // Fallback 32-byte hex key for when infra/.env has none yet.
   OTA_SECRET_KEY: '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
 };

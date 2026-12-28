@@ -85,6 +85,26 @@ services:
       timeout: 3s
       retries: 20
 
+  openbao:
+    # Key safe (managed signing): transit keys sign releases and are never exported. DEV MODE:
+    # in-memory, unsealed, fixed root token from infra/.env — local and CI only. Production runs it
+    # in server mode with storage and unseal (build 7b).
+    image: openbao/openbao:2.7.4
+    command: ["server", "-dev"]
+    environment:
+      BAO_DEV_ROOT_TOKEN_ID: "${OTA_KEY_SAFE_TOKEN:-ota-dev-root-token}"
+      BAO_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
+      BAO_ADDR: "http://127.0.0.1:8200"
+    cap_add:
+      - IPC_LOCK
+    ports:
+      - "127.0.0.1:${OTA_KEY_SAFE_PORT:-8200}:8200"
+    healthcheck:
+      test: ["CMD", "bao", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   pg-data:
   valkey-data:
