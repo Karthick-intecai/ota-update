@@ -29,8 +29,13 @@ class FlakyKeySafe implements KeySafe {
   publicKeyPem(name: string) {
     return this.inner.publicKeyPem(name);
   }
-  sign(name: string, bytes: Buffer, type: SafeKeyType) {
-    if (this.budget <= 0) return Promise.reject(new KeySafeUnavailable('test outage'));
+  /** Runs once, before the next sign call (to change things while a commit is in flight). */
+  beforeSign?: () => Promise<void>;
+  async sign(name: string, bytes: Buffer, type: SafeKeyType) {
+    const hook = this.beforeSign;
+    this.beforeSign = undefined;
+    await hook?.();
+    if (this.budget <= 0) throw new KeySafeUnavailable('test outage');
     this.budget--;
     return this.inner.sign(name, bytes, type);
   }
@@ -73,6 +78,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await resetDb();
   safe.budget = Infinity;
+  safe.beforeSign = undefined;
   A = await flow.makeReleaseOrg('acme');
   const res = await request(t, '/v1/orgs/acme/recovery', {
     cookie: A.members.owner.cookie,
@@ -172,6 +178,39 @@ describe('emergency rotation (React Native)', () => {
     expect(((await r.commit.json()) as { error: { code: string } }).error.code).toBe(
       'key_not_active',
     );
+  });
+});
+
+describe('commits around a rotation', () => {
+  const code = async (r: { commit: Response }) =>
+    ((await r.commit.json()) as { error: { code: string } }).error.code;
+
+  test('a key retired while the commit is being signed: the commit is refused, not stored on it', async () => {
+    const old = await keyOf(A, 'managed');
+    await certify(A, old, await rnCert(A, old, 1));
+    safe.beforeSign = async () => {
+      const res = await request(t, `${A.appUrl}/keys/${old.id}/retire`, {
+        cookie: admin(),
+        body: {},
+      });
+      expect(res.status, await res.clone().text()).toBe(200);
+    };
+    const r = await flow.publish(A, { keyId: 'managed', unsigned: true, expectCommit: 422 });
+    expect(await code(r)).toBe('key_not_active');
+  });
+
+  test('once a key is certified, a commit with another (uncertified) managed key is refused', async () => {
+    const old = await keyOf(A, 'managed');
+    await certify(A, old, await rnCert(A, old, 1));
+    await newManagedKey(A, 'spare');
+    const r = await flow.publish(A, { keyId: 'spare', unsigned: true, expectCommit: 422 });
+    expect(await code(r)).toBe('key_not_current');
+    await flow.publish(A, { keyId: 'managed', unsigned: true });
+  });
+
+  test('before any certificate, every active managed key still commits', async () => {
+    await newManagedKey(A, 'spare');
+    await flow.publish(A, { keyId: 'spare', unsigned: true });
   });
 });
 

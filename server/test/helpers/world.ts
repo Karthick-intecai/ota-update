@@ -22,6 +22,7 @@ import {
   releaseFiles,
   releaseDevices,
   releaseDownloads,
+  recoveryKeys,
   releases,
   session,
 } from '../../src/db/schema';
@@ -1044,6 +1045,18 @@ async function buildOrg(w: World, key: OrgKey): Promise<WorldOrg> {
     production: await ciToken(CI_SCOPES.production),
   };
   await seedReleaseRows(id);
+  // The org's recovery set (public halves only), so the isolation snapshot covers recovery_keys.
+  await withTenant(ownerDb(), id, (tx) =>
+    tx.insert(recoveryKeys).values(
+      recoverySet().body.holders.map((h) => ({
+        orgId: id,
+        holder: h.holder,
+        ed25519PublicKey: h.ed25519PublicKey,
+        certificatePem: h.certificate,
+        createdBy: users.owner.userId,
+      })),
+    ),
+  );
   return org;
 }
 
