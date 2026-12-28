@@ -7,6 +7,7 @@ import { AuthzGuard } from './authz/authz.guard';
 import type { Config } from './config';
 import type { Db } from './db/client';
 import { HealthController } from './health/health.controller';
+import { ReadyController } from './health/ready.controller';
 import { ErrorFilter } from './http/error.filter';
 import { OpenApiController } from './http/openapi';
 import { KeysController } from './keys/keys.controller';
@@ -66,6 +67,7 @@ export class AppModule {
       imports: [DiscoveryModule],
       controllers: [
         HealthController,
+        ReadyController,
         MeController,
         SecurityController,
         ProvidersController,

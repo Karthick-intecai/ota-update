@@ -4,6 +4,7 @@ import {
   CopyObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadBucketCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   NoSuchKey,
@@ -67,6 +68,13 @@ export class BlobStore {
       new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentLength: contentLength }),
       { expiresIn: ttlSeconds, signableHeaders: new Set(['content-length']) },
     );
+  }
+
+  /** Resolves when the bucket answers; rejects otherwise, or after `timeoutMs` (readiness). */
+  async ping(timeoutMs: number): Promise<void> {
+    await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }), {
+      abortSignal: AbortSignal.timeout(timeoutMs),
+    });
   }
 
   async exists(key: string): Promise<boolean> {
