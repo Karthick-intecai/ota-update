@@ -9,10 +9,14 @@ final class UpdateCheckerTests: XCTestCase {
 
     var store: StateStore { StateStore(otaDir: dir) }
 
-    func checker(channel: String = "production") -> UpdateChecker {
+    let holder1 = TestKey(), holder2 = TestKey(), newKey = TestKey()
+    var recovery: [Data] { [holder1.raw, holder2.raw] }
+
+    func checker(channel: String = "production", runtime: String = "1.0.0", recoveryKeys: [Data] = [],
+                 publicKey: Data? = TestSigner.publicKey) -> UpdateChecker {
         let f = URLSessionFetcher(configuration: StubProtocol.config())
-        var config = OTAConfig(serverURL: URL(string: "http://stub.local")!, appId: "app_test", runtimeVersion: "1.0.0",
-                               publicKey: TestSigner.publicKey)
+        var config = OTAConfig(serverURL: URL(string: "http://stub.local")!, appId: "app_test", runtimeVersion: runtime,
+                               publicKey: publicKey, recoveryKeys: recoveryKeys)
         config.channel = channel
         return UpdateChecker(config: config, store: store, downloader: UpdateDownloader(fetcher: f, otaDir: dir), fetcher: f)
     }
@@ -260,5 +264,94 @@ final class UpdateCheckerTests: XCTestCase {
         XCTAssertNil(none.get())
         XCTAssertNil(none.get())
         XCTAssertEqual(attempts, 2)
+    }
+
+    // MARK: Recovery keys
+
+    func certified(serial: Int64, by: TestKey? = nil, sequence: Int64 = 5, runtime: String = "1.0.0") -> StubProtocol.Canned {
+        let p = payload(runtime: runtime, sequence: sequence)
+        return TestSigner.envelope("release", p, signature: newKey.sign(p),
+                                   keyCertificate: keyCertificate(by: by ?? holder2, key: newKey.raw, serial: serial))
+    }
+
+    func rejected(_ r: CheckResult) -> Bool { if case .rejected = r { return true }; return false }
+
+    func testACertifiedKeyVerifiesTheReleaseAndItsSerialIsStored() {
+        StubProtocol.enqueue(certified(serial: 2))
+        StubProtocol.enqueue(.init(body: bundle))
+        XCTAssertEqual(checker(recoveryKeys: recovery).checkAndInstall(runningId: nil), .installed("u2"))
+        XCTAssertEqual(store.read().keySerial, 2)
+        XCTAssertEqual(store.read().keySerialAppId, "app_test")
+    }
+
+    func testAfterSerial2TheEmbeddedKeyIsRefused() throws {
+        try set { $0.keySerial = 2; $0.keySerialAppId = "app_test" }
+        StubProtocol.enqueue(TestSigner.envelope("release", payload()))
+        XCTAssertTrue(rejected(checker(recoveryKeys: recovery).checkAndInstall(runningId: nil)))
+        XCTAssertNil(store.read().current)
+    }
+
+    func testTheEmbeddedKeyWorksWhileTheStoredSerialIsAtMost1() throws {
+        try set { $0.keySerial = 1; $0.keySerialAppId = "app_test" }
+        StubProtocol.enqueue(TestSigner.envelope("release", payload()))
+        StubProtocol.enqueue(.init(body: bundle))
+        XCTAssertEqual(checker(recoveryKeys: recovery).checkAndInstall(runningId: nil), .installed("u2"))
+    }
+
+    func testASerialBelowTheStoredOneIsRefused() throws {
+        try set { $0.keySerial = 3; $0.keySerialAppId = "app_test" }
+        StubProtocol.enqueue(certified(serial: 2))
+        XCTAssertTrue(rejected(checker(recoveryKeys: recovery).checkAndInstall(runningId: nil)))
+        XCTAssertEqual(store.read().keySerial, 3)
+    }
+
+    func testACertificateByAnUnknownKeyIsRefused() {
+        StubProtocol.enqueue(certified(serial: 2, by: TestKey()))
+        XCTAssertTrue(rejected(checker(recoveryKeys: recovery).checkAndInstall(runningId: nil)))
+        XCTAssertEqual(store.read().keySerial, 0)
+    }
+
+    func testAReleaseNotSignedByTheCertifiedKeyIsRefused() {
+        let p = payload()
+        StubProtocol.enqueue(TestSigner.envelope("release", p, keyCertificate: keyCertificate(by: holder1, key: newKey.raw, serial: 2)))
+        XCTAssertTrue(rejected(checker(recoveryKeys: recovery).checkAndInstall(runningId: nil)))
+        XCTAssertEqual(store.read().keySerial, 0)
+    }
+
+    func testTheSerialSurvivesARuntimeChange() throws {
+        try set { $0.keySerial = 2; $0.keySerialAppId = "app_test"; $0.sequenceScope = "app_test\n1.0.0" }
+        StubProtocol.enqueue(TestSigner.envelope("release", payload(runtime: "2.0.0")))
+        XCTAssertTrue(rejected(checker(runtime: "2.0.0", recoveryKeys: recovery).checkAndInstall(runningId: nil)))
+        StubProtocol.enqueue(certified(serial: 2, runtime: "2.0.0"))
+        StubProtocol.enqueue(.init(body: bundle))
+        XCTAssertEqual(checker(runtime: "2.0.0", recoveryKeys: recovery).checkAndInstall(runningId: nil), .installed("u2"))
+    }
+
+    func testAnotherAppsSerialDoesNotCount() throws {
+        try set { $0.keySerial = 9; $0.keySerialAppId = "app_other" }
+        StubProtocol.enqueue(TestSigner.envelope("release", payload()))
+        StubProtocol.enqueue(.init(body: bundle))
+        XCTAssertEqual(checker(recoveryKeys: recovery).checkAndInstall(runningId: nil), .installed("u2"))
+    }
+
+    func testNoEmbeddedKeyAndNoCertificateIsRefused() {
+        StubProtocol.enqueue(TestSigner.envelope("release", payload()))
+        XCTAssertTrue(rejected(checker(recoveryKeys: recovery, publicKey: nil).checkAndInstall(runningId: nil)))
+    }
+
+    func testARollbackIsVerifiedWithTheCertifiedKey() throws {
+        try seen(5) { $0.current = "u1"; $0.lastGood = "u1" }
+        let p = TestSigner.rollbackJson(sequence: 6)
+        StubProtocol.enqueue(TestSigner.envelope("rollback", p, signature: newKey.sign(p),
+                                                 keyCertificate: keyCertificate(by: holder1, key: newKey.raw, serial: 2)))
+        XCTAssertEqual(checker(recoveryKeys: recovery, publicKey: nil).checkAndInstall(runningId: "u1"), .rolledBack)
+        XCTAssertEqual(store.read().keySerial, 2)
+    }
+
+    func testAnAppWithoutRecoveryKeysIgnoresKeyCertificate() {
+        StubProtocol.enqueue(TestSigner.envelope("release", payload(), keyCertificate: (Data("garbage".utf8), Data(count: 64))))
+        StubProtocol.enqueue(.init(body: bundle))
+        XCTAssertEqual(checker().checkAndInstall(runningId: nil), .installed("u2"))
+        XCTAssertEqual(store.read().keySerial, 0)
     }
 }

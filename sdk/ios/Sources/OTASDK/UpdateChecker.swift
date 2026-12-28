@@ -73,15 +73,53 @@ final class UpdateChecker {
         guard kind == "release" || kind == "rollback" else { return .rejected("unknown kind \(kind)") }
         let verified: Verified
         do {
-            verified = try ManifestVerifier.verify(payload: payload, signature: signature, publicKey: config.publicKey,
+            let (key, serial) = try signingKey(env["keyCertificate"] as? [String: Any])
+            verified = try ManifestVerifier.verify(payload: payload, signature: signature, publicKey: key,
                                                    platform: config.platform, runtimeVersion: config.runtimeVersion)
-        } catch { return .rejected(String(describing: error)) }
+            if let serial { try rememberSerial(serial) }
+        } catch let e as VerificationError { return .rejected(e.description) }
         switch verified {
         case .rollBackToEmbedded(let sequence):
             return kind == "rollback" ? try applyRollback(sequence) : .rejected("release reply is a rollback")
         case .update(let m):
             return kind == "release" ? try install(m, payload, runningId: runningId) : .rejected("rollback reply is a release")
         }
+    }
+
+    /// The highest key serial accepted for this app (0: none yet).
+    private func keySerial(_ s: EngineState) -> Int64 { s.keySerialAppId == config.appId ? s.keySerial : 0 }
+
+    /// The key to verify a reply with, and the serial to remember once it verifies (nil without recovery
+    /// keys). A key certificate counts only when the app has recovery keys; the embedded key counts as
+    /// serial 1, so it is refused once a higher serial has been accepted.
+    private func signingKey(_ certificate: [String: Any]?) throws -> (Data, Int64?) {
+        if config.recoveryKeys.isEmpty {
+            guard let k = config.publicKey else { throw VerificationError(description: "no signing key") }
+            return (k, nil)
+        }
+        let stored = keySerial(store.read())
+        if let certificate {
+            guard let p = certificate["payload"] as? String, let s = certificate["signature"] as? String,
+                  let payload = Data(base64Encoded: p), let signature = Data(base64Encoded: s) else {
+                throw VerificationError(description: "malformed key certificate")
+            }
+            let cert = try KeyCertificates.verify(payload: payload, signature: signature, recoveryKeys: config.recoveryKeys,
+                                                  appId: config.appId, minSerial: stored)
+            return (cert.publicKey, cert.serial)
+        }
+        guard let embedded = config.publicKey else {
+            throw VerificationError(description: "no key certificate and no embedded key")
+        }
+        guard stored <= 1 else { throw VerificationError(description: "embedded key refused: key serial \(stored) was accepted") }
+        return (embedded, 1)
+    }
+
+    private func rememberSerial(_ serial: Int64) throws {
+        lock.lock(); defer { lock.unlock() }
+        var s = store.read()
+        guard serial > keySerial(s) else { return }
+        s.keySerial = serial; s.keySerialAppId = config.appId
+        try store.write(s)
     }
 
     private var scope: String { "\(config.appId)\n\(config.runtimeVersion)" }
