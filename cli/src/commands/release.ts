@@ -1,6 +1,6 @@
 import { adapters } from '../adapters/index.js';
 import type { Platform } from '../core/config.js';
-import { describeDeployment, parsePercent, parseTarget, setDeployment } from '../core/deploy.js';
+import { describeSet, parsePercent, parseTarget, setDeployment } from '../core/deploy.js';
 import type { Ctx, Register } from '../core/context.js';
 import { CliError } from '../core/errors.js';
 import { checkSigner, publish } from '../core/publish.js';
@@ -65,8 +65,8 @@ async function release(ctx: Ctx, opts: ReleaseOpts): Promise<number> {
   }
   if (target) {
     for (const c of committed) {
-      const d = await setDeployment(s.api, base, target, c.platform, c.runtime, c.id, rollout);
-      ctx.io.err(describeDeployment(target, d));
+      const r = await setDeployment(s.api, base, target, c.platform, c.runtime, c.id, rollout);
+      ctx.io.err(describeSet(target, c.platform, c.runtime, r));
     }
   }
   return 0;

@@ -295,7 +295,8 @@ export class RequestsService {
     await this.mail(found.email, `${title}: ${path.app} → ${req.env}`, text);
   }
 
-  private appLink(ctx: RequestContext, path: AppPath): string {
+  /** The app's dashboard page, where its pending requests are approved. */
+  appLink(ctx: RequestContext, path: AppPath): string {
     return `${this.config.dashboardUrl}/o/${ctx.org!.slug}/p/${path.project}/a/${path.app}`;
   }
 

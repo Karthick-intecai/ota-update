@@ -25,7 +25,8 @@ export { findDeployment };
 
 /** A direct deployment, or a request waiting for approval. */
 export type SetResult =
-  { kind: 'live'; deployment: DeploymentView } | { kind: 'pending'; request: RequestView };
+  | { kind: 'live'; deployment: DeploymentView }
+  | { kind: 'pending'; request: RequestView; approveUrl: string };
 
 /**
  * What a channel serves (spec §6.3): point it at a committed release for a share of devices,
@@ -113,7 +114,7 @@ export class DeploymentsService {
           release.id,
           input.rolloutPercent,
         );
-        return { kind: 'pending', request };
+        return { kind: 'pending', request, approveUrl: this.requests.appLink(ctx, path) };
       }
       const deployment = await applySet(
         tx,

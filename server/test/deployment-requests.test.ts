@@ -73,8 +73,9 @@ const deploy = (releaseId: string, who: Member, rolloutPercent = 100, env?: EnvN
 async function requested(releaseId: string, who: Member = A.members.developer, rollout = 100) {
   const res = await deploy(releaseId, who, rollout);
   expect(res.status).toBe(202);
-  const body = (await res.json()) as { status: string; request: RequestView };
+  const body = (await res.json()) as { status: string; request: RequestView; approveUrl: string };
   expect(body.status).toBe('pending_approval');
+  expect(body.approveUrl).toMatch(/^https?:\/\/\S+\/o\/acme\/p\/shop\/a\/rn-app$/);
   return body.request;
 }
 

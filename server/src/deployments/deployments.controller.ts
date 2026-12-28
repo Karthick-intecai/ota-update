@@ -59,7 +59,10 @@ export class DeploymentsController {
     return this.deployments.list(ctx, p);
   }
 
-  /** 200 with the deployment, or 202 `{ status: 'pending_approval', request }` (release rules). */
+  /**
+   * 200 with the deployment, or 202 `{ status: 'pending_approval', request, approveUrl }` where it
+   * waits for approval (release rules); `approveUrl` is the app's dashboard page.
+   */
   @Put(':platform/:runtime')
   @HttpCode(200)
   @Requires('env.act', { envParam: 'env' })
@@ -68,12 +71,14 @@ export class DeploymentsController {
     @Param() p: Params,
     @Body(new ZodPipe(setBody)) body: z.output<typeof setBody>,
     @Res({ passthrough: true }) reply: FastifyReply,
-  ): Promise<DeploymentView | { status: 'pending_approval'; request: RequestView }> {
+  ): Promise<
+    DeploymentView | { status: 'pending_approval'; request: RequestView; approveUrl: string }
+  > {
     const t = parseTarget(p);
     const result = await this.deployments.set(ctx, p, t.platform, t.runtime, body);
     if (result.kind === 'live') return result.deployment;
     void reply.status(202);
-    return { status: 'pending_approval', request: result.request };
+    return { status: 'pending_approval', request: result.request, approveUrl: result.approveUrl };
   }
 
   @Patch(':platform/:runtime')
