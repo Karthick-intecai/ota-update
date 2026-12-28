@@ -290,6 +290,8 @@ describe('the permission table', () => {
         'invitation.manage',
         'member.manage',
         'catalog.delete',
+        'release_rules.manage',
+        'deployment.approve',
       ]),
     );
     expect(new Set(ROLE_ALLOWS.owner)).toEqual(
@@ -317,6 +319,8 @@ describe('the permission table', () => {
       'session.manage',
       'device.approve',
       'account.manage',
+      'release_rules.manage',
+      'deployment.approve',
     ]);
     expect(NEEDS_FRESH).toEqual([
       'member.manage',
@@ -326,6 +330,85 @@ describe('the permission table', () => {
       'ci_token.manage',
       'key.write',
       'account.manage',
+      'release_rules.manage',
     ]);
+  });
+});
+
+describe("env.act decided by the environment's release rule", () => {
+  const rule = (releaseAccess: 'admins' | 'selected' | 'developers', picked = false) => ({
+    releaseAccess,
+    picked,
+  });
+  const act = (role: Role, releaseRule?: ReturnType<typeof rule>, env: EnvName = 'production') =>
+    decide({ principal: freshSession, role, permission: 'env.act', env, releaseRule });
+
+  test.each([
+    [
+      'admins',
+      false,
+      { owner: 'allow', admin: 'allow', developer: 'forbidden', viewer: 'forbidden' },
+    ],
+    [
+      'selected',
+      false,
+      { owner: 'allow', admin: 'allow', developer: 'forbidden', viewer: 'forbidden' },
+    ],
+    ['selected', true, { owner: 'allow', admin: 'allow', developer: 'allow', viewer: 'forbidden' }],
+    [
+      'developers',
+      false,
+      { owner: 'allow', admin: 'allow', developer: 'allow', viewer: 'forbidden' },
+    ],
+  ] as const)('%s (picked: %s)', (access, picked, expected) => {
+    for (const role of ['owner', 'admin', 'developer', 'viewer'] as const) {
+      expect([role, act(role, rule(access, picked))]).toEqual([role, expected[role]]);
+    }
+  });
+
+  test('applies on any environment: a developer is refused on staging set to admins', () => {
+    expect(act('developer', rule('admins'), 'staging')).toBe('forbidden');
+  });
+
+  test('without a rule the old rule stays (fails closed on production)', () => {
+    expect(act('developer', undefined, 'production')).toBe('forbidden');
+    expect(act('developer', undefined, 'staging')).toBe('allow');
+    expect(decide({ principal: freshSession, role: 'developer', permission: 'env.act' })).toBe(
+      'forbidden',
+    );
+  });
+
+  test('channel.write keeps the production rule whatever the release rule', () => {
+    expect(
+      decide({
+        principal: freshSession,
+        role: 'developer',
+        permission: 'channel.write',
+        env: 'production',
+        releaseRule: rule('developers'),
+      }),
+    ).toBe('forbidden');
+  });
+
+  test('a CI token is decided by its scopes only', () => {
+    expect(
+      decide({ principal: ci, permission: 'env.act', env: 'staging', releaseRule: rule('admins') }),
+    ).toBe(decide({ principal: ci, permission: 'env.act', env: 'staging' }));
+  });
+});
+
+describe('release rules and approval permissions', () => {
+  test('admins and owner only, from a browser session; rules need a fresh sign-in, approval not', () => {
+    for (const permission of ['release_rules.manage', 'deployment.approve'] as const) {
+      expect(decide({ principal: freshSession, role: 'developer', permission })).toBe('forbidden');
+      expect(decide({ principal: freshSession, role: 'admin', permission })).toBe('allow');
+      expect(decide({ principal: pat, role: 'owner', permission })).toBe('forbidden');
+    }
+    expect(
+      decide({ principal: staleSession, role: 'owner', permission: 'release_rules.manage' }),
+    ).toBe('reauth_required');
+    expect(
+      decide({ principal: staleSession, role: 'owner', permission: 'deployment.approve' }),
+    ).toBe('allow');
   });
 });

@@ -145,4 +145,31 @@ describe('ota release', () => {
         .status,
     ).toBe('committed');
   });
+
+  test('release --deploy where production needs approval: committed, then waiting, exit 0', async () => {
+    const p = await expoProject();
+    await server.call(
+      'PUT',
+      `${appBase(p)}/environments/production/rules`,
+      { cookie: p.cookie },
+      { releaseAccess: 'admins', requireApproval: true },
+    );
+    const ci = await server.call<{ token: string }>(
+      'POST',
+      `/v1/orgs/${p.org}/projects/${p.project}/ci-tokens`,
+      { cookie: p.cookie },
+      {
+        name: 'pipeline',
+        expiresInDays: 1,
+        scopes: [{ env: 'production', actions: ['read', 'publish'] }],
+      },
+    );
+    const r = await ota(['release', '--from', 'dist', '--deploy', 'production'], {
+      cwd: p.dir,
+      env: { ...p.env, OTA_TOKEN: ci.token },
+    });
+    expect(r.code).toBe(0);
+    expect(r.err).toMatch(/production\/default android 1\.0\.0: waiting for approval \(request /);
+    expect(await deployments(p)).toEqual([]);
+  });
 });

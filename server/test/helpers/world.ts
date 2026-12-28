@@ -8,7 +8,9 @@ import {
   apps,
   blobs,
   channels,
+  deploymentRequests,
   deployments,
+  environmentReleasers,
   environments,
   invitations,
   memberships,
@@ -275,6 +277,108 @@ const channelRoutes = (env: EnvName): RouteCase[] => [
       w.scratch.channel = unique('gone');
       await asOwner(w, org, `${envUrl(w, org, env)}/channels`, { name: w.scratch.channel });
     },
+  },
+];
+
+/**
+ * A pending request on A's or B's production `world` deployment, asked by `userId` (any pending one
+ * there is superseded first, so each case starts from exactly one).
+ */
+async function pendingRequest(w: World, org: OrgKey, userId: string): Promise<void> {
+  const orgId = w[org].id;
+  w.scratch.request = await withTenant(ownerDb(), orgId, async (tx) => {
+    const [target] = await tx
+      .select({ channelId: channels.id, releaseId: releases.id })
+      .from(channels)
+      .innerJoin(environments, eq(environments.id, channels.environmentId))
+      .innerJoin(apps, eq(apps.id, environments.appId))
+      .innerJoin(projects, eq(projects.id, apps.projectId))
+      .innerJoin(releases, and(eq(releases.appId, apps.id), eq(releases.runtimeVersion, 'world')))
+      .where(
+        and(
+          eq(projects.slug, 'shop'),
+          eq(apps.slug, 'customer'),
+          eq(environments.name, 'production'),
+          eq(channels.name, 'default'),
+        ),
+      );
+    await tx
+      .update(deploymentRequests)
+      .set({ status: 'superseded' })
+      .where(
+        and(
+          eq(deploymentRequests.channelId, target!.channelId),
+          eq(deploymentRequests.status, 'pending'),
+        ),
+      );
+    const [row] = await tx
+      .insert(deploymentRequests)
+      .values({
+        orgId,
+        channelId: target!.channelId,
+        platform: 'android',
+        runtimeVersion: 'world',
+        releaseId: target!.releaseId,
+        rolloutPercent: 100,
+        requestedByUserId: userId,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      })
+      .returning({ id: deploymentRequests.id });
+    return row!.id;
+  });
+}
+
+/** The deployment request routes (not per environment). */
+const requestRoutes: RouteCase[] = [
+  {
+    method: 'GET',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/deployment-requests',
+    path: (w, org) => `${appUrl(w, org)}/deployment-requests`,
+    permission: 'org.read',
+  },
+  ...(['approve', 'reject'] as const).map((verb): RouteCase => ({
+    method: 'POST',
+    pattern: `/v1/orgs/:org/projects/:project/apps/:app/deployment-requests/:id/${verb}`,
+    path: (w, org) => `${appUrl(w, org)}/deployment-requests/${w.scratch.request}/${verb}`,
+    body: () => ({}),
+    permission: 'deployment.approve',
+    // Asked by the org's developer, so an admin or owner caller is never deciding their own.
+    prepare: (w, org) => pendingRequest(w, org, w[org].users.developer.userId),
+  })),
+  {
+    method: 'POST',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/deployment-requests/:id/cancel',
+    path: (w, org) => `${appUrl(w, org)}/deployment-requests/${w.scratch.request}/cancel`,
+    body: () => ({}),
+    permission: 'user.self',
+    // Asked by the caller, who may always withdraw their own request.
+    prepare: (w, org, as) =>
+      pendingRequest(w, org, as.user?.userId ?? w[org].users.developer.userId),
+  },
+];
+
+/**
+ * The release rules routes of one environment. The PUT writes the environment's default rule, so
+ * the world is unchanged whoever succeeds.
+ */
+const releaseRuleRoutes = (env: EnvName): RouteCase[] => [
+  {
+    method: 'GET',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/rules',
+    path: (w, org) => `${envUrl(w, org, env)}/rules`,
+    permission: 'org.read',
+    env,
+  },
+  {
+    method: 'PUT',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/environments/:env/rules',
+    path: (w, org) => `${envUrl(w, org, env)}/rules`,
+    body: () => ({
+      releaseAccess: env === 'production' ? 'admins' : 'developers',
+      requireApproval: false,
+    }),
+    permission: 'release_rules.manage',
+    env,
   },
 ];
 
@@ -590,6 +694,10 @@ export const ROUTES: RouteCase[] = [
   ...deploymentRoutes('development'),
   ...deploymentRoutes('staging'),
   ...deploymentRoutes('production'),
+  ...releaseRuleRoutes('development'),
+  ...releaseRuleRoutes('staging'),
+  ...releaseRuleRoutes('production'),
+  ...requestRoutes,
   {
     method: 'POST',
     pattern: '/v1/orgs/:org/projects/:project/apps/:app/keys',
@@ -903,6 +1011,30 @@ async function seedReleaseRows(orgId: string): Promise<void> {
       runtimeVersion: 'world',
       currentReleaseId: release!.id,
     });
+    // A decided (not pending) request and a picked developer on staging: rows for the snapshot
+    // that never change what the routes under test do.
+    const [developer] = await tx
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(and(eq(memberships.orgId, orgId), eq(memberships.role, 'developer')));
+    await tx.insert(deploymentRequests).values({
+      orgId,
+      channelId: channel!.id,
+      platform: 'android',
+      runtimeVersion: 'world',
+      releaseId: release!.id,
+      rolloutPercent: 100,
+      requestedByUserId: developer!.userId,
+      status: 'rejected',
+      expiresAt: new Date(),
+    });
+    const [staging] = await tx
+      .select({ id: environments.id })
+      .from(environments)
+      .where(and(eq(environments.appId, app!.id), eq(environments.name, 'staging')));
+    await tx
+      .insert(environmentReleasers)
+      .values({ orgId, environmentId: staging!.id, userId: developer!.userId });
     await tx
       .insert(patchJobs)
       .values({ orgId, appId: app!.id, fromSha256: sha('a'), toSha256: sha('b'), status: 'done' });

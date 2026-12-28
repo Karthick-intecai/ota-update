@@ -248,3 +248,23 @@ or warning.
 organization (including the reserved slug) and the CLI login approve and deny paths were clicked
 through in a visible browser, all working. The two-factor steps (4–6) were covered only by the
 headless runs above.
+
+## Manual smoke: release rules
+
+Needs an org with an owner and a developer (invite a second user as Developer), an app with a
+committed release, and the developer logged in with `ota login`.
+
+1. **Turn approval on:** as the owner, on the app's Settings → Release rules, set production to
+   "All developers" and tick "Require approval". Save shows "Saved."
+2. **Deploy as the developer:** `ota deploy <release-id>` (or `ota release --deploy production`)
+   prints `production/default <platform> <runtime>: waiting for approval (request <id>). An owner or
+admin can approve it at <dashboard link>.` and exits 0. Nothing is live yet. The owner and
+   admins get an email "Release waiting for approval: <app> → production".
+3. **Approve:** the owner opens the link. The app page shows "Waiting for approval" with the target,
+   release, rollout and the developer's name. Approve: the section goes and the deployment card
+   shows the release. The developer gets "Release approved".
+4. **Reject:** deploy again as the developer, then Reject… with a reason. Nothing changes; the
+   developer's email has the reason.
+5. **Cancel:** deploy again as the developer; on the app page the developer sees "Cancel request"
+   (no Approve).
+6. **Rollback never waits:** as the developer, `ota rollback --env production` works at once.

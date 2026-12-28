@@ -135,9 +135,17 @@ export const environments = pgTable(
     orgId: uuid('org_id').notNull(),
     appId: uuid('app_id').notNull(),
     name: text('name').notNull(),
+    /** Who can release here: admins and owner, plus picked developers, or every developer. */
+    releaseAccess: text('release_access').notNull().default('developers'),
+    /** Developer and CI deployments wait for an admin's or the owner's approval. */
+    requireApproval: boolean('require_approval').notNull().default(false),
   },
   (t) => [
     unique('environments_app_id_name_unique').on(t.appId, t.name),
+    check(
+      'environments_release_access_check',
+      sql`${t.releaseAccess} in ('admins', 'selected', 'developers')`,
+    ),
     unique('environments_id_org_id_unique').on(t.id, t.orgId),
     foreignKey({
       name: 'environments_app_fk',
@@ -145,6 +153,31 @@ export const environments = pgTable(
       foreignColumns: [apps.id, apps.orgId],
     }).onDelete('cascade'),
     check('environments_name_check', sql`${t.name} in ('development', 'staging', 'production')`),
+  ],
+);
+
+/** Developers picked to release to an environment whose access is `selected`. */
+export const environmentReleasers = pgTable(
+  'environment_releasers',
+  {
+    orgId: uuid('org_id').notNull(),
+    environmentId: uuid('environment_id').notNull(),
+    userId: text('user_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.environmentId, t.userId] }),
+    foreignKey({
+      name: 'environment_releasers_environment_fk',
+      columns: [t.environmentId, t.orgId],
+      foreignColumns: [environments.id, environments.orgId],
+    }).onDelete('cascade'),
+    // Leaving the organization removes the pick.
+    foreignKey({
+      name: 'environment_releasers_membership_fk',
+      columns: [t.orgId, t.userId],
+      foreignColumns: [memberships.orgId, memberships.userId],
+    }).onDelete('cascade'),
   ],
 );
 

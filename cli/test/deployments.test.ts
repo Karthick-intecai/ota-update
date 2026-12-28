@@ -109,4 +109,32 @@ describe('deployment commands', () => {
     expect(r.code).toBe(1);
     expect(r.err).toMatch(/android 9\.9\.9/);
   });
+
+  test('where production needs approval, a CI token deploy says it is waiting and exits 0', async () => {
+    const { p, id } = await released();
+    await server.call(
+      'PUT',
+      `/v1/orgs/${p.org}/projects/${p.project}/apps/${p.app}/environments/production/rules`,
+      { cookie: p.cookie },
+      { releaseAccess: 'admins', requireApproval: true },
+    );
+    const ci = await server.call<{ token: string }>(
+      'POST',
+      `/v1/orgs/${p.org}/projects/${p.project}/ci-tokens`,
+      { cookie: p.cookie },
+      {
+        name: 'pipeline',
+        expiresInDays: 1,
+        scopes: [{ env: 'production', actions: ['read', 'publish'] }],
+      },
+    );
+    const r = await run(p, ['deploy', id], { OTA_TOKEN: ci.token });
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(
+      new RegExp(
+        `^production/default android 1\\.0\\.0: waiting for approval \\(request [0-9a-f-]{36}\\)\\. ` +
+          `An owner or admin can approve it at \\S+/o/${p.org}/p/${p.project}/a/${p.app}\\.$`,
+      ),
+    );
+  });
 });

@@ -3,6 +3,10 @@ import { APP_FILTER, APP_GUARD, DiscoveryModule } from '@nestjs/core';
 import { AuditController } from './audit/audit.controller';
 import type { Auth } from './auth/auth';
 import { ProvidersController } from './auth/providers.controller';
+import { RequestsController } from './deployments/requests.controller';
+import { RequestsService } from './deployments/requests.service';
+import { ReleaseRulesController } from './release-rules/release-rules.controller';
+import { ReleaseRulesService } from './release-rules/release-rules.service';
 import { AuthzGuard } from './authz/authz.guard';
 import type { Config } from './config';
 import type { Db } from './db/client';
@@ -77,10 +81,12 @@ export class AppModule {
         ProjectsController,
         AppsController,
         ChannelsController,
+        ReleaseRulesController,
         KeysController,
         ReleasesController,
         DeploymentsController,
         AppDeploymentsController,
+        RequestsController,
         CiTokensController,
         PersonalTokensController,
         DeviceController,
@@ -108,6 +114,8 @@ export class AppModule {
         KeysService,
         ReleasesService,
         DeploymentsService,
+        ReleaseRulesService,
+        RequestsService,
         DeviceService,
         AssetsService,
       ],

@@ -4,6 +4,7 @@
  * permission with `@Requires`; `decide` is the only place the rules are applied.
  */
 import { isFresh } from '../auth/fresh';
+import type { ReleaseAccess } from '../db/definer';
 import type { CiAction, CiScope, EnvName, Principal, Role } from './principal';
 
 export type Permission =
@@ -42,7 +43,11 @@ export type Permission =
   | 'invitation.accept'
   | 'session.manage'
   | 'device.approve'
-  | 'account.manage';
+  | 'account.manage'
+  /** Change an environment's release rules (who can release, require approval). */
+  | 'release_rules.manage'
+  /** Approve or reject a deployment waiting for approval. */
+  | 'deployment.approve';
 
 const VIEWER: Permission[] = ['org.read', 'member.read', 'audit.read', 'member.leave'];
 const DEVELOPER: Permission[] = [
@@ -60,6 +65,8 @@ const ADMIN: Permission[] = [
   'invitation.manage',
   'member.manage',
   'catalog.delete',
+  'release_rules.manage',
+  'deployment.approve',
 ];
 const OWNER: Permission[] = [
   ...ADMIN,
@@ -107,6 +114,8 @@ export const SESSION_ONLY: Permission[] = [
   'session.manage',
   'device.approve',
   'account.manage',
+  'release_rules.manage',
+  'deployment.approve',
 ];
 
 /**
@@ -122,6 +131,7 @@ export const NEEDS_FRESH: Permission[] = [
   'ci_token.manage',
   'key.write',
   'account.manage',
+  'release_rules.manage',
 ];
 
 export type Decision = 'allow' | 'forbidden' | 'reauth_required';
@@ -136,8 +146,10 @@ export function decide(input: {
   role?: Role;
   permission: Permission;
   env?: EnvName;
+  /** The environment's release rule, when the route names an app and environment. */
+  releaseRule?: { releaseAccess: ReleaseAccess; picked: boolean };
 }): Decision {
-  const { principal, role, permission, env } = input;
+  const { principal, role, permission, env, releaseRule } = input;
   if (principal.kind === 'ci') return decideCi(principal.scopes, permission, env);
   if (principal.kind === 'pat' && SESSION_ONLY.includes(permission)) return 'forbidden';
   if (!NON_ORG.includes(permission)) {
@@ -145,9 +157,17 @@ export function decide(input: {
     const adminOrOwner = role === 'admin' || role === 'owner';
     // Fails closed: a route that names no environment is treated as production, so a missing
     // `envParam` can never let a developer act on production.
-    const maybeProduction = env === undefined || env === 'production';
-    if (maybeProduction && PRODUCTION_ADMIN_ONLY.includes(permission) && !adminOrOwner) {
-      return 'forbidden';
+    if (permission === 'env.act' && env !== undefined && releaseRule) {
+      // Who can release is a per-environment setting (release rules).
+      const developerMay =
+        releaseRule.releaseAccess === 'developers' ||
+        (releaseRule.releaseAccess === 'selected' && releaseRule.picked);
+      if (!adminOrOwner && !developerMay) return 'forbidden';
+    } else {
+      const maybeProduction = env === undefined || env === 'production';
+      if (maybeProduction && PRODUCTION_ADMIN_ONLY.includes(permission) && !adminOrOwner) {
+        return 'forbidden';
+      }
     }
   }
   if (principal.kind === 'session' && NEEDS_FRESH.includes(permission) && !isFresh(principal)) {

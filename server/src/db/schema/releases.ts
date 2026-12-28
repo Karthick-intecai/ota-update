@@ -18,6 +18,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { appKeys, apps, channels } from './tenancy';
@@ -171,6 +172,57 @@ export const deployments = pgTable(
     }),
     check('deployments_platform_check', sql`${t.platform} in ('android', 'ios')`),
     check('deployments_rollout_percent_check', sql`${t.rolloutPercent} between 0 and 100`),
+  ],
+);
+
+/**
+ * A deployment waiting for approval (release rules): what the PUT would have set, who asked, and
+ * what was decided. At most one pending request per channel, platform and runtime.
+ */
+export const deploymentRequests = pgTable(
+  'deployment_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull(),
+    channelId: uuid('channel_id').notNull(),
+    platform: text('platform').notNull(),
+    runtimeVersion: text('runtime_version').notNull(),
+    releaseId: uuid('release_id').notNull(),
+    rolloutPercent: integer('rollout_percent').notNull(),
+    requestedByUserId: text('requested_by_user_id'),
+    requestedByCiTokenId: uuid('requested_by_ci_token_id'),
+    status: text('status').notNull().default('pending'),
+    decidedByUserId: text('decided_by_user_id'),
+    decidedAt: tz('decided_at'),
+    reason: text('reason'),
+    createdAt: tz('created_at').notNull().defaultNow(),
+    expiresAt: tz('expires_at').notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'deployment_requests_channel_fk',
+      columns: [t.channelId, t.orgId],
+      foreignColumns: [channels.id, channels.orgId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'deployment_requests_release_fk',
+      columns: [t.releaseId, t.orgId],
+      foreignColumns: [releases.id, releases.orgId],
+    }).onDelete('cascade'),
+    uniqueIndex('deployment_requests_one_pending')
+      .on(t.channelId, t.platform, t.runtimeVersion)
+      .where(sql`${t.status} = 'pending'`),
+    index('deployment_requests_org_created_idx').on(t.orgId, t.createdAt),
+    check('deployment_requests_platform_check', sql`${t.platform} in ('android', 'ios')`),
+    check(
+      'deployment_requests_status_check',
+      sql`${t.status} in ('pending', 'approved', 'rejected', 'cancelled', 'superseded', 'expired')`,
+    ),
+    check(
+      'deployment_requests_one_requester',
+      sql`(${t.requestedByUserId} is null) <> (${t.requestedByCiTokenId} is null)`,
+    ),
+    check('deployment_requests_rollout_check', sql`${t.rolloutPercent} between 0 and 100`),
   ],
 );
 

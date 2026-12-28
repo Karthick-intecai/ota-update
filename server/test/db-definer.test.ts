@@ -6,13 +6,17 @@ import {
   acceptInvitation,
   auditMirrorSecurityEvent,
   createOrg,
+  envReleaseRule,
   memberOrgs,
   resolveCiToken,
   resolveMembership,
 } from '../src/db/definer';
 import {
+  apps,
   auditEvents,
   ciTokens,
+  environmentReleasers,
+  environments,
   invitations,
   memberships,
   organizations,
@@ -427,5 +431,77 @@ describe('tenant context', () => {
     }
     // The rows exist: the functions above found them.
     expect(await memberOrgs(appDb(), u4)).toHaveLength(2);
+  });
+});
+
+describe('envReleaseRule', () => {
+  /** An app `web` in org B's project with three environments; staging is `selected`. */
+  async function seedApp(): Promise<string> {
+    return withTenant(ownerDb(), orgB, async (tx) => {
+      const [app] = await tx
+        .insert(apps)
+        .values({
+          publicId: newPublicId('app'),
+          orgId: orgB,
+          projectId: bProjectId,
+          slug: 'web',
+          name: 'Web',
+          framework: 'react-native',
+          platforms: ['android'],
+        })
+        .returning({ id: apps.id });
+      const envs = await tx
+        .insert(environments)
+        .values(
+          [
+            { name: 'development', releaseAccess: 'developers' },
+            { name: 'staging', releaseAccess: 'selected', requireApproval: true },
+            { name: 'production', releaseAccess: 'admins' },
+          ].map((e) => ({ publicId: newPublicId('env'), orgId: orgB, appId: app!.id, ...e })),
+        )
+        .returning({ id: environments.id, name: environments.name });
+      const staging = envs.find((e) => e.name === 'staging')!;
+      await tx
+        .insert(environmentReleasers)
+        .values({ orgId: orgB, environmentId: staging.id, userId: u2 });
+      return app!.id;
+    });
+  }
+
+  test('reads the access, approval and whether the user is picked', async () => {
+    await seedApp();
+    expect(await envReleaseRule(appDb(), orgB, 'org-b-shop', 'web', 'production', u2)).toEqual({
+      releaseAccess: 'admins',
+      requireApproval: false,
+      picked: false,
+    });
+    expect(await envReleaseRule(appDb(), orgB, 'org-b-shop', 'web', 'staging', u2)).toEqual({
+      releaseAccess: 'selected',
+      requireApproval: true,
+      picked: true,
+    });
+    expect(await envReleaseRule(appDb(), orgB, 'org-b-shop', 'web', 'staging', u4)).toMatchObject({
+      picked: false,
+    });
+  });
+
+  test('is undefined for an unknown app, or the same slugs in another organization', async () => {
+    await seedApp();
+    expect(
+      await envReleaseRule(appDb(), orgB, 'org-b-shop', 'nope', 'production', u2),
+    ).toBeUndefined();
+    expect(
+      await envReleaseRule(appDb(), orgA, 'org-b-shop', 'web', 'production', u1),
+    ).toBeUndefined();
+  });
+
+  test('a picked developer who leaves the organization is no longer picked', async () => {
+    await seedApp();
+    await withTenant(ownerDb(), orgB, (tx) =>
+      tx.delete(memberships).where(and(eq(memberships.orgId, orgB), eq(memberships.userId, u2))),
+    );
+    expect(await envReleaseRule(appDb(), orgB, 'org-b-shop', 'web', 'staging', u2)).toMatchObject({
+      picked: false,
+    });
   });
 });

@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '../../../../../../../../components/confirm-dialog';
+import { ReleaseRules } from '../../../../../../../../components/release-rules';
 import {
   Button,
   Card,
@@ -34,7 +35,9 @@ function Code({ children }: { children: string }) {
   );
 }
 
-/** `/o/:org/p/:project/a/:app/settings`: app id, setup values, signing keys (spec §5). */
+/**
+ * `/o/:org/p/:project/a/:app/settings`: app id, setup values, release rules, signing keys (spec §5).
+ */
 export default function AppSettings() {
   const { org, project, app } = useParams<{ org: string; project: string; app: string }>();
   const appUrl = `/v1/orgs/${org}/projects/${project}/apps/${app}`;
@@ -82,6 +85,7 @@ export default function AppSettings() {
           </p>
         </Card>
       )}
+      <ReleaseRules />
       <section aria-labelledby="keys-h" className="flex flex-col gap-3">
         <h2 id="keys-h" className="text-[17px] font-semibold">
           Signing keys

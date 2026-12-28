@@ -5,7 +5,7 @@ import type { Tx } from '../db/client';
 import { appKeys, channels, environments, releases } from '../db/schema';
 import type { Platform } from '../projects/catalog.service';
 import type { ReleaseRow } from '../releases/releases.service';
-import { findDeployment } from './deployments.service';
+import { findDeployment } from './deploy-ops';
 
 export interface LookupQuery {
   /** The app's internal id. */

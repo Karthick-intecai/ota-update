@@ -4,6 +4,7 @@ import type { Platform } from '../core/config.js';
 import {
   deploymentsPath,
   describeDeployment,
+  describeSet,
   describeTarget,
   parsePercent,
   setDeployment,
@@ -83,7 +84,7 @@ export const register: Register = (program, action) => {
           `${appPath(s.config)}/releases/${encodeURIComponent(id)}`,
         );
         const t = { env: opts.env, channel: opts.channel };
-        const d = await setDeployment(
+        const r = await setDeployment(
           s.api,
           appPath(s.config),
           t,
@@ -92,7 +93,7 @@ export const register: Register = (program, action) => {
           id,
           rollout,
         );
-        ctx.io.out(describeDeployment(t, d));
+        ctx.io.out(describeSet(t, rel.platform, rel.runtimeVersion, r));
       }),
     );
 

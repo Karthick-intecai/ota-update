@@ -1,10 +1,23 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Res,
+} from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import * as z from 'zod';
 import type { EnvName } from '../authz/principal';
 import { Requires } from '../authz/requires.decorator';
 import { Ctx, type RequestContext } from '../http/request-context';
 import { ZodPipe } from '../http/zod.pipe';
 import { DeploymentsService, type DeploymentView } from './deployments.service';
+import type { RequestView } from './requests.service';
 
 const percent = z.number().int().min(0).max(100);
 const setBody = z.object({
@@ -46,16 +59,26 @@ export class DeploymentsController {
     return this.deployments.list(ctx, p);
   }
 
+  /**
+   * 200 with the deployment, or 202 `{ status: 'pending_approval', request, approveUrl }` where it
+   * waits for approval (release rules); `approveUrl` is the app's dashboard page.
+   */
   @Put(':platform/:runtime')
   @HttpCode(200)
   @Requires('env.act', { envParam: 'env' })
-  set(
+  async set(
     @Ctx() ctx: RequestContext,
     @Param() p: Params,
     @Body(new ZodPipe(setBody)) body: z.output<typeof setBody>,
-  ): Promise<DeploymentView> {
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<
+    DeploymentView | { status: 'pending_approval'; request: RequestView; approveUrl: string }
+  > {
     const t = parseTarget(p);
-    return this.deployments.set(ctx, p, t.platform, t.runtime, body);
+    const result = await this.deployments.set(ctx, p, t.platform, t.runtime, body);
+    if (result.kind === 'live') return result.deployment;
+    void reply.status(202);
+    return { status: 'pending_approval', request: result.request, approveUrl: result.approveUrl };
   }
 
   @Patch(':platform/:runtime')

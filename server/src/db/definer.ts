@@ -107,6 +107,44 @@ export async function resolveMembership(
     : null;
 }
 
+export type ReleaseAccess = 'admins' | 'selected' | 'developers';
+
+export interface ReleaseRule {
+  releaseAccess: ReleaseAccess;
+  requireApproval: boolean;
+  /** The user is one of the developers picked for a `selected` environment. */
+  picked: boolean;
+}
+
+/**
+ * An environment's release rule, for the request guard (before any tenant transaction), or
+ * `undefined` when the organization has no such project, app or environment.
+ */
+export async function envReleaseRule(
+  db: Executor,
+  orgId: string,
+  projectSlug: string,
+  appSlug: string,
+  env: string,
+  userId: string,
+): Promise<ReleaseRule | undefined> {
+  const [row] = await rows<{
+    release_access: ReleaseAccess;
+    require_approval: boolean;
+    picked: boolean;
+  }>(
+    db,
+    sql`select * from auth_env_release_rule(${orgId}::uuid, ${projectSlug}, ${appSlug}, ${env}, ${userId})`,
+  );
+  return row
+    ? {
+        releaseAccess: row.release_access,
+        requireApproval: row.require_approval,
+        picked: row.picked,
+      }
+    : undefined;
+}
+
 /**
  * Creates an organization with the user as its owner. A taken slug rejects with the Postgres
  * `unique_violation` (23505). Slug format and reserved slugs are checked by the caller.
