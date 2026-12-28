@@ -5,7 +5,15 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { api, hasCode } from './api';
 
 export interface Me {
-  user: { id: string; email: string; name: string };
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    emailVerified?: boolean;
+    twoFactorEnabled?: boolean;
+    /** True once the dashboard has offered two-factor setup (offered once per account). */
+    twoFactorPrompted?: boolean;
+  };
   orgs: { slug: string; name: string; role: 'owner' | 'admin' | 'developer' | 'viewer' }[];
 }
 
