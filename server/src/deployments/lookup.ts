@@ -18,10 +18,19 @@ export interface LookupQuery {
   currentReleaseId?: string;
 }
 
+/** The signing key's id and, when a recovery holder certified it, what phones check it with. */
+export interface SigningKeyInfo {
+  keyId: string;
+  /** React Native: the signed `otaKeyCertificate` (base64) and its signature. */
+  keyCertificate?: { payload: string; signature: string };
+  /** Expo: the certificate chain PEMs (leaf first). */
+  certificateChain?: string;
+}
+
 export type LookupResult =
   | { kind: 'none' }
-  | { kind: 'release'; release: ReleaseRow; keyId: string }
-  | { kind: 'rollback'; releaseId: string; bytes: Buffer; signature: string; keyId: string };
+  | ({ kind: 'release'; release: ReleaseRow } & SigningKeyInfo)
+  | ({ kind: 'rollback'; releaseId: string; bytes: Buffer; signature: string } & SigningKeyInfo);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NONE: LookupResult = { kind: 'none' };
@@ -69,12 +78,27 @@ export async function lookup(tx: Tx, q: LookupQuery): Promise<LookupResult> {
       );
     return row ?? null;
   };
-  const keyIdOf = async (r: ReleaseRow): Promise<string> => {
+  const keyOf = async (r: ReleaseRow): Promise<SigningKeyInfo> => {
     const [k] = await tx
-      .select({ keyId: appKeys.keyId })
+      .select({
+        keyId: appKeys.keyId,
+        keyCertificate: appKeys.keyCertificate,
+        keyCertificateSignature: appKeys.keyCertificateSignature,
+        certificateChain: appKeys.certificateChainPem,
+      })
       .from(appKeys)
       .where(eq(appKeys.id, r.keyId!));
-    return k!.keyId;
+    return {
+      keyId: k!.keyId,
+      ...(k!.keyCertificate !== null &&
+        k!.keyCertificateSignature !== null && {
+          keyCertificate: {
+            payload: Buffer.from(k!.keyCertificate, 'utf8').toString('base64'),
+            signature: k!.keyCertificateSignature,
+          },
+        }),
+      ...(k!.certificateChain !== null && { certificateChain: k!.certificateChain }),
+    };
   };
 
   const current = await release(dep.currentReleaseId);
@@ -86,7 +110,7 @@ export async function lookup(tx: Tx, q: LookupQuery): Promise<LookupResult> {
       releaseId: current.id,
       bytes: current.rollback!,
       signature: current.rollbackSignature!,
-      keyId: await keyIdOf(current),
+      ...(await keyOf(current)),
     };
   }
 
@@ -102,5 +126,5 @@ export async function lookup(tx: Tx, q: LookupQuery): Promise<LookupResult> {
   }
   if (!chosen) return NONE;
   if (onDevice && chosen.sequence <= onDevice.sequence) return NONE;
-  return { kind: 'release', release: chosen, keyId: await keyIdOf(chosen) };
+  return { kind: 'release', release: chosen, ...(await keyOf(chosen)) };
 }

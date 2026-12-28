@@ -17,6 +17,7 @@ import { ErrorFilter } from './http/error.filter';
 import { OpenApiController } from './http/openapi';
 import { KeysController } from './keys/keys.controller';
 import { RecoveryController } from './recovery/recovery.controller';
+import { KeyCertificatesService } from './recovery/key-certificates.service';
 import { RecoveryService } from './recovery/recovery.service';
 import { KeysService } from './keys/keys.service';
 import type { Mailer } from './mail/mailer';
@@ -125,6 +126,7 @@ export class AppModule {
         CatalogService,
         KeysService,
         RecoveryService,
+        KeyCertificatesService,
         ReleasesService,
         DeploymentsService,
         ReleaseRulesService,

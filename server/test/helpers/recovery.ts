@@ -134,3 +134,37 @@ export function checkMessage(org: string, holder: 1 | 2, nonce: string): Buffer 
 export function edSign(key: KeyObject, message: Buffer): string {
   return sign(null, message, key).toString('base64');
 }
+
+/** A React Native key certificate (`otaKeyCertificate`), signed by `holder`. */
+export function rnKeyCertificate(
+  holder: TestHolder,
+  fields: { appId: string; keyId: string; serial: number; publicKey: string },
+): { payload: string; signature: string } {
+  const bytes = Buffer.from(
+    JSON.stringify({
+      type: 'otaKeyCertificate',
+      appId: fields.appId,
+      keyId: fields.keyId,
+      serial: fields.serial,
+      publicKey: fields.publicKey,
+    }),
+    'utf8',
+  );
+  return { payload: bytes.toString('base64'), signature: edSign(holder.edPrivate, bytes) };
+}
+
+/** An Expo code signing leaf for `publicKeyPem`, issued by `holder`; the chain to serve with it. */
+export function expoChain(
+  holder: TestHolder,
+  set: TestRecoverySet,
+  publicKeyPem: string,
+  days = 365,
+): string[] {
+  const leaf = makeCert({
+    cn: 'shop OTA signing (managed)',
+    publicKey: forge.pki.publicKeyFromPem(publicKeyPem),
+    issuer: { cert: holder.cert, key: holder.rsaPrivate },
+    days,
+  });
+  return holder.holder === 1 ? [pem(leaf)] : [pem(leaf), set.holders[1].certificate];
+}

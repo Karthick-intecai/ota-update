@@ -219,6 +219,15 @@ export const appKeys = pgTable(
     /** Expo managed keys: the self-signed code-signing certificate (public). */
     certificatePem: text('certificate_pem'),
     status: text('status').notNull().default('active'),
+    /** Recovery keys: the serial a holder certified this managed key with (null: not certified). */
+    serial: integer('serial'),
+    /** React Native: the exact signed `otaKeyCertificate` JSON, and its Ed25519 signature. */
+    keyCertificate: text('key_certificate'),
+    keyCertificateSignature: text('key_certificate_signature'),
+    /** Expo: the chain served with each manifest (leaf PEM, then holder 2's when it signed). */
+    certificateChainPem: text('certificate_chain_pem'),
+    certificateNotAfter: timestamp('certificate_not_after', { withTimezone: true }),
+    certifiedByHolder: integer('certified_by_holder'),
     createdBy: text('created_by')
       .notNull()
       .references(() => user.id),
@@ -227,6 +236,7 @@ export const appKeys = pgTable(
   },
   (t) => [
     unique('app_keys_app_id_key_id_unique').on(t.appId, t.keyId),
+    check('app_keys_serial_check', sql`${t.serial} is null or ${t.serial} >= 1`),
     foreignKey({
       name: 'app_keys_app_fk',
       columns: [t.appId, t.orgId],

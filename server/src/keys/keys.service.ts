@@ -31,6 +31,11 @@ export interface KeyDetails extends KeyView {
   publicKey: string;
   /** Expo managed keys: the code-signing certificate to put in the app. */
   certificate: string | null;
+  /** Recovery keys: the serial a holder certified this key with (null: not certified). */
+  serial: number | null;
+  certified: boolean;
+  /** Expo: when the key's signing certificate expires. */
+  certificateNotAfter: Date | null;
   createdAt: Date;
   retiredAt: Date | null;
 }
@@ -70,13 +75,15 @@ export class KeysService {
           ...viewColumns,
           publicKey: appKeys.publicKeyPem,
           certificate: appKeys.certificatePem,
+          serial: appKeys.serial,
+          certificateNotAfter: appKeys.certificateNotAfter,
           createdAt: appKeys.createdAt,
           retiredAt: appKeys.retiredAt,
         })
         .from(appKeys)
         .where(eq(appKeys.appId, app.internalId))
         .orderBy(asc(appKeys.createdAt), asc(appKeys.keyId));
-      return rows.map((r) => ({ ...r, ...toView(r) }));
+      return rows.map((r) => ({ ...r, ...toView(r), certified: r.serial !== null }));
     });
   }
 

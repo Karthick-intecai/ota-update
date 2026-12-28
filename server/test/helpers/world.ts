@@ -4,6 +4,7 @@ import type { Permission } from '../../src/authz/permissions';
 import type { CiScope, EnvName, Role } from '../../src/authz/principal';
 import { withTenant } from '../../src/db/client';
 import {
+  appKeys,
   appSequences,
   apps,
   blobs,
@@ -27,7 +28,7 @@ import {
 import { newPublicId } from '../../src/ids';
 import { DeviceService } from '../../src/tokens/device.service';
 import { ed25519, rsa2048 } from '../fixtures/keys';
-import { checkMessage, edSign, makeRecoverySet, type TestRecoverySet } from './recovery';
+import { checkMessage, edSign, expoChain, makeRecoverySet, type TestRecoverySet } from './recovery';
 import { expoDescription, expoRollback } from './signing';
 import type { TestApp } from './app';
 import { appDb, ownerDb } from './db';
@@ -172,6 +173,35 @@ const recoverySet = (): TestRecoverySet => (sharedRecoverySet ??= makeRecoverySe
 /** Registers the shared recovery set for the organization, replacing whatever it has. */
 async function ensureRecoverySet(w: World, org: OrgKey): Promise<void> {
   await asOwner(w, org, `${orgUrl(w, org)}/recovery`, { ...recoverySet().body, replace: true });
+}
+
+/** A managed key `matrix` on the org's `shop/customer` app at serial 1 (rows written directly). */
+async function ensureManagedKey(w: World, org: OrgKey): Promise<string> {
+  return withTenant(ownerDb(), w[org].id, async (tx) => {
+    const [app] = await tx
+      .select({ id: apps.id })
+      .from(apps)
+      .innerJoin(projects, eq(projects.id, apps.projectId))
+      .where(and(eq(projects.slug, w[org].catalog.project), eq(apps.slug, 'customer')));
+    const [found] = await tx
+      .select({ publicId: appKeys.publicId })
+      .from(appKeys)
+      .where(and(eq(appKeys.appId, app!.id), eq(appKeys.keyId, 'matrix')));
+    if (found) return found.publicId;
+    const publicId = newPublicId('key');
+    await tx.insert(appKeys).values({
+      publicId,
+      orgId: w[org].id,
+      appId: app!.id,
+      algorithm: 'rsa-v1_5-sha256',
+      keyId: 'matrix',
+      publicKeyPem: rsa2048().publicPem,
+      custody: 'managed',
+      serial: 1,
+      createdBy: w[org].users.owner.userId,
+    });
+    return publicId;
+  });
 }
 
 /** A one-file draft of the org's `shop/customer` app (expo), opened and uploaded as the owner. */
@@ -774,6 +804,21 @@ export const ROUTES: RouteCase[] = [
     prepare: async (w, org) => {
       const body = newKeyBody(unique('retired'));
       w.scratch.key = (await asOwner<{ id: string }>(w, org, `${appUrl(w, org)}/keys`, body)).id;
+    },
+  },
+  {
+    // A renewal of a managed key already at serial 1: allowed callers get 200 every time.
+    method: 'POST',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/keys/:id/certificate',
+    path: (w, org) => `${appUrl(w, org)}/keys/${w.scratch.managedKey}/certificate`,
+    body: () => ({
+      chain: expoChain(recoverySet().holders[0], recoverySet(), rsa2048().publicPem),
+      serial: 1,
+    }),
+    permission: 'recovery.use',
+    prepare: async (w, org) => {
+      await ensureRecoverySet(w, org);
+      w.scratch.managedKey = await ensureManagedKey(w, org);
     },
   },
   {

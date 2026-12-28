@@ -69,6 +69,7 @@ export class NativeController {
       payload: payload.toString('base64'),
       signature,
       keyId: found.keyId,
+      ...(found.keyCertificate && { keyCertificate: found.keyCertificate }),
     });
   }
 }
