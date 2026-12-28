@@ -1,0 +1,4 @@
+Open http://app.ota.localhost:8080/device?user_code=V8VB-HQHN
+and check that it shows the code V8VB-HQHN.
+Waiting for approval…
+Logged in to http://api.ota.localhost:8080.
