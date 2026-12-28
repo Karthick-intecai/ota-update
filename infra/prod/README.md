@@ -82,9 +82,16 @@ every start**. No host port; only the API reaches it.
 
 ## Backups
 
-`backup.sh` writes `db.dump` (`pg_dump -Fc`), `files/` (the bucket, copied with rclone) and
-`manifest.json` (time, sizes, file count, migration level), readable only by you (`backups/` is
-700, files 600). Keeps the newest 7.
+`backup.sh` writes `db.dump` (`pg_dump -Fc`, recovery keys included), `files/` (the bucket,
+copied with rclone), `openbao.snap` (an OpenBao Raft snapshot, still encrypted by OpenBao: useless
+without 2 unseal shares) and `manifest.json` (time, sizes, migration level, row counts), readable
+only by you (`backups/` is 700, files 600). Keeps the newest 7. It also renews the key safe tokens
+(periodic, one year), so a daily backup keeps them alive.
+
+With `OTA_OFFSITE_REMOTE=r2` (and the `R2_*` settings) each backup is also copied to Cloudflare R2,
+encrypted by rclone `crypt` with `OTA_BACKUP_PASSWORD` (contents and file names); copies older than
+30 days are deleted there. Exit status 2 means the local backup is fine but something is missing (a
+sealed key safe, so no snapshot; a failed off-site copy).
 
 `restore.sh` is for empty volumes: a fresh machine (copy the old `.env.prod` in first) or a
 throwaway stack. It builds the images, recreates `s3.json`, creates the roles and an empty
@@ -92,9 +99,15 @@ database, restores the dump, then runs the normal `db-init`, so a backup older t
 at the code's migration level. It refuses a stack that already holds data unless you pass
 `--force`.
 
-`restore-test.sh` proves the round trip on a throwaway stack (`api.ota-restore.localhost:8090`)
-and deletes it afterwards. It seeds a test account into the stack it backs up, so run it locally,
-not against the live VM, until 7b adds a seed-free mode. `restore-safety-test.sh` covers an old
+A backup with `openbao.snap` restored into an empty `openbao` volume brings back the key safe
+exactly as it was; it is sealed with the **original** shares, so run `unseal.sh` afterwards.
+
+`restore-test.sh` proves the round trip on a throwaway stack (`api.ota-restore.localhost:8090`,
+never with the tunnel, real email or the off-site copy) and deletes it afterwards, also on failure.
+Without arguments it seeds a test account first: run that on the Mac only.
+`restore-test.sh --latest` creates nothing and is safe on the VM: it restores the newest backup and
+checks the row counts against its manifest and every release file; at a terminal it also asks for
+2 unseal shares and checks the restored key safe holds the recorded managed key. `restore-safety-test.sh` covers an old
 backup on a fresh machine, the refusal, and file permissions, on its own throwaway stack.
 
 ## What changes in 7b (the VM)
