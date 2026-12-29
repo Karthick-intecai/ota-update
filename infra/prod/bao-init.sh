@@ -5,7 +5,7 @@
 #    root token ONCE. They are never written to a file: store them offline before you confirm.
 # 2. Unseals, mounts transit, writes two policies: ota-server (the API: create/read/sign app-*
 #    keys only) and ota-backup (Raft snapshots only).
-# 3. Creates a token for each (periodic, renewed by backup.sh) and writes them to the env file as
+# 3. Creates a token for each (periodic, 1 year; renewed by unseal.sh, up.sh and backup.sh) and writes them to the env file as
 #    OTA_KEY_SAFE_TOKEN and OTA_BAO_BACKUP_TOKEN, without printing them.
 # 4. Revokes the root token and restarts the API with its token.
 # If step 3 fails, the root token is kept: finish with `infra/prod/bao-init.sh --tokens`, which

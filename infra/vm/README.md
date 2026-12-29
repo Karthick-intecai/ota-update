@@ -36,8 +36,12 @@ Everything starts by itself; only the key safe is sealed (the uptime check alert
 
 ## Logs and jobs
 
-- Backups: daily 03:00 UTC → `/var/log/ota-backup.log` (local copy in `infra/prod/backups/`, 7 kept;
-  encrypted copy in the off-site storage, 30 days).
-- Restore test: Sundays 04:00 UTC → `/var/log/ota-restore-test.log` (without the key safe check;
+- Both jobs are tried every hour and run only when due, because the VM may be off at any fixed
+  hour (`--if-due`; see `infra/vm/crontab`).
+- Backups: one a day → `/var/log/ota-backup.log` (local copy in `infra/prod/backups/`, 7 kept;
+  encrypted copy in the off-site storage, 30 days). One taken while the key safe was sealed has no
+  key safe snapshot and is redone after `unseal.sh`.
+- Restore test: one a week → `/var/log/ota-restore-test.log` (without the key safe check;
   run `infra/prod/restore-test.sh --latest` by hand now and then to include it).
+- Key safe tokens are renewed by every `unseal.sh`, `up.sh` and backup (they last a year).
 - Stack logs: `docker compose -p ota-prod logs -f server` (in `/opt/ota/infra/prod`).

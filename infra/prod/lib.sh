@@ -49,7 +49,7 @@ bao_unseal_share() {
 }
 
 # bao_renew_tokens: renews the API and backup tokens (periodic, 8760h). Run whenever the safe is
-# open (unseal, up, nightly backup), so a VM that is off or sealed at 03:00 still renews them.
+# open (unseal, up, backup), so a VM that is off part of the day still renews them.
 # Returns 1 if a token did not renew; prints nothing.
 bao_renew_tokens() {
   local t rc=0

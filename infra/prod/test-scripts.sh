@@ -52,7 +52,7 @@ STUB
 run() { STUB_DIR=$T OTA_ENV_FILE=$T/env PATH="$T/bin:$PATH" "$@"; }
 val() { (set -a; . "$T/env"; eval "printf '%s' \"\${$1:-}\""); }
 
-# 1. Token renewal happens whenever the safe is open, not only at the 03:00 backup.
+# 1. Token renewal happens whenever the safe is open, not only at backup time.
 new_case 200
 run bash unseal.sh </dev/null >/dev/null 2>&1
 check "unseal.sh on an open safe renews both tokens" \

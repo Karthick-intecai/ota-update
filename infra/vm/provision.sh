@@ -115,7 +115,7 @@ fi
 chown -R "$DEPLOY_USER": "$OTA_DIR"
 [ "$OTA_DIR" = /opt/ota ] || ln -sfn "$OTA_DIR" /opt/ota
 
-echo "== cron (backup 03:00 UTC daily, restore test Sundays 04:00 UTC)"
+echo "== cron (tried hourly: a backup a day, a restore test a week)"
 install -m 0644 "$OTA_DIR/infra/vm/crontab" /etc/cron.d/ota
 sed -i "s/__USER__/$DEPLOY_USER/; s#/opt/ota#$OTA_DIR#g" /etc/cron.d/ota
 touch /var/log/ota-backup.log /var/log/ota-restore-test.log
