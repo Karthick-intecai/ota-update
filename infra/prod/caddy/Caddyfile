@@ -3,6 +3,20 @@
 {
 	admin off
 	auto_https off
+	# Behind the Cloudflare Tunnel (7b) the client is in CF-Connecting-IP. Only cloudflared's fixed
+	# address is trusted to set it; anything else (a request to 127.0.0.1:8080 on the host, the
+	# local stack with no tunnel) gets its own address, so the header can't be spoofed.
+	servers {
+		trusted_proxies static {$OTA_TUNNEL_IP:172.31.250.10}/32
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+# The API sees the client address Caddy decided on, not the hop before Caddy.
+(to_server) {
+	reverse_proxy server:4000 {
+		header_up X-Forwarded-For {client_ip}
+	}
 }
 
 {$OTA_SITE_SCHEME:http}://app.{$OTA_DOMAIN} {
@@ -10,7 +24,7 @@
 }
 
 {$OTA_SITE_SCHEME:http}://api.{$OTA_DOMAIN} {
-	reverse_proxy server:4000
+	import to_server
 }
 
 # Presigned uploads: the Host header must reach storage unchanged, it is part of the signature.
@@ -29,5 +43,5 @@
 
 # The Android emulator reaches the Mac as localhost (adb reverse): API only.
 http://localhost {
-	reverse_proxy server:4000
+	import to_server
 }

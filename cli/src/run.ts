@@ -19,7 +19,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv, io: Io): Promi
   const program = new Command()
     .name('ota')
     .description('OTA platform command-line tool')
-    .version(pkg.version)
+    .version(pkg.version, '-v, --version')
     .exitOverride()
     .configureOutput({
       writeOut: (s) => io.out(s.replace(/\n$/, '')),
@@ -41,7 +41,10 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv, io: Io): Promi
   for (const register of commands) register(program, action);
 
   try {
-    await program.parseAsync(argv, { from: 'user' });
+    // `-V` (the old flag) still prints the version.
+    await program.parseAsync(argv.length === 1 && argv[0] === '-V' ? ['-v'] : argv, {
+      from: 'user',
+    });
   } catch (err) {
     if (err instanceof CommanderError) return err.exitCode === 0 ? 0 : 1;
     if (err instanceof CliError) {

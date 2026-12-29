@@ -258,3 +258,25 @@ describe('patch worker switch', () => {
     expect(() => loadConfig(envWith({ PATCH_WORKER: 'maybe' }))).toThrow(/PATCH_WORKER/);
   });
 });
+
+describe('MAIL_FROM', () => {
+  test('defaults to no-reply at the API host', () => {
+    const c = loadConfig(
+      envWith({ OTA_PUBLIC_URL: 'https://api.example.com', MAIL_FROM: undefined }),
+    );
+    expect(c.mailFrom).toBe('OTA <no-reply@api.example.com>');
+  });
+
+  test('is used as given (blank means the default)', () => {
+    expect(loadConfig(envWith({ MAIL_FROM: 'OTA <no-reply@example.com>' })).mailFrom).toBe(
+      'OTA <no-reply@example.com>',
+    );
+    expect(loadConfig(envWith({ MAIL_FROM: '  ' })).mailFrom).toMatch(/^OTA <no-reply@/);
+  });
+
+  test('without an @ is a ConfigError naming the variable', () => {
+    expect(configErrorOf(() => loadConfig(envWith({ MAIL_FROM: 'OTA' }))).message).toContain(
+      'MAIL_FROM',
+    );
+  });
+});

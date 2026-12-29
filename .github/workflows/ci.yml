@@ -30,6 +30,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Compose static checks (pinned images, localhost-only ports)
         run: bash infra/test-compose.sh
+      - name: Production stack script tests (key safe tokens, settings; no Docker)
+        run: bash infra/prod/test-scripts.sh
       - name: Start local infrastructure (Postgres, SeaweedFS, Mailpit, ...)
         run: docker compose -f infra/docker-compose.yml up -d --wait
       - name: Check infrastructure health

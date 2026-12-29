@@ -16,6 +16,8 @@ export interface Config {
   publicUrl: string;
   dashboardUrl: string;
   smtpUrl: string;
+  /** The From header of every email (`MAIL_FROM`; default `OTA <no-reply@<API host>>`). */
+  mailFrom: string;
   google?: { clientId: string; clientSecret: string };
   github?: { clientId: string; clientSecret: string };
   secureCookies: boolean;
@@ -111,6 +113,13 @@ const schema = z.object({
   OTA_PUBLIC_URL: url('http://localhost:4000'),
   OTA_DASHBOARD_URL: url('http://localhost:3000'),
   SMTP_URL: url('smtp://localhost:1025'),
+  MAIL_FROM: z.preprocess(
+    (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z
+      .string()
+      .regex(/@/, { error: 'must be an email address, e.g. OTA <no-reply@example.com>' })
+      .optional(),
+  ),
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
   GITHUB_CLIENT_ID: optional,
@@ -152,6 +161,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicUrl: e.OTA_PUBLIC_URL,
     dashboardUrl: e.OTA_DASHBOARD_URL,
     smtpUrl: e.SMTP_URL,
+    mailFrom: e.MAIL_FROM ?? `OTA <no-reply@${publicUrl.hostname}>`,
     google: provider(e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET),
     github: provider(e.GITHUB_CLIENT_ID, e.GITHUB_CLIENT_SECRET),
     // Secure cookies need https; a plain-http stack (local dev, the local production stack on

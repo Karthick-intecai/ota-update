@@ -215,7 +215,7 @@ client ID and secret are set in `infra/.env`.
    `device_code` answers 400 `{"error":"access_denied"}`, and Approve on the same link now says
    "No such code, or it has expired or been used."
 10. **Require 2FA for the organization:** as the owner (2FA on), on Team tick "Require two-factor
-    authentication for all members". Invite a second user without 2FA: their org pages show "<Org>
+    authentication for all members". Invite a second user without 2FA: their org pages show "`<Org>`
     requires two-factor authentication…" with "Set up two-factor", and `ota release` with their CLI
     token prints the same message with the link. After they set up 2FA, the pages open.
 11. **Server down:** stop the server (leave the dashboard running). On `/two-factor` enter any
@@ -259,9 +259,9 @@ committed release, and the developer logged in with `ota login`.
 1. **Turn approval on:** as the owner, on the app's Settings → Release rules, set production to
    "All developers" and tick "Require approval". Save shows "Saved."
 2. **Deploy as the developer:** `ota deploy <release-id>` (or `ota release --deploy production`)
-   prints `production/default <platform> <runtime>: waiting for approval (request <id>). An owner or
-admin can approve it at <dashboard link>.` and exits 0. Nothing is live yet. The owner and
-   admins get an email "Release waiting for approval: <app> → production".
+   prints `production/default <platform> <runtime>: waiting for approval (request <id>).`
+   `An owner or admin can approve it at <dashboard link>.` and exits 0. Nothing is live yet. The
+   owner and admins get an email "Release waiting for approval: `<app>` → production".
 3. **Approve:** the owner opens the link. The app page shows "Waiting for approval" with the target,
    release, rollout and the developer's name. Approve: the section goes and the deployment card
    shows the release. The developer gets "Release approved".
@@ -295,7 +295,7 @@ OpenBao here runs in dev mode (in-memory, unsealed, root token): keys are lost w
 restarts. Production OpenBao (storage, unsealing, backups) comes with build 7b.
 
 **The API's token needs only this policy** (`KEY_SAFE_POLICY` in `src/keys/key-safe.ts`); with it,
-mount transit once as an operator (`bao secrets enable transit`), since the API can't:
+mount transit once as an operator (`bao secrets enable transit`), since the API can't (the production stack's `infra/prod/bao-init.sh` does all of this):
 
 ```hcl
 path "transit/keys/app-*" {

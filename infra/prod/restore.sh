@@ -30,5 +30,27 @@ clean=(); [ "$tables" != 0 ] && clean=(--clean --if-exists)
 dc exec -T postgres pg_restore -U postgres -d ota_server ${clean[@]+"${clean[@]}"} --exit-on-error < "$src/db.dump"
 dc run --rm --no-deps db-init
 rclone_s3 -v "$src/files:/data:ro" "$RCLONE_IMAGE" copy /data s3:ota-artifacts --quiet
+# The key safe: a snapshot goes into a fresh (uninitialized) OpenBao. A throwaway init (1 share,
+# discarded) lets us load it; the loaded data is the old cluster's, sealed with the OLD shares.
+if [ -f "$src/openbao.snap" ]; then
+  dc up -d --wait --no-build openbao </dev/null
+  if [ "$(bao_state)" = uninitialized ]; then
+    tmp=$(dc exec -T openbao bao operator init -format=json -key-shares=1 -key-threshold=1 </dev/null)
+    share=$(OTA_J=$tmp python3 -c 'import json,os;print(json.loads(os.environ["OTA_J"])["unseal_keys_b64"][0])')
+    root=$(OTA_J=$tmp python3 -c 'import json,os;print(json.loads(os.environ["OTA_J"])["root_token"])')
+    unset tmp
+    printf '%s\n' "$share" | bao_unseal_share >/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(bao_state)" = ok ] && break; sleep 1; done
+    { printf '%s\n' "$root"; cat "$src/openbao.snap"; } | dc exec -T openbao sh -c \
+      'IFS= read -r BAO_TOKEN; export BAO_TOKEN; f=$(mktemp); cat > "$f"; bao operator raft snapshot restore -force "$f"; s=$?; rm -f "$f"; exit $s'
+    unset share root
+    # OpenBao reads the restored seal configuration (the original shares) only on a fresh start.
+    dc restart openbao >/dev/null 2>&1 </dev/null
+    for _ in $(seq 1 30); do [ "$(bao_state)" = sealed ] && break; sleep 1; done
+    echo "✓ key safe restored from openbao.snap: it is sealed with the ORIGINAL shares: run infra/prod/unseal.sh"
+  else
+    echo "! key safe already initialized here: openbao.snap NOT restored (restore into an empty openbao volume)" >&2
+  fi
+fi
 dc up -d --wait --no-build
 echo "✓ restored $src into $PROJECT"
