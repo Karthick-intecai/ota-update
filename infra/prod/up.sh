@@ -6,6 +6,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -n "${OTA_ENV_FILE:-}" ] || bash setup.sh
 . ./lib.sh
+# Settings the server would refuse at startup, checked before anything restarts (a running stack
+# keeps serving instead of crash-looping on a typo).
+bad=
+case "${MAIL_FROM:-}" in ''|*@*) ;; *) bad="MAIL_FROM needs an email address (setup.sh --set MAIL_FROM)" ;; esac
+case "${SMTP_URL:-}" in *[[:space:]]*) bad="SMTP_URL contains spaces (setup.sh --set SMTP_URL)" ;; esac
+[ -z "$bad" ] || { echo "✗ $bad: nothing restarted" >&2; exit 1; }
 dc build
 dc up -d --wait --remove-orphans "$@"
 P=${OTA_PUBLIC_SCHEME}://; S=${OTA_PUBLIC_PORT_SUFFIX}
