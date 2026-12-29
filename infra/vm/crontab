@@ -1,5 +1,7 @@
 # Installed to /etc/cron.d/ota by infra/vm/provision.sh. Times are UTC.
+# The VM may be off at any fixed hour (the free plan runs about 8 hours a day), so both jobs are
+# tried every hour and run only when due (--if-due): a backup each day, a restore test each week.
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-0 3 * * * __USER__ cd /opt/ota && infra/prod/backup.sh >> /var/log/ota-backup.log 2>&1 || echo "$(date -u) backup exit $?" >> /var/log/ota-backup.log
-0 4 * * 0 __USER__ cd /opt/ota && infra/prod/restore-test.sh --latest < /dev/null >> /var/log/ota-restore-test.log 2>&1 || echo "$(date -u) restore test FAILED" >> /var/log/ota-restore-test.log
+5 * * * * __USER__ cd /opt/ota && { infra/prod/backup.sh --if-due >> /var/log/ota-backup.log 2>&1; rc=$?; [ $rc = 0 ] || echo "$(date -u) backup exit $rc" >> /var/log/ota-backup.log; }
+35 * * * * __USER__ cd /opt/ota && { infra/prod/restore-test.sh --latest --if-due < /dev/null >> /var/log/ota-restore-test.log 2>&1 || echo "$(date -u) restore test FAILED" >> /var/log/ota-restore-test.log; }

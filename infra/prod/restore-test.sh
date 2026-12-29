@@ -13,10 +13,18 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 mode=${1:-seeded}
+BACKUPS=${OTA_BACKUP_DIR:-$HERE/backups}
+# --latest --if-due (cron tries hourly): runs only when a backup exists and no restore test passed
+# in the last 7 days (backups/.restore-test-ok marks a pass).
+due=false; [ "${2:-}" = --if-due ] && due=true
+if $due; then
+  [ -n "$(ls -1d "$BACKUPS"/*/ 2>/dev/null)" ] || exit 0
+  [ -z "$(find "$BACKUPS/.restore-test-ok" -mtime -7 2>/dev/null)" ] || exit 0
+fi
 
 if [ "$mode" = --latest ]; then
-  BACKUP=$(ls -1d "$HERE"/backups/*/ 2>/dev/null | sort | tail -1)
-  [ -n "$BACKUP" ] || { echo "no backup in $HERE/backups" >&2; exit 1; }
+  BACKUP=$(ls -1d "$BACKUPS"/*/ 2>/dev/null | sort | tail -1)
+  [ -n "$BACKUP" ] || { echo "no backup in $BACKUPS" >&2; exit 1; }
   BACKUP=${BACKUP%/}
 else
   ( . "$HERE/lib.sh"
@@ -117,4 +125,6 @@ if [ -f "$BACKUP/openbao.snap" ]; then
 else
   echo "- this backup has no openbao.snap"
 fi
-[ $fail = 0 ] && echo "✓ restore test passed" || { echo "✗ restore test failed"; exit 1; }
+[ $fail = 0 ] || { echo "✗ restore test failed"; exit 1; }
+echo "✓ restore test passed"
+! $due || touch "$BACKUPS/.restore-test-ok"

@@ -19,7 +19,10 @@ new_case() { # a fresh temp dir with an env file, the fake docker, and OpenBao i
 #!/usr/bin/env bash
 d=$STUB_DIR; a=("$@"); i=0
 while [ $i -lt ${#a[@]} ] && [ "${a[$i]}" != exec ]; do i=$((i+1)); done
-[ $i -lt ${#a[@]} ] || exit 0                      # build, up: nothing to do
+if [ $i -ge ${#a[@]} ]; then                       # build, up, down, run: logged only
+  echo "docker ${a[*]}" >>"$d/log"
+  case " ${a[*]} " in *" up "*) [ -z "${STUB_FAIL_UP:-}" ] || exit 1 ;; esac; exit 0
+fi
 r=("${a[@]:$((i+3))}")                             # after: exec -T <service>
 if [ "${r[0]}" = bao ]; then                       # bao operator init
   echo 503 >"$d/state"; echo '{"unseal_keys_b64":["k1","k2","k3"],"root_token":"s.root"}'; exit 0
@@ -59,7 +62,7 @@ printf 'k1\nk2\n' | run bash unseal.sh >/dev/null 2>&1
 check "unseal.sh renews both tokens after unsealing" \
   'grep -qx "renew s.api" "$T/log" && grep -qx "renew s.backup" "$T/log"'
 new_case 200
-run bash up.sh >/dev/null 2>&1
+run bash up.sh </dev/null >/dev/null 2>&1
 check "up.sh renews both tokens when the safe is open" \
   'grep -qx "renew s.api" "$T/log" && grep -qx "renew s.backup" "$T/log"'
 
@@ -86,8 +89,33 @@ new_case 200
 printf '%s\n' 'Ab-9_x.Q%40z+/=:@,' | run bash setup.sh --set OTA_BACKUP_PASSWORD >/dev/null 2>&1
 check "setup.sh --set keeps a plain value exactly" '[ "$(val OTA_BACKUP_PASSWORD)" = "Ab-9_x.Q%40z+/=:@," ]'
 new_case 200
-run bash setup.sh >/dev/null 2>&1
+run bash setup.sh </dev/null >/dev/null 2>&1
 check "setup.sh generates OTA_BACKUP_PASSWORD (long, plain)" '[[ "$(val OTA_BACKUP_PASSWORD)" =~ ^[0-9a-f]{64}$ ]]'
+
+# 4. The VM is off part of every day: cron tries hourly, and each job runs only when due.
+due_case() { # $1 OpenBao state; then "snap" for a recent backup with a key safe snapshot, "bare"
+  new_case "$1"; mkdir -p "$T/backups"            # for one without, or nothing for no backup
+  case "${2:-}" in snap) mkdir -p "$T/backups/20990101T000000Z"; : >"$T/backups/20990101T000000Z/openbao.snap" ;;
+                   bare) mkdir -p "$T/backups/20990101T000000Z" ;; esac
+  before=$(ls "$T/backups" | wc -l)
+  OTA_BACKUP_DIR=$T/backups run bash backup.sh --if-due </dev/null >/dev/null 2>&1
+  after=$(ls "$T/backups" | wc -l)
+}
+due_case 200 snap; check "backup --if-due: a recent full backup → skipped" '[ $after -eq $before ]'
+due_case 503 bare; check "backup --if-due: recent backup without snapshot, safe still sealed → skipped" '[ $after -eq $before ]'
+due_case 200 bare; check "backup --if-due: recent backup without snapshot, safe now open → runs" '[ $after -gt $before ]'
+due_case 200;      check "backup --if-due: no backup → runs" '[ $after -gt $before ]'
+new_case 200; mkdir -p "$T/backups"
+STUB_FAIL_UP=1 OTA_BACKUP_DIR=$T/backups run bash restore-test.sh --latest --if-due </dev/null >/dev/null 2>&1; code=$?
+check "restore-test --if-due: no backup yet → skipped quietly" '[ $code -eq 0 ] && [ ! -s "$T/log" ]'
+mkdir -p "$T/backups/20990101T000000Z"; touch "$T/backups/.restore-test-ok"
+STUB_FAIL_UP=1 OTA_BACKUP_DIR=$T/backups run bash restore-test.sh --latest --if-due </dev/null >/dev/null 2>&1; code=$?
+check "restore-test --if-due: passed less than 7 days ago → skipped" '[ $code -eq 0 ] && [ ! -s "$T/log" ]'
+touch -t 202001010000 "$T/backups/.restore-test-ok"
+STUB_FAIL_UP=1 OTA_BACKUP_DIR=$T/backups run bash restore-test.sh --latest --if-due </dev/null >/dev/null 2>&1
+check "restore-test --if-due: last pass over 7 days ago → runs" '[ -s "$T/log" ]'
+check "crontab: both jobs are tried hourly with --if-due" \
+  '[ "$(grep -cE "^[0-9]+ \* \* \* \* .*--if-due" ../vm/crontab)" -eq 2 ]'
 
 echo "$pass passed, $fail failed"
 [ $fail -eq 0 ]

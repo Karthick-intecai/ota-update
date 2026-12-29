@@ -12,12 +12,24 @@ set -euo pipefail
 umask 077
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 KEEP=${OTA_BACKUP_KEEP:-7}
-mkdir -p backups
-chmod 700 backups
-dir="backups/$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "${OTA_BACKUP_DIR:-backups}"
+BACKUPS=$(cd "${OTA_BACKUP_DIR:-backups}" && pwd)
+# --if-due (cron tries hourly: the VM may be off at any fixed hour): runs only when no backup from
+# the last 20 hours has a key safe snapshot. One taken while the safe was sealed is redone once it
+# is open, never while it stays sealed (that would push the last complete backups out).
+if [ "${1:-}" = --if-due ]; then
+  recent=$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -mmin -1200)
+  if [ -n "$recent" ]; then
+    # shellcheck disable=SC2086 # folder names are timestamps
+    [ -z "$(find $recent -maxdepth 1 -name openbao.snap)" ] || exit 0
+    [ "$(bao_state)" = ok ] || exit 0
+  fi
+fi
+chmod 700 "$BACKUPS"
+dir="$BACKUPS/$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$dir/files"
 dc exec -T postgres pg_dump -U postgres -Fc ota_server > "$dir/db.dump"
-rclone_s3 -v "$(pwd)/$dir/files:/data" "$RCLONE_IMAGE" sync s3:ota-artifacts /data --quiet
+rclone_s3 -v "$dir/files:/data" "$RCLONE_IMAGE" sync s3:ota-artifacts /data --quiet
 warn=0
 note() { echo "! $1" >&2; warn=1; }
 
@@ -50,7 +62,7 @@ cat > "$dir/manifest.json" <<JSON
               "managedKeys": $managed } }
 JSON
 # Prune: keep the newest $KEEP folders (names sort by time).
-ls -1d backups/*/ | sort | awk -v k="$KEEP" '{a[NR]=$0} END {for (i = 1; i <= NR - k; i++) print a[i]}' |
+ls -1d "$BACKUPS"/*/ | sort | awk -v k="$KEEP" '{a[NR]=$0} END {for (i = 1; i <= NR - k; i++) print a[i]}' |
   while IFS= read -r old; do rm -rf "$old"; done
 
 # Off-site copy: OTA_OFFSITE_REMOTE=s3 (any S3-compatible storage: Backblaze B2, Cloudflare R2, ...;
@@ -60,7 +72,7 @@ if [ -n "${OTA_OFFSITE_REMOTE:-}" ]; then
   else
     cfg=$(mktemp); trap 'rm -f "$cfg"' EXIT
     obscured=$(printf '%s' "$OTA_BACKUP_PASSWORD" | docker run --rm -i "$RCLONE_IMAGE" obscure -)
-    mounts=(-v "$(pwd)/$dir:/backup:ro")
+    mounts=(-v "$dir:/backup:ro")
     case "$OTA_OFFSITE_REMOTE" in
       s3) { echo "RCLONE_CONFIG_REMOTE_TYPE=s3"; echo "RCLONE_CONFIG_REMOTE_PROVIDER=${OFFSITE_S3_PROVIDER:-Other}"
             echo "RCLONE_CONFIG_REMOTE_ENDPOINT=${OFFSITE_S3_ENDPOINT:-}"; echo "RCLONE_CONFIG_REMOTE_REGION=${OFFSITE_S3_REGION:-auto}"
@@ -85,5 +97,5 @@ if [ -n "${OTA_OFFSITE_REMOTE:-}" ]; then
     rm -f "$cfg"
   fi
 fi
-echo "$(pwd)/$dir"
+echo "$dir"
 exit $((warn * 2))
