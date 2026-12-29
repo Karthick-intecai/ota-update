@@ -30,6 +30,9 @@ if [ "${1:-}" = "--set" ]; then
   [ -n "$value" ] || { echo "empty: nothing changed" >&2; exit 1; }
   case "$value" in *$'\n'*) echo "one line only: nothing changed" >&2; exit 1 ;; esac
   value=$(printf '%s' "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+  if [ "$name" = MAIL_FROM ] && [[ "$value" != *@* ]]; then
+    echo "MAIL_FROM needs an email address, e.g. you@gmail.com or OTA <you@gmail.com>: nothing changed" >&2; exit 1
+  fi
   case "$name:$value" in
     MAIL_FROM:*[\"\$\`\\]*) echo "MAIL_FROM can't contain \" \$ \` or \\: nothing changed" >&2; exit 1 ;;
     MAIL_FROM:*[[:space:]\<\>]*) value="\"$value\"" ;; # a display name: quoted, the file is read as shell
