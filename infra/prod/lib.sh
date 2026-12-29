@@ -48,6 +48,17 @@ bao_unseal_share() {
     grep -o '"sealed":[a-z]*' | tr ':' ' ' | tr -d '"'
 }
 
+# bao_renew_tokens: renews the API and backup tokens (periodic, 8760h). Run whenever the safe is
+# open (unseal, up, nightly backup), so a VM that is off or sealed at 03:00 still renews them.
+# Returns 1 if a token did not renew; prints nothing.
+bao_renew_tokens() {
+  local t rc=0
+  for t in "${OTA_BAO_BACKUP_TOKEN:-}" "${OTA_KEY_SAFE_TOKEN:-}"; do
+    [ -z "$t" ] || printf '%s\n' "$t" | bao_as token renew >/dev/null 2>&1 || rc=1
+  done
+  return $rc
+}
+
 # bao_as: runs `bao <args>` in the OpenBao container with the token read from this function's
 # stdin (first line), so it is never on a command line or in the container's environment config.
 bao_as() {

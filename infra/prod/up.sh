@@ -26,6 +26,6 @@ case ",$COMPOSE_PROFILES," in *,tunnel,*) echo "  tunnel     on (Cloudflare serv
 case "$(bao_state)" in
   uninitialized) echo "  key safe   not initialized: run infra/prod/bao-init.sh (once)" ;;
   sealed) echo "  key safe   SEALED: run infra/prod/unseal.sh (managed releases fail until then)" ;;
-  ok) echo "  key safe   unsealed" ;;
+  ok) bao_renew_tokens && echo "  key safe   unsealed" || echo "  key safe   unsealed, but a token did not renew" ;;
   *) echo "  key safe   not answering: docker compose logs openbao" ;;
 esac

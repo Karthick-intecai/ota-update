@@ -40,6 +40,12 @@ if [ "${1:-}" = "--set" ]; then
       echo "removed spaces (app passwords are shown in groups; the spaces aren't part of them)" >&2 ;;
     *:*[[:space:]]*) echo "$name can't contain spaces: nothing changed" >&2; exit 1 ;;
   esac
+  # The file is read as shell and by docker compose: these would change or break the value.
+  case "$name:$value" in
+    MAIL_FROM:*) ;;
+    *:*[\$\`\\\"\'\&\;\|\<\>\(\)]* | *:~*)
+      echo "$name can't contain \$ \` \\ \" ' & ; | < > ( ) or start with ~: nothing changed" >&2; exit 1 ;;
+  esac
   put "$name" "$value"
   chmod 600 "$ENV"
   echo "set $name"
@@ -59,6 +65,8 @@ fill OTA_APP_PASSWORD "$(hex 24)"
 fill OTA_SECRET_KEY "$(hex 32)"
 fill S3_ACCESS_KEY_ID "ota$(hex 8)"
 fill S3_SECRET_ACCESS_KEY "$(hex 24)"
+# Encrypts the off-site copies. Keep it offline with the rest of this file: without it they can't be read.
+fill OTA_BACKUP_PASSWORD "$(hex 32)"
 chmod 600 "$ENV"
 
 key=$(grep -E '^S3_ACCESS_KEY_ID=' "$ENV" | cut -d= -f2-)

@@ -28,9 +28,7 @@ if [ -n "${OTA_BAO_BACKUP_TOKEN:-}" ]; then
     printf '%s\n' "$OTA_BAO_BACKUP_TOKEN" | dc exec -T openbao sh -c \
       'IFS= read -r BAO_TOKEN; export BAO_TOKEN; f=$(mktemp); bao operator raft snapshot save "$f" >/dev/null && cat "$f"; s=$?; rm -f "$f"; exit $s' \
       > "$dir/openbao.snap" && [ -s "$dir/openbao.snap" ] && bao=true || { rm -f "$dir/openbao.snap"; note "OpenBao snapshot failed"; }
-    for t in "$OTA_BAO_BACKUP_TOKEN" "${OTA_KEY_SAFE_TOKEN:-}"; do
-      [ -z "$t" ] || printf '%s\n' "$t" | bao_as token renew >/dev/null 2>&1 || note "a key safe token did not renew"
-    done
+    bao_renew_tokens || note "a key safe token did not renew"
   else
     note "key safe is $(bao_state): no OpenBao snapshot in this backup (run infra/prod/unseal.sh)"
   fi

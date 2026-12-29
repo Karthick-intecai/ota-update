@@ -6,7 +6,8 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 state=$(bao_state)
 case "$state" in
-  ok) echo "✓ OpenBao is already unsealed"; exit 0 ;;
+  ok) bao_renew_tokens || echo "! a key safe token did not renew" >&2
+    echo "✓ OpenBao is already unsealed"; exit 0 ;;
   uninitialized) echo "OpenBao is not initialized: run infra/prod/bao-init.sh" >&2; exit 1 ;;
   down) echo "OpenBao is not running: run infra/prod/up.sh" >&2; exit 1 ;;
 esac
@@ -19,4 +20,5 @@ for n in 1 2; do
   [ "$(bao_state)" = ok ] && break
 done
 [ "$(bao_state)" = ok ] || { echo "✗ still sealed: wrong share?" >&2; exit 1; }
+bao_renew_tokens || echo "! a key safe token did not renew" >&2
 echo "✓ OpenBao unsealed: managed releases sign again"
