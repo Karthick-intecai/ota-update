@@ -83,6 +83,10 @@ describe('GET /v1/expo/:appId/manifest', () => {
     let res = await check(t, pid);
     expect(res.status).toBe(204);
     expect((await res.arrayBuffer()).byteLength).toBe(0);
+    // expo-updates treats a 204 as "no update" only with a protocol version > 0; without the
+    // header it logs "Invalid update response" on every launch.
+    expect(res.headers.get('expo-protocol-version')).toBe('1');
+    expect(res.headers.get('cache-control')).toBe('private, max-age=0');
     const r1 = await flow.publish(EX);
     await flow.deploy(EX, r1.id);
     res = await check(t, pid, { 'expo-channel-name': 'production/missing' });

@@ -70,8 +70,10 @@ export class ExpoController {
       });
       return result;
     });
+    // expo-updates accepts a bodiless 204 as "no update" only when it names protocol 1.
+    const protocol = { 'expo-protocol-version': '1', 'cache-control': 'private, max-age=0' };
     if (found.kind === 'none') {
-      await reply.status(204).send();
+      await reply.status(204).headers(protocol).send();
       return;
     }
     const parts: MultipartPart[] =
@@ -100,9 +102,8 @@ export class ExpoController {
     await reply
       .status(200)
       .headers({
-        'expo-protocol-version': '1',
+        ...protocol,
         'expo-sfv-version': '0',
-        'cache-control': 'private, max-age=0',
         'content-type': `multipart/mixed; boundary=${boundary}`,
       })
       .send(body);
