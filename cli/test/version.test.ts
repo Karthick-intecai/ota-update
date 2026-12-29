@@ -31,3 +31,15 @@ test('the built `ota --help` lists every command (catches import cycles the in-p
     expect(out).toMatch(new RegExp(`^\\s+${cmd}\\b`, 'm'));
   }
 });
+
+test('`ota -v` and `ota -V` print the version too', () => {
+  for (const flag of ['-v', '-V']) {
+    const out = execFileSync(process.execPath, [bin, flag], { encoding: 'utf8' });
+    expect(out.trim()).toBe(pkg.version);
+  }
+});
+
+test('`ota --help` shows -v for the version', () => {
+  const out = execFileSync(process.execPath, [bin, '--help'], { encoding: 'utf8' });
+  expect(out).toMatch(/-v, --version/);
+});
