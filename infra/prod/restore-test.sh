@@ -43,7 +43,7 @@ echo "backup: $BACKUP"
 RENV=$(mktemp "${TMPDIR:-/tmp}/ota-restore-env.XXXXXX")
 chmod 600 "$RENV"
 grep -vE '^(OTA_PROJECT|OTA_DOMAIN|OTA_HTTP_PORT|OTA_PUBLIC_SCHEME|OTA_PUBLIC_PORT_SUFFIX|OTA_MAIL_UI_PORT|OTA_SUBNET|OTA_TUNNEL_IP|TUNNEL_TOKEN|SMTP_URL|MAIL_FROM|OTA_OFFSITE_REMOTE|OTA_DELIVERY_URL)=' \
-  "$HERE/.env.prod" > "$RENV"
+  "${OTA_ENV_FILE:-$HERE/.env.prod}" > "$RENV"
 cat >> "$RENV" <<ENV
 OTA_PROJECT=ota-restore
 OTA_DOMAIN=ota-restore.localhost
