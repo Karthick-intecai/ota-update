@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.Executors
 
 /**
@@ -64,17 +65,39 @@ object OtaEngine {
                         File(dir, "updates").deleteRecursively()
                         File(dir, "downloads").deleteRecursively()
                     }
-                    s.write(d.newState)
-                    d
+                    // The crash SDK tags reports with this device id too: create it here if the
+                    // first update check hasn't yet.
+                    val newState =
+                        if (d.newState.deviceId == null) d.newState.copy(deviceId = UUID.randomUUID().toString()) else d.newState
+                    s.write(newState)
+                    d.copy(newState = newState)
                 }
             launchedId = decision.updateId
+            writeLaunchIdentity(context, dir, decision.updateId, decision.newState.deviceId)
             Log.i(TAG, "OTA_LAUNCH id=${decision.updateId ?: "embedded"} pending=${decision.newState.pending}")
             decision.bundlePath
         } catch (t: Throwable) {
             Log.e(TAG, "launch decision failed; using built-in bundle", t)
             launchedId = null
+            runCatching { writeLaunchIdentity(context, otaDir(context), null, store?.read()?.deviceId) }
             null
         }
+
+    /** Records what this process launched, for `@ota/observability`. Never throws. */
+    private fun writeLaunchIdentity(
+        context: Context,
+        dir: File,
+        updateId: String?,
+        deviceId: String?,
+    ) {
+        val config = runCatching { OtaConfig.fromContext(context) }.getOrNull()
+        val ok =
+            LaunchIdentity.write(
+                dir,
+                LaunchIdentity(android.os.Process.myPid(), updateId, config?.runtimeVersion, config?.channel, deviceId),
+            )
+        if (!ok) Log.w(TAG, "could not write launch identity")
+    }
 
     /** The JS bundle has started running: starts the 10 s health clock. Called by the React Native bridge. */
     fun bundleStarted() = health.bundleStarted()

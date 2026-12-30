@@ -45,15 +45,29 @@ public enum OTAEngine {
                 try? FileManager.default.removeItem(at: dir.appendingPathComponent("updates"))
                 try? FileManager.default.removeItem(at: dir.appendingPathComponent("downloads"))
             }
-            try s.write(d.newState)
+            var newState = d.newState
+            // The crash SDK tags reports with this device id too: create it here if the first
+            // update check hasn't yet.
+            if newState.deviceId == nil { newState.deviceId = UUID().uuidString }
+            try s.write(newState)
             launchedId = d.updateId
+            writeLaunchIdentity(dir: dir, updateId: d.updateId, deviceId: newState.deviceId)
             log.info("OTA_LAUNCH id=\(d.updateId ?? "embedded", privacy: .public) pending=\(String(describing: d.newState.pending), privacy: .public)")
             return d.bundleURL
         } catch {
             log.error("launch decision failed; using built-in bundle: \(String(describing: error), privacy: .public)")
             launchedId = nil
+            writeLaunchIdentity(dir: otaDir, updateId: nil, deviceId: store?.read().deviceId)
             return nil
         }
+    }
+
+    /// Records what this process launched, for `@ota/observability`. Never throws.
+    private static func writeLaunchIdentity(dir: URL, updateId: String?, deviceId: String?) {
+        let config = OTAConfig.fromBundle()
+        let id = LaunchIdentity(pid: ProcessInfo.processInfo.processIdentifier, updateId: updateId,
+                                runtimeVersion: config?.runtimeVersion, channel: config?.channel, deviceId: deviceId)
+        if !LaunchIdentity.write(dir: dir, id) { log.error("could not write launch identity") }
     }
 
     /// The JS bundle has started running: starts the 10 s health clock. Called by the React Native bridge.
