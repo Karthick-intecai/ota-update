@@ -41,6 +41,7 @@ export function installIngestBodyGuard(fastify: FastifyInstance): void {
       }),
     );
     payload.on('error', (err) => stream.destroy(err));
+    payload.on('error', () => undefined);
     const encoding = String(request.headers['content-encoding'] ?? '').toLowerCase();
     if (encoding === 'gzip') {
       const gunzip = createGunzip();
@@ -57,6 +58,10 @@ export function installIngestBodyGuard(fastify: FastifyInstance): void {
     } else if (encoding && encoding !== 'identity') {
       throw new ApiError('unsupported_media_type', 415, 'Unsupported content-encoding.');
     }
+    // Fastify listens for the first error on the final stream; once it has replied it stops
+    // listening, and a late error (a cap tripping again, a destroyed pipe) must not escape as an
+    // unhandled 'error' event.
+    stream.on('error', () => undefined);
     // Fastify compares content-length with this, not with the inflated length.
     return Object.defineProperty(stream, 'receivedEncodedLength', {
       get: () => out.receivedEncodedLength,
