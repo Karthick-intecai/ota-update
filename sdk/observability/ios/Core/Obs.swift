@@ -29,4 +29,43 @@ public enum Obs {
     }
 
     public static func breadcrumb(_ b: Breadcrumb) { core?.breadcrumbs.add(b) }
+
+    /// Test-only: back to "not started".
+    static func uninstallForTests() { lock.lock(); _core = nil; lock.unlock() }
+
+    static func object(_ json: String) -> [String: Any]? {
+        (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
+    }
+
+    /// A JavaScript error or message from the React Native bridge: identity, device and breadcrumbs
+    /// are added here, then it's scrubbed and stored synchronously. Fatal also ends the session as
+    /// crashed. Bad JSON is ignored. Never throws.
+    @discardableResult
+    public static func captureJS(_ json: String, fatal: Bool) -> Bool {
+        guard let c = core, var event = object(json) else { return false }
+        event["identity"] = c.identity.resolve(pid: ProcessInfo.processInfo.processIdentifier).toJSON()
+        if let d = c.device { event["device"] = ["model": d.model, "osVersion": d.osVersion, "arch": d.arch] }
+        event["breadcrumbs"] = c.breadcrumbs.snapshot().map { $0.toJSON() }
+        guard let data = try? JSONSerialization.data(withJSONObject: Scrubber.scrub(event)),
+              let out = String(data: data, encoding: .utf8) else { return false }
+        c.queue.add(out)
+        if fatal { c.sessions?.crashed() } else { c.sessions?.errored() }
+        return true
+    }
+
+    /// `{ timestamp, category, message, data? }` from JavaScript. Bad JSON is ignored.
+    public static func addJSBreadcrumb(_ json: String) {
+        guard let o = object(json), let t = o["timestamp"] as? String, let c = o["category"] as? String,
+              let m = o["message"] as? String else { return }
+        breadcrumb(Breadcrumb(timestamp: t, category: c, message: m, data: o["data"] as? [String: Any]))
+    }
+
+    /// `{ updateId, runtimeVersion, channel }` from JavaScript (Expo: expo-updates).
+    public static func setJSIdentity(_ json: String) {
+        guard let c = core, let o = object(json) else { return }
+        func s(_ k: String) -> String? { (o[k] as? String)?.nilIfEmpty }
+        let pid = ProcessInfo.processInfo.processIdentifier
+        c.identity.setFromJS(pid: pid, JSIdentity(updateId: s("updateId"), runtimeVersion: s("runtimeVersion"), channel: s("channel")))
+        CrashReporter.updateUserInfo(c.identity.resolve(pid: pid))
+    }
 }

@@ -1,5 +1,9 @@
 package dev.ota.observability
 
+import android.os.Process
+import org.json.JSONArray
+import org.json.JSONObject
+
 /** The running reporter: everything a capture needs. */
 class ObsCore(
     val config: ObsConfig,
@@ -33,5 +37,52 @@ object Obs {
 
     fun breadcrumb(b: Breadcrumb) {
         core?.breadcrumbs?.add(b)
+    }
+
+    /** Test-only: back to "not started". */
+    internal fun uninstallForTests() {
+        core = null
+    }
+
+    /** This process's id (Process.myPid, or 0 in JVM unit tests where android.os is a stub). */
+    private fun pid(): Int = runCatching { Process.myPid() }.getOrDefault(0)
+
+    /**
+     * A JavaScript error or message from the React Native bridge: the JS side builds the event
+     * without identity, device or breadcrumbs; they're added here, then it's scrubbed and stored
+     * synchronously. A fatal one also ends the session as crashed. Bad JSON is ignored. Never throws.
+     */
+    fun captureJs(
+        json: String,
+        fatal: Boolean,
+    ): Boolean =
+        runCatching {
+            val c = core ?: return false
+            val event = JSONObject(json)
+            event.put("identity", c.identity.resolve(pid()).toJson())
+            c.device?.let { event.put("device", JSONObject().put("model", it.model).put("osVersion", it.osVersion).put("arch", it.arch)) }
+            event.put("breadcrumbs", JSONArray(c.breadcrumbs.snapshot().map { it.toJson() }))
+            c.queue.add(Scrubber.scrub(event).toString())
+            if (fatal) c.sessions?.crashed() else c.sessions?.errored()
+            true
+        }.getOrDefault(false)
+
+    /** `{ timestamp, category, message, data? }` from JavaScript. Bad JSON is ignored. */
+    fun addJsBreadcrumb(json: String) {
+        runCatching {
+            val o = JSONObject(json)
+            breadcrumb(Breadcrumb(o.getString("timestamp"), o.getString("category"), o.getString("message"), o.optJSONObject("data")))
+        }
+    }
+
+    /** `{ updateId, runtimeVersion, channel }` from JavaScript (Expo: expo-updates). */
+    fun setJsIdentity(json: String) {
+        runCatching {
+            val c = core ?: return
+            val o = JSONObject(json)
+
+            fun opt(k: String) = if (o.isNull(k)) null else o.optString(k).takeIf { it.isNotEmpty() }
+            c.identity.setFromJs(pid(), JsIdentity(opt("updateId"), opt("runtimeVersion"), opt("channel")))
+        }
     }
 }

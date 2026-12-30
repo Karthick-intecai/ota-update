@@ -1,0 +1,28 @@
+// Autolinked into the host app's build, which supplies AGP, Kotlin and the React Native plugin.
+// The RN-free crash core (android/core, tested on its own by sdk/android's Gradle build) is compiled
+// into this module; its manifest registers the start-up ContentProvider.
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+def coreDir = new File(projectDir.canonicalFile, "core/src/main")
+
+android {
+    namespace "dev.ota.observability"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig { minSdkVersion rootProject.ext.minSdkVersion }
+    sourceSets {
+        main {
+            java.srcDirs += [new File(coreDir, "kotlin")]
+            manifest.srcFile new File(coreDir, "AndroidManifest.xml")
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation("com.facebook.react:react-android")
+}

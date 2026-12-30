@@ -1,5 +1,9 @@
 import Foundation
-import KSCrashRecording
+#if canImport(KSCrashRecording)
+import KSCrashRecording // Swift Package Manager
+#else
+import KSCrash // CocoaPods
+#endif
 #if canImport(UIKit)
 import UIKit
 #endif

@@ -3,6 +3,7 @@ packages:
   - cli
   - dashboard
   - sdk/react-native
+  - sdk/observability
   - examples/expo-app
   - examples/rn-app
   - poc/expo-server

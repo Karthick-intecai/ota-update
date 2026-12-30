@@ -24,5 +24,14 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Expo loads config plugins with require(): CommonJS.
+    files: ['sdk/observability/app.plugin.js'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: { require: 'readonly', module: 'writable', process: 'readonly' },
+    },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
   prettier,
 );
