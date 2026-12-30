@@ -1,3 +1,4 @@
+import type { EventStore } from '../../src/events/event-store';
 import type { KeySafe } from '../../src/keys/key-safe';
 import { createServer } from 'node:net';
 import type { FunnelRecorder } from '../../src/funnel/funnel-recorder.service';
@@ -41,9 +42,10 @@ export async function startTestApp(
   options: {
     pool?: PoolOptions;
     controllers?: Type[];
-    deviceLimits?: DeviceLimits;
+    deviceLimits?: Partial<DeviceLimits>;
     funnel?: FunnelRecorder;
     keySafe?: KeySafe;
+    events?: EventStore;
   } = {},
 ): Promise<TestApp> {
   const port = await freePort();
@@ -55,6 +57,7 @@ export async function startTestApp(
     deviceLimits: options.deviceLimits,
     funnel: options.funnel,
     keySafe: options.keySafe,
+    events: options.events,
   });
   await app.listen(port, 'localhost');
   return { app, url, config, close: () => app.close() };

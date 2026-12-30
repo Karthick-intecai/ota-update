@@ -7,6 +7,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { PatchWorker } from './patches/worker';
 import type { DeviceLimits } from './delivery/rate-limit';
 import { ClickHouseEventStore, type EventStore } from './events/event-store';
+import { installIngestBodyGuard } from './ingest/body-guard';
 import { BlobStore } from './storage/blob-store';
 import { AppModule } from './app.module';
 import { pendingSignInEmail } from './auth/account-security';
@@ -31,7 +32,7 @@ export async function createApp(
     pool?: PoolOptions;
     extraControllers?: Type[];
     patchWorker?: boolean;
-    deviceLimits?: DeviceLimits;
+    deviceLimits?: Partial<DeviceLimits>;
     funnel?: FunnelRecorder;
     /** Replaces the key safe from config (tests). */
     keySafe?: KeySafe;
@@ -70,6 +71,7 @@ export async function createApp(
     { logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
   );
   const fastify = app.getHttpAdapter().getInstance();
+  installIngestBodyGuard(fastify);
   applySignInLimiter(fastify, new SignInLimiter(db), {
     pendingSignInEmail: async (request) =>
       pendingSignInEmail(await auth.$context, request.headers.cookie),

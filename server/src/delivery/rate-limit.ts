@@ -6,12 +6,21 @@ export interface DeviceLimits {
   manifestPerIp: number;
   /** Asset downloads per minute per client IP. */
   assetsPerIp: number;
+  /** Crash envelopes per minute per app (Phase 3.1 §10). */
+  ingestPerApp: number;
+  /** Crash envelopes per minute per (app, install id). */
+  ingestPerInstall: number;
+  /** Crash envelopes per minute per client IP. */
+  ingestPerIp: number;
 }
 
 export const DEFAULT_DEVICE_LIMITS: DeviceLimits = {
   manifestPerDevice: 60,
   manifestPerIp: 600,
   assetsPerIp: 600,
+  ingestPerApp: 6000,
+  ingestPerInstall: 30,
+  ingestPerIp: 600,
 };
 
 /**
@@ -61,10 +70,17 @@ export class DeviceLimiters {
   readonly manifestPerDevice: RateLimiter;
   readonly manifestPerIp: RateLimiter;
   readonly assetsPerIp: RateLimiter;
+  readonly ingestPerApp: RateLimiter;
+  readonly ingestPerInstall: RateLimiter;
+  readonly ingestPerIp: RateLimiter;
 
-  constructor(limits: DeviceLimits = DEFAULT_DEVICE_LIMITS) {
+  constructor(overrides: Partial<DeviceLimits> = {}) {
+    const limits = { ...DEFAULT_DEVICE_LIMITS, ...overrides };
     this.manifestPerDevice = new RateLimiter(limits.manifestPerDevice);
     this.manifestPerIp = new RateLimiter(limits.manifestPerIp);
     this.assetsPerIp = new RateLimiter(limits.assetsPerIp);
+    this.ingestPerApp = new RateLimiter(limits.ingestPerApp);
+    this.ingestPerInstall = new RateLimiter(limits.ingestPerInstall);
+    this.ingestPerIp = new RateLimiter(limits.ingestPerIp);
   }
 }

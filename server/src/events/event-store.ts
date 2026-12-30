@@ -215,6 +215,33 @@ export class ClickHouseEventStore implements EventStore {
     await this.client.command({ query: 'TRUNCATE TABLE sessions' });
   }
 
+  /** Tests only: every surviving event (newest first) and session row of an org. */
+  async listAllForTests(orgId: string): Promise<{ events: EventRow[]; sessions: SessionRow[] }> {
+    const apps = await (
+      await this.client.query({
+        query: 'SELECT DISTINCT app_id FROM events FINAL WHERE org_id = {orgId:UUID}',
+        query_params: { orgId },
+        format: 'JSONEachRow',
+      })
+    ).json<{ app_id: string }>();
+    const events: EventRow[] = [];
+    for (const a of apps)
+      events.push(...(await this.listEvents(orgId, { appId: a.app_id, limit: 10_000 })));
+    const sessions = await (
+      await this.client.query({
+        query: 'SELECT session_id FROM sessions FINAL WHERE org_id = {orgId:UUID}',
+        query_params: { orgId },
+        format: 'JSONEachRow',
+      })
+    ).json<{ session_id: string }>();
+    const out: SessionRow[] = [];
+    for (const r of sessions) {
+      const row = await this.latestSessionForTests(orgId, r.session_id);
+      if (row) out.push(row);
+    }
+    return { events, sessions: out };
+  }
+
   /** Tests only: a session's surviving row. */
   async latestSessionForTests(orgId: string, sessionId: string): Promise<SessionRow | undefined> {
     const result = await this.client.query({

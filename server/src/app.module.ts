@@ -44,6 +44,7 @@ import { FunnelRecorder } from './funnel/funnel-recorder.service';
 import { ExpoController } from './expo/expo.controller';
 import { NativeController } from './native/native.controller';
 import { EVENT_STORE, type EventStore } from './events/event-store';
+import { IngestController } from './ingest/ingest.controller';
 import { BlobStore } from './storage/blob-store';
 import { AUTH, CONFIG, DB, MAILER, KEY_SAFE } from './tokens';
 import { CiTokensController } from './tokens/ci-tokens.controller';
@@ -59,7 +60,7 @@ export interface AppDeps {
   /** Release-file storage. */
   store: BlobStore;
   /** Device-route rate limits (defaults: `DEFAULT_DEVICE_LIMITS`). */
-  deviceLimits?: DeviceLimits;
+  deviceLimits?: Partial<DeviceLimits>;
   /** Test-only routes registered next to the real ones (under the same guard and filter). */
   extraControllers?: Type[];
   /** The device routes' funnel recorder (tests swap in a failing one). */
@@ -102,6 +103,7 @@ export class AppModule {
         DeviceController,
         ExpoController,
         NativeController,
+        IngestController,
         AssetsController,
         AuditController,
         OpenApiController,
