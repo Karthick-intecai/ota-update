@@ -1,0 +1,26 @@
+{
+  "eventId": "3d4e5f60-7182-493a-8b4c-5d6e7f8091a2",
+  "type": "message",
+  "timestamp": "2026-12-30T10:30:00.000Z",
+  "level": "info",
+  "identity": {
+    "appId": "app_abcdefghijklmnopqrstuvwxyz",
+    "platform": "android",
+    "nativeVersion": "1.0.0",
+    "nativeBuild": "1",
+    "runtimeVersion": "1.0.0",
+    "updateId": "embedded",
+    "channel": "production",
+    "installId": "c0ffee00-1111-4222-8333-444455556666",
+    "identitySource": "native"
+  },
+  "message": "checkout opened",
+  "tags": { "session_id": "abc123", "screen": "Checkout" },
+  "contexts": {
+    "auth": { "accessToken": "eyJhbGciOi", "user": "u1", "nested": { "Password": "hunter2", "ok": 1 } },
+    "net": { "ip": "203.0.113.9", "ipAddress": "203.0.113.10", "carrier": "x" }
+  },
+  "breadcrumbs": [
+    { "timestamp": "2026-12-30T10:29:00.000Z", "category": "http", "message": "POST /pay", "data": { "Authorization": "Bearer xyz", "status": 200, "headers": { "Cookie": "a=b", "API_KEY": "k" } } }
+  ]
+}

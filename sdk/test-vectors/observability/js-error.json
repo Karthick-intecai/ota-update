@@ -1,0 +1,32 @@
+{
+  "sdk": { "name": "ota-observability", "version": "0.0.0" },
+  "sentAt": "2026-12-30T10:00:05.000Z",
+  "events": [
+    {
+      "eventId": "4f1c0a3e-2b6d-4c8e-9a1f-0d2e3c4b5a69",
+      "type": "error",
+      "timestamp": "2026-12-30T10:00:00.000Z",
+      "level": "fatal",
+      "identity": {
+        "appId": "app_abcdefghijklmnopqrstuvwxyz",
+        "platform": "android",
+        "nativeVersion": "1.0.0",
+        "nativeBuild": "1",
+        "runtimeVersion": "1.0.0",
+        "updateId": "9b2f6c1e-1d2a-4f3b-8c4d-5e6f7a8b9c0d",
+        "channel": "production",
+        "installId": "c0ffee00-1111-4222-8333-444455556666",
+        "identitySource": "native"
+      },
+      "exception": { "type": "TypeError", "value": "undefined is not a function", "mechanism": "js", "handled": false },
+      "jsStack": "TypeError: undefined is not a function\n    at onPress (address at index.android.bundle:1:2345)",
+      "bundle": { "updateId": "9b2f6c1e-1d2a-4f3b-8c4d-5e6f7a8b9c0d", "hash": "a1b2c3" },
+      "breadcrumbs": [
+        { "timestamp": "2026-12-30T09:59:58.000Z", "category": "app", "message": "foreground" },
+        { "timestamp": "2026-12-30T09:59:59.000Z", "category": "console", "message": "warn: slow render", "data": { "ms": 120 } }
+      ],
+      "tags": { "screen": "Home" },
+      "device": { "model": "sdk_gphone64_x86_64", "osVersion": "17", "arch": "x86_64" }
+    }
+  ]
+}
