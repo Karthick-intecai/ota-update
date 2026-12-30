@@ -1,4 +1,6 @@
+import { loadConfig } from '../src/config';
 import { runMigrations } from '../src/db/migrate';
+import { runClickHouseMigrations } from '../src/events/migrate';
 import { composeSuperuserUrl, setupRoles } from '../src/db/setup-roles';
 import { testEnv } from './helpers/env';
 
@@ -14,4 +16,5 @@ export default async function setup(): Promise<void> {
     appPassword: env.OTA_APP_PASSWORD!,
   });
   await runMigrations(env.DATABASE_OWNER_URL!);
+  await runClickHouseMigrations(loadConfig(env).clickhouse);
 }
