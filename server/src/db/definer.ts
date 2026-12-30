@@ -222,6 +222,35 @@ export async function deviceResolveApp(
     : null;
 }
 
+/** An ingest key → its app (`device_resolve_ingest_key`), or null (Phase 3.1 §9). */
+export async function deviceResolveIngestKey(
+  db: Executor,
+  key: string,
+): Promise<{
+  orgId: string;
+  projectId: string;
+  appId: string;
+  publicId: string;
+  platforms: string[];
+} | null> {
+  const [row] = await rows<{
+    org_id: string;
+    project_id: string;
+    app_id: string;
+    public_id: string;
+    platforms: string[];
+  }>(db, sql`select * from device_resolve_ingest_key(${key})`);
+  return row
+    ? {
+        orgId: row.org_id,
+        projectId: row.project_id,
+        appId: row.app_id,
+        publicId: row.public_id,
+        platforms: row.platforms,
+      }
+    : null;
+}
+
 /** Organizations with funnel rows older than `days` (`funnel_cleanup_orgs`): ids only. */
 export async function funnelCleanupOrgs(db: Executor, days: number): Promise<string[]> {
   const result = await rows<{ funnel_cleanup_orgs: string }>(

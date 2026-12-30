@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { withTenant, withTx, type Db } from '../src/db/client';
 import * as schema from '../src/db/schema';
 import { apps, auditEvents, organizations, projects, rateLimitHits } from '../src/db/schema';
-import { newPublicId } from '../src/ids';
+import { newIngestKey, newPublicId } from '../src/ids';
 import { appDb, closeDbs, ownerDb, resetDb } from './helpers/db';
 import { testEnv } from './helpers/env';
 
@@ -108,6 +108,7 @@ describe('row-level security as ota_app', () => {
     const link = withTenant(appDb(), orgA, (tx) =>
       tx.insert(apps).values({
         publicId: newPublicId('app'),
+        ingestKey: newIngestKey(),
         orgId: orgA,
         projectId: bProject!.id,
         slug: 'cross-org',

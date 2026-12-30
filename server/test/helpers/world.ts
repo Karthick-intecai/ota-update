@@ -759,6 +759,12 @@ export const ROUTES: RouteCase[] = [
     permission: 'app.write',
   },
   {
+    method: 'POST',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/ingest-key/regenerate',
+    path: (w, org) => `${appUrl(w, org)}/ingest-key/regenerate`,
+    permission: 'app.write',
+  },
+  {
     method: 'DELETE',
     pattern: '/v1/orgs/:org/projects/:project/apps/:app',
     path: (w, org) => `${projectUrl(w, org)}/apps/${w.scratch.app}`,
