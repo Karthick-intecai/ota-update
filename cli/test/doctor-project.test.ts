@@ -259,3 +259,48 @@ describe('ota doctor project checks', () => {
     expect(r.out).toMatch(/✓ updates\.url/);
   });
 });
+
+describe('ota doctor: crash reporting', () => {
+  const withObs = (dir: string) => {
+    const file = path.join(dir, 'package.json');
+    const pkg = JSON.parse(readFileSync(file, 'utf8'));
+    pkg.dependencies['@ota/observability'] = '0.0.0';
+    writeFileSync(file, JSON.stringify(pkg));
+  };
+  const ingestKeyOf = async (p: TestProject) =>
+    (
+      await server.call<{ ingestKey: string }>(
+        'GET',
+        `/v1/orgs/${p.org}/projects/${p.project}/apps/${p.app}`,
+        { token: p.token },
+      )
+    ).ingestKey;
+
+  test('the package installed: matching ingest key ✓, a different one ✗ naming ota init', async () => {
+    const p = await rnProject();
+    withObs(p.dir);
+    const values = {
+      serverUrl: server.url,
+      appId: p.appId,
+      runtimeVersion: '2.0.0',
+      publicKey: p.raw,
+    };
+    androidManifest(p, { ...values, ingestKey: await ingestKeyOf(p) });
+    expect((await status(p))['observability']).toBe('ok');
+    expect(await hints(p)).toContain('observability: ingest key matches');
+    androidManifest(p, { ...values, ingestKey: 'oik_other' });
+    expect((await status(p))['observability']).toBe('fail');
+    expect(await hints(p)).toMatch(/observability: ingest key missing or different .*ota init/);
+  });
+
+  test('without the package → no observability line', async () => {
+    const p = await rnProject();
+    androidManifest(p, {
+      serverUrl: server.url,
+      appId: p.appId,
+      runtimeVersion: '2.0.0',
+      publicKey: p.raw,
+    });
+    expect(Object.keys(await status(p))).not.toContain('observability');
+  });
+});
