@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Starts crash reporting before the app's own code runs. Does nothing without dev.ota.ingestKey. -->
+        <provider
+            android:name="dev.ota.observability.ObsInitProvider"
+            android:authorities="${applicationId}.ota-observability"
+            android:exported="false"
+            android:initOrder="900" />
+    </application>
+</manifest>

@@ -7,6 +7,8 @@ class ObsCore(
     val breadcrumbs: Breadcrumbs,
     val identity: Identity,
     val sender: Sender,
+    val device: DeviceInfo? = null,
+    val sessions: Sessions? = null,
 )
 
 /**
