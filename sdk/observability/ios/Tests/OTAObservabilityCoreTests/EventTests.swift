@@ -1,0 +1,75 @@
+import XCTest
+@testable import OTAObservabilityCore
+
+final class EventTests: XCTestCase {
+    func identity(_ platform: String, _ build: String, _ update: String?, _ source: String) -> EventIdentity {
+        EventIdentity(appId: "app_abcdefghijklmnopqrstuvwxyz", platform: platform, nativeVersion: "1.0.0", nativeBuild: build,
+                      runtimeVersion: "1.0.0", updateId: update, channel: "production",
+                      installId: "c0ffee00-1111-4222-8333-444455556666", identitySource: source)
+    }
+
+    func testJsErrorVector() {
+        let e = Event(eventId: "4f1c0a3e-2b6d-4c8e-9a1f-0d2e3c4b5a69", type: "error", timestamp: "2026-12-30T10:00:00.000Z", level: "fatal",
+                      identity: identity("android", "1", "9b2f6c1e-1d2a-4f3b-8c4d-5e6f7a8b9c0d", "native"),
+                      exception: ExceptionInfo(type: "TypeError", value: "undefined is not a function", mechanism: "js", handled: false),
+                      jsStack: "TypeError: undefined is not a function\n    at onPress (address at index.android.bundle:1:2345)",
+                      bundle: BundleInfo(updateId: "9b2f6c1e-1d2a-4f3b-8c4d-5e6f7a8b9c0d", hash: "a1b2c3"),
+                      breadcrumbs: [Breadcrumb(timestamp: "2026-12-30T09:59:58.000Z", category: "app", message: "foreground"),
+                                    Breadcrumb(timestamp: "2026-12-30T09:59:59.000Z", category: "console", message: "warn: slow render", data: ["ms": 120])],
+                      tags: ["screen": "Home"], device: DeviceInfo(model: "sdk_gphone64_x86_64", osVersion: "17", arch: "x86_64"))
+        assertSameJSON(Vectors.firstEvent("js-error.json"), e.toJSON())
+    }
+
+    func testNativeCrashVector() {
+        let e = Event(eventId: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f70819203", type: "crash", timestamp: "2026-12-30T10:01:00.000Z", level: "fatal",
+                      identity: identity("ios", "7", "embedded", "native"),
+                      exception: ExceptionInfo(type: "EXC_BAD_ACCESS", value: "SIGSEGV at 0x0", mechanism: "signal", handled: false),
+                      threads: [ThreadInfo(id: "0", name: "main", crashed: true, frames: [
+                          Frame(function: "-[ObservabilityModule crashForTest]", module: "otaexample", address: "0x0000000102a4c3f0", inApp: true),
+                          Frame(module: "UIKitCore", address: "0x00000001a1b2c3d4", inApp: false),
+                      ])],
+                      images: [ImageInfo(name: "otaexample", uuid: "3F2A1B0C-9D8E-4F7A-8B6C-5D4E3F2A1B0C", loadAddress: "0x0000000102a00000", size: 4194304)],
+                      device: DeviceInfo(model: "iPhone17,3", osVersion: "26.4", arch: "x86_64"))
+        assertSameJSON(Vectors.firstEvent("native-crash-ios.json"), e.toJSON())
+    }
+
+    func testSessionVector() {
+        let e = Event(eventId: "2c3d4e5f-6071-4829-9a3b-4c5d6e7f8091", type: "session", timestamp: "2026-12-30T10:19:00.000Z", level: "info",
+                      identity: identity("ios", "7", "embedded", "js"),
+                      session: SessionInfo(sessionId: "5e6f7081-92a3-4b4c-8d5e-6f708192a3b4", seq: 2, status: "ok",
+                                           startedAt: "2026-12-30T10:10:00.000Z", durationMs: 540000, errors: 0))
+        assertSameJSON(Vectors.firstEvent("session.json"), e.toJSON())
+    }
+
+    func testScrubberMatchesServer() {
+        assertSameJSON(Vectors.json("scrub-out.json"), Scrubber.scrub(Vectors.json("scrub-in.json")))
+    }
+
+    func testKSCrashFixtureConverts() throws {
+        let fallback = identity("ios", "7", nil, "late")
+        let e = try XCTUnwrap(KSCrashConverter.convert(Vectors.json("kscrash-report.json"), fallback: fallback))
+        XCTAssertEqual(e.type, "crash")
+        XCTAssertEqual(e.level, "fatal")
+        XCTAssertEqual(e.exception?.mechanism, "signal")
+        XCTAssertEqual(e.exception?.type, "SIGSEGV")
+        XCTAssertEqual(e.timestamp, "2026-12-30T10:01:00.000Z")
+        XCTAssertEqual(e.identity.updateId, "rel-42")
+        XCTAssertEqual(e.identity.identitySource, "native")
+        let first = try XCTUnwrap(e.threads?.first)
+        XCTAssertTrue(first.crashed)
+        XCTAssertEqual(first.frames.first?.address, "0x0000000102a0c3f0")
+        XCTAssertEqual(first.frames.first?.inApp, true)
+        XCTAssertEqual(first.frames.last?.inApp, false)
+        XCTAssertEqual(e.images?.first?.uuid, "3F2A1B0C-9D8E-4F7A-8B6C-5D4E3F2A1B0C")
+        XCTAssertEqual(e.images?.first?.name, "otaexample")
+        XCTAssertEqual(e.images?.first?.loadAddress, "0x0000000102a00000")
+        XCTAssertEqual(e.device?.model, "iPhone17,3")
+    }
+
+    func testKSCrashWithoutIdentityUsesFallback() throws {
+        var r = Vectors.json("kscrash-report.json"); r["user"] = [:]
+        let e = try XCTUnwrap(KSCrashConverter.convert(r, fallback: identity("ios", "7", nil, "unknown")))
+        XCTAssertNil(e.identity.updateId)
+        XCTAssertEqual(e.identity.identitySource, "unknown")
+    }
+}
