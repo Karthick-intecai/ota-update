@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../../../../../../../../components/confirm-dialog';
+import { IngestKey } from '../../../../../../../../components/ingest-key';
 import { recoveryLabel } from '../../../../../../../../components/recovery-keys';
 import { ReleaseRules } from '../../../../../../../../components/release-rules';
 import {
@@ -135,6 +136,14 @@ export default function AppSettings() {
             {a.framework === 'expo' ? 'app.json' : 'AndroidManifest.xml and Info.plist'}.
           </p>
         </Card>
+      )}
+      {a && (
+        <IngestKey
+          appUrl={appUrl}
+          ingestKey={a.ingestKey}
+          canEdit={canEdit}
+          onChanged={info.refetch}
+        />
       )}
       <ReleaseRules />
       <section aria-labelledby="keys-h" className="flex flex-col gap-3">

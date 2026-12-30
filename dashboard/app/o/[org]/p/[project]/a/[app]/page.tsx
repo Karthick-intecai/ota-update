@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { DeployDialog } from '../../../../../../../components/deploy-dialog';
 import { DeploymentCard } from '../../../../../../../components/deployment-card';
 import { PendingRequests } from '../../../../../../../components/pending-requests';
+import { RecentEvents } from '../../../../../../../components/recent-events';
 import { ReleaseTable } from '../../../../../../../components/release-table';
 import {
   Button,
@@ -160,6 +161,7 @@ export default function AppPage() {
           </div>
         )}
       </section>
+      <RecentEvents appUrl={appUrl} />
       {deploying && (
         <DeployDialog
           appUrl={appUrl}

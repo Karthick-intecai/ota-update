@@ -765,6 +765,12 @@ export const ROUTES: RouteCase[] = [
     permission: 'app.write',
   },
   {
+    method: 'GET',
+    pattern: '/v1/orgs/:org/projects/:project/apps/:app/events',
+    path: (w, org) => `${appUrl(w, org)}/events`,
+    permission: 'org.read',
+  },
+  {
     method: 'DELETE',
     pattern: '/v1/orgs/:org/projects/:project/apps/:app',
     path: (w, org) => `${projectUrl(w, org)}/apps/${w.scratch.app}`,

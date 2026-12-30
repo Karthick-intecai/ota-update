@@ -44,6 +44,7 @@ import { FunnelRecorder } from './funnel/funnel-recorder.service';
 import { ExpoController } from './expo/expo.controller';
 import { NativeController } from './native/native.controller';
 import { EVENT_STORE, type EventStore } from './events/event-store';
+import { EventsController } from './events/events.controller';
 import { IngestController } from './ingest/ingest.controller';
 import { BlobStore } from './storage/blob-store';
 import { AUTH, CONFIG, DB, MAILER, KEY_SAFE } from './tokens';
@@ -104,6 +105,7 @@ export class AppModule {
         ExpoController,
         NativeController,
         IngestController,
+        EventsController,
         AssetsController,
         AuditController,
         OpenApiController,
