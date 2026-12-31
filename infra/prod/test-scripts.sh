@@ -91,6 +91,7 @@ check "setup.sh --set keeps a plain value exactly" '[ "$(val OTA_BACKUP_PASSWORD
 new_case 200
 run bash setup.sh </dev/null >/dev/null 2>&1
 check "setup.sh generates OTA_BACKUP_PASSWORD (long, plain)" '[[ "$(val OTA_BACKUP_PASSWORD)" =~ ^[0-9a-f]{64}$ ]]'
+check "setup.sh generates CLICKHOUSE_PASSWORD (long, plain)" '[[ "$(val CLICKHOUSE_PASSWORD)" =~ ^[0-9a-f]{48}$ ]]'
 
 # 4. The VM is off part of every day: cron tries hourly, and each job runs only when due.
 due_case() { # $1 OpenBao state; then "snap" for a recent backup with a key safe snapshot, "bare"

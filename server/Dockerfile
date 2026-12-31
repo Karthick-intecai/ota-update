@@ -8,6 +8,7 @@ RUN pnpm install --frozen-lockfile --filter @ota/server... \
  && pnpm --filter @ota/server build \
  && pnpm --filter @ota/server deploy --prod --legacy /out \
  && cp -r server/drizzle /out/drizzle \
+ && cp -r server/clickhouse /out/clickhouse \
  # better-auth's optional peers (next, react, vitest...) are resolved for the whole workspace in the
  # shared lockfile; the server never imports them, so drop them from the runtime copy (~500 MB).
  && cd /out/node_modules/.pnpm \
@@ -26,6 +27,7 @@ COPY --from=build --chown=node:node /out/package.json ./package.json
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /out/dist ./dist
 COPY --from=build --chown=node:node /out/drizzle ./drizzle
+COPY --from=build --chown=node:node /out/clickhouse ./clickhouse
 USER node
 EXPOSE 4000
 CMD ["node", "dist/main.js"]
