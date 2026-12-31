@@ -75,3 +75,34 @@ also holds waits on the system during process start: before the change, the main
 An event can reach the server twice: the app sends it and dies before deleting it from its queue, and
 the next launch sends it again. The `events` table is a `ReplacingMergeTree` keyed by event id and the
 API reads it with `FINAL`, so each event counts once.
+
+## Live test on the free VM (2026-12-31)
+
+Deployed `phase-3-1-crash-sdk` to the VM with `infra/vm/deploy.sh`. The smoke test passed, including
+the new check that the ingest route refuses an unknown key (401). ClickHouse runs there at about
+120 MB and 4% CPU with the 2 GB cap. `db-init` created its tables, and the key safe stayed unsealed.
+
+Then the two `test-ota` apps (Expo SDK 58 and bare React Native 0.89), as Android release builds on the emulator,
+reporting to `https://api.thedev.dpdns.org`:
+
+| App | First crash (store build) | Crash after an OTA update |
+|---|---|---|
+| Expo (`test-expo`) | ✓ `error/js` fatal, `updateId: embedded` | ✓ fatal, `updateId` = the release (`16001fff…`) |
+| Bare React Native (`test-rn`) | ✓ `error/js` fatal, `updateId: embedded` | ✓ fatal, `updateId` = the release (`33dc141e…`) |
+
+The first crash in each app is a `throw` directly in a button's `onPress`; the second, shipped as
+an OTA update with `ota release --deploy production`, throws from a timer. Both reach the server.
+
+What the live test showed:
+
+- **Install the package from npm, not as a local folder with bun.** `bun add file:<folder>` installs
+  every file as a symlink. Expo's autolinking then can't find the Android package class, so the
+  native side is silently left out of the build, and Metro can't resolve symlinked packages either. Installed from the
+  packed tarball (`npm pack`, what a customer gets from npm), both apps link correctly. Real installs are
+  unaffected, but `ota doctor` could check that the native module is linked.
+- **Reports survive a network outage.** The emulator lost DNS for about 17 minutes. The Expo app's
+  crash was kept on the phone and sent at the next launch with working network.
+- **An Expo release build stays open after a JS fatal** (Expo's own handling); the report is still
+  stored as fatal.
+- The Cloudflare tunnel dropped all four connections once for a few seconds (`no recent network
+  activity`) and reconnected by itself; phones retry, so nothing was lost.
