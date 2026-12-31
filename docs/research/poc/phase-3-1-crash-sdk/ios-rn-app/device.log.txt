@@ -1,0 +1,33 @@
+--- crash-js
+2026-12-31 14:34:01.391 Df OtaRnExample[96070:24ef9c] (Foundation) OTA_OBS_START mainMs=0.20 cpuMs=0.19
+2026-12-31 14:34:02.005 I  OtaRnExample[96070:24ef9c] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-31 14:34:02.062 I  OtaRnExample[96070:24efcb] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-31 14:34:02.170 I  OtaRnExample[96070:24efcb] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+2026-12-31 14:34:05.296 Df log[96086:0] [com.apple.log:] log run noninteractively, parent: 78060 (launchd_sim), args: 'log' 'show' '--start' '2026-12-31 14:34:00' '--info' '--style' 'compact' '--predicate' 'subsystem == "dev.ota.sdk" OR eventMessage CONTAINS "OTA_"'
+--- reject-js
+2026-12-31 14:34:39.786 Df OtaRnExample[96129:24f48a] (Foundation) OTA_OBS_START mainMs=0.20 cpuMs=0.19
+2026-12-31 14:34:40.401 I  OtaRnExample[96129:24f48a] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-31 14:34:40.449 I  OtaRnExample[96129:24f4ae] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-31 14:34:40.555 I  OtaRnExample[96129:24f4af] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+2026-12-31 14:34:43.739 Df log[96145:0] [com.apple.log:] log run noninteractively, parent: 78060 (launchd_sim), args: 'log' 'show' '--start' '2026-12-31 14:34:38' '--info' '--style' 'compact' '--predicate' 'subsystem == "dev.ota.sdk" OR eventMessage CONTAINS "OTA_"'
+--- crash-native
+2026-12-31 14:35:34.312 Df OtaRnExample[96431:24fc8f] (Foundation) OTA_OBS_START mainMs=0.21 cpuMs=0.19
+2026-12-31 14:35:34.866 I  OtaRnExample[96431:24fc8f] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-31 14:35:34.915 I  OtaRnExample[96431:24fccd] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-31 14:35:35.038 I  OtaRnExample[96431:24fcc6] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+2026-12-31 14:35:38.295 Df log[96447:0] [com.apple.log:] log run noninteractively, parent: 78060 (launchd_sim), args: 'log' 'show' '--start' '2026-12-31 14:35:33' '--info' '--style' 'compact' '--predicate' 'subsystem == "dev.ota.sdk" OR eventMessage CONTAINS "OTA_"'
+--- freeze
+2026-12-31 14:36:13.295 Df OtaRnExample[96503:250255] (Foundation) OTA_OBS_START mainMs=0.21 cpuMs=0.20
+2026-12-31 14:36:13.990 I  OtaRnExample[96503:250255] [dev.ota.sdk:engine] OTA_LAUNCH id=embedded pending=nil
+2026-12-31 14:36:14.047 I  OtaRnExample[96503:25027e] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-31 14:36:14.177 I  OtaRnExample[96503:250288] [dev.ota.sdk:engine] OTA_RENDERED id=embedded
+2026-12-31 14:36:17.381 Df log[96521:0] [com.apple.log:] log run noninteractively, parent: 78060 (launchd_sim), args: 'log' 'show' '--start' '2026-12-31 14:36:12' '--info' '--style' 'compact' '--predicate' 'subsystem == "dev.ota.sdk" OR eventMessage CONTAINS "OTA_"'
+--- crash-js-after-update
+2026-12-31 14:37:55.382 Df OtaRnExample[97337:251411] (Foundation) OTA_OBS_START mainMs=0.22 cpuMs=0.21
+2026-12-31 14:37:55.937 I  OtaRnExample[97337:251411] [dev.ota.sdk:engine] OTA_LAUNCH id=2aaa482c-665d-44d4-92f3-20014ee4ab7b pending=nil
+2026-12-31 14:37:56.086 I  OtaRnExample[97337:25144b] [dev.ota.sdk:engine] OTA_CHECK result=noUpdate
+2026-12-31 14:37:56.116 I  OtaRnExample[97337:25144b] [dev.ota.sdk:engine] OTA_RENDERED id=2aaa482c-665d-44d4-92f3-20014ee4ab7b
+2026-12-31 14:37:59.420 Df log[97353:0] [com.apple.log:] log run noninteractively, parent: 78060 (launchd_sim), args: 'log' 'show' '--start' '2026-12-31 14:37:54' '--info' '--style' 'compact' '--predicate' 'subsystem == "dev.ota.sdk" OR eventMessage CONTAINS "OTA_"'
+launch lines during the cases: 0.48 0.19 0.19 0.20 0.19 0.18 0.19 0.18 0.20 0.20 0.22 0.20 0.21 
+launch mainMs: 0.31 0.20 0.23 0.21 0.23 0.21 0.20 0.20 0.24 0.20 
+launch cpuMs: 0.30 0.19 0.22 0.20 0.22 0.19 0.19 0.19 0.23 0.19 

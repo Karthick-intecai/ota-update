@@ -51,6 +51,21 @@
   }];
 }
 
+- (NSString *)testAction
+{
+  return [ObservabilityBridge testAction];
+}
+
+- (void)crashForTest
+{
+  [ObservabilityBridge crashForTest];
+}
+
+- (void)freezeForTest:(double)ms
+{
+  [ObservabilityBridge freezeForTest:ms];
+}
+
 - (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:
     (const facebook::react::ObjCTurboModule::InitParams &)params
 {

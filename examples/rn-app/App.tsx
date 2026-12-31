@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 import { Image, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { getCurrentUpdate, markHealthy, reportRendered } from '@ota/react-native';
 import { CRASH, LABEL, LOGO } from './src/otaLabel';
+import { CrashTest } from './src/CrashTest';
 
 if (CRASH) {
   // A deliberately broken update: throws while the bundle loads.
@@ -39,6 +40,7 @@ function App() {
           UPDATE: {update.id ?? 'embedded'}
         </Text>
         <Image source={logos[LOGO]} style={styles.logo} testID="ota-logo" />
+        <CrashTest />
       </View>
     </View>
   );

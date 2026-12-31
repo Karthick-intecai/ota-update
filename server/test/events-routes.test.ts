@@ -77,6 +77,7 @@ describe('GET …/apps/:app/events', () => {
       nativeVersion: '1.0.0',
       nativeBuild: '3',
       updateId: 'embedded',
+      mechanism: 'js',
     });
     const next = await request(
       t,

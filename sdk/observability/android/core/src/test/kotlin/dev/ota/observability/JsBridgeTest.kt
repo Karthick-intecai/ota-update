@@ -77,4 +77,39 @@ class JsBridgeTest {
         Obs.addJsBreadcrumb("nope")
         Obs.setJsIdentity("nope")
     }
+
+    /** React Native's own native-crash copy of a fatal JS error (release builds). */
+    private class JavascriptException(
+        message: String,
+    ) : RuntimeException(message)
+
+    @Test fun nativeCopyOfAJsFatalIsADuplicateForTenSeconds() {
+        start()
+        val copy = JavascriptException("TypeError: x")
+        assertFalse(Obs.isJsFatalDuplicate(copy, now = 1_000L))
+        Obs.captureJs(jsError, fatal = true, now = 1_000L)
+        assertTrue(Obs.isJsFatalDuplicate(copy, now = 5_000L))
+        assertFalse(Obs.isJsFatalDuplicate(RuntimeException("other"), now = 5_000L))
+        assertFalse(Obs.isJsFatalDuplicate(copy, now = 12_000L))
+    }
+
+    /** A JS error before the reporter is built (it's built after the first screen) builds it. */
+    @Test fun captureJsBuildsTheReporterOnDemand() {
+        var core: ObsCore? = null
+        Obs.ensureCore = { core = start().first }
+        assertTrue(Obs.captureJs(jsError, fatal = false))
+        assertEquals(1, core!!.queue.batch().size)
+    }
+
+    @Test fun setJsIdentityBuildsTheReporterOnDemand() {
+        Obs.ensureCore = { start() }
+        Obs.setJsIdentity("""{"updateId":"expo-1","runtimeVersion":"1.0.0","channel":"main"}""")
+        assertEquals(
+            "expo-1",
+            Obs.core!!
+                .identity
+                .resolve(0)
+                .updateId,
+        )
+    }
 }

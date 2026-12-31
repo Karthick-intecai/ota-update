@@ -37,3 +37,10 @@ const obs = createObservability(
 );
 
 export const { captureException, captureMessage, addBreadcrumb, setTag, setContext, flush } = obs;
+
+/** Crash-test hooks for the example apps (no-ops unless the app enables them, see NativeObservability). */
+export const testHooks = {
+  action: (): string | null => NativeObservability?.testAction() ?? null,
+  crashNative: (): void => NativeObservability?.crashForTest(),
+  freeze: (ms: number): void => NativeObservability?.freezeForTest(ms),
+};

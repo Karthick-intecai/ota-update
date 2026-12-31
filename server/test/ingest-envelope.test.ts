@@ -6,7 +6,10 @@ import { scrubEvent } from '../src/ingest/scrub';
 
 const DIR = join(__dirname, '..', '..', 'sdk', 'test-vectors', 'observability');
 const load = (name: string): unknown => JSON.parse(readFileSync(join(DIR, name), 'utf8'));
-const envelopes = readdirSync(DIR).filter((f) => f.endsWith('.json') && !f.startsWith('scrub-'));
+// kscrash-report.json is a raw KSCrash report (the iOS converter's input), not an envelope.
+const envelopes = readdirSync(DIR).filter(
+  (f) => f.endsWith('.json') && !f.startsWith('scrub-') && f !== 'kscrash-report.json',
+);
 
 describe('parseEnvelope', () => {
   test.each(envelopes)('%s parses', (name) => {

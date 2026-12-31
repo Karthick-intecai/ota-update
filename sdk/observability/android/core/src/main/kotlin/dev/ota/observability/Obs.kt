@@ -23,6 +23,18 @@ object Obs {
     @Volatile var core: ObsCore? = null
         private set
 
+    /**
+     * Builds the reporter when it isn't built yet (ObsInitProvider builds it after the first screen);
+     * the JavaScript entry points call it, so errors and the Expo identity from before then are kept.
+     */
+    @Volatile var ensureCore: (() -> Unit)? = null
+
+    private fun coreOrBuild(): ObsCore? =
+        core ?: run {
+            runCatching { ensureCore?.invoke() }
+            core
+        }
+
     fun install(core: ObsCore) {
         this.core = core
     }
@@ -41,11 +53,26 @@ object Obs {
 
     /** Test-only: back to "not started". */
     internal fun uninstallForTests() {
+        lastJsFatalAt = 0L
+        ensureCore = null
         core = null
     }
 
     /** This process's id (Process.myPid, or 0 in JVM unit tests where android.os is a stub). */
     private fun pid(): Int = runCatching { Process.myPid() }.getOrDefault(0)
+
+    /** When the last fatal JavaScript error was captured (ms), for [isJsFatalDuplicate]. */
+    @Volatile private var lastJsFatalAt = 0L
+
+    /**
+     * In release builds React Native rethrows a fatal JavaScript error as a native
+     * `JavascriptException`, which reaches the crash handler right after the JS handler reported it.
+     * That copy is a duplicate for 10 s after a captured JS fatal.
+     */
+    fun isJsFatalDuplicate(
+        error: Throwable,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean = error.javaClass.simpleName == "JavascriptException" && lastJsFatalAt > 0 && now - lastJsFatalAt in 0..10_000
 
     /**
      * A JavaScript error or message from the React Native bridge: the JS side builds the event
@@ -55,9 +82,11 @@ object Obs {
     fun captureJs(
         json: String,
         fatal: Boolean,
+        now: Long = System.currentTimeMillis(),
     ): Boolean =
         runCatching {
-            val c = core ?: return false
+            val c = coreOrBuild() ?: return false
+            if (fatal) lastJsFatalAt = now
             val event = JSONObject(json)
             event.put("identity", c.identity.resolve(pid()).toJson())
             c.device?.let { event.put("device", JSONObject().put("model", it.model).put("osVersion", it.osVersion).put("arch", it.arch)) }
@@ -78,7 +107,7 @@ object Obs {
     /** `{ updateId, runtimeVersion, channel }` from JavaScript (Expo: expo-updates). */
     fun setJsIdentity(json: String) {
         runCatching {
-            val c = core ?: return
+            val c = coreOrBuild() ?: return
             val o = JSONObject(json)
 
             fun opt(k: String) = if (o.isNull(k)) null else o.optString(k).takeIf { it.isNotEmpty() }

@@ -17,6 +17,10 @@
       <meta-data android:name="dev.ota.channel" android:value="${otaChannel}" />
       <meta-data android:name="dev.ota.runtimeVersion" android:value="${otaRuntimeVersion}" />
       <meta-data android:name="dev.ota.publicKey" android:value="${otaPublicKey}" />
+      <!-- Crash reporting (@ota/observability): -PotaIngestKey=oik_…; empty = off. -->
+      <meta-data android:name="dev.ota.ingestKey" android:value="${otaIngestKey}" />
+      <!-- Example app only: -PotaObsTestHooks=true turns on the crash-test buttons' native hooks. -->
+      <meta-data android:name="dev.ota.obsTestHooks" android:value="${otaObsTestHooks}" />
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"

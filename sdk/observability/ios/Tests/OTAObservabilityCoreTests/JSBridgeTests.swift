@@ -42,6 +42,20 @@ final class JSBridgeTests: XCTestCase {
         XCTAssertEqual(emitted.last?.status, "crashed")
     }
 
+    /// A JS error before the reporter is built (it's built on the background queue) builds it.
+    func testCaptureJSBuildsTheReporterOnDemand() throws {
+        var built: ObsCore?
+        Obs.ensureCore = { built = self.start() }
+        XCTAssertTrue(Obs.captureJS(jsError, fatal: false))
+        XCTAssertEqual(try XCTUnwrap(built).queue.batch().count, 1)
+    }
+
+    func testSetJSIdentityBuildsTheReporterOnDemand() {
+        Obs.ensureCore = { _ = self.start() }
+        Obs.setJSIdentity(#"{"updateId":"expo-1","runtimeVersion":"1.0.0","channel":"main"}"#)
+        XCTAssertEqual(Obs.core?.identity.resolve(pid: ProcessInfo.processInfo.processIdentifier).updateId, "expo-1")
+    }
+
     func testNonFatalMarksSessionErrored() {
         _ = start()
         Obs.captureJS(jsError.replacingOccurrences(of: "\"fatal\"", with: "\"error\""), fatal: false)

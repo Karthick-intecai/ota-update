@@ -1,0 +1,77 @@
+# Phase 3.1: crash SDK and ingest — device proof
+
+Date: 2026-12-31. Design: `docs/superpowers/specs/2026-12-30-phase-3-1-crash-sdk-design.md`.
+Plan: `docs/superpowers/plans/2026-12-30-phase-3-1-crash-sdk.md`. Script: `poc/obs-e2e/` (README there).
+
+## Set-up
+
+- **Mac:** Intel x86_64, Docker running the local stack (Postgres, ClickHouse, OpenBao, SeaweedFS,
+  Valkey, Mailpit) and the server on `:4000`.
+- **Android:** emulator `Api30` (Android 11, google_apis, x86_64, 3 GB). The API 37 Play Store image
+  slowed launches to over a minute on this Mac while Docker ran, and the emulator crashed twice while a
+  release build ran beside it, so builds run with the emulator off (`OTA_E2E_BUILD_ONLY=1`) and the
+  cases on that build afterwards (`OTA_E2E_REUSE=1`).
+- **iOS:** simulator iPhone 16.
+- **Apps:** `examples/rn-app` (bare React Native with the OTA engine) and `examples/expo-app` (Expo
+  with `expo-updates`), release builds with the crash-test hooks on.
+
+## Results
+
+Each case launches the app with a test action, checks the report reaches the server (through the
+dashboard's events API) with the right type, mechanism, store version and update id. Evidence per run:
+`docs/research/poc/phase-3-1-crash-sdk/<platform>-<app>/` (results.csv, the stored events, device log).
+
+| Case | Android bare RN | Android Expo | iOS bare RN | iOS Expo |
+|---|---|---|---|---|
+| JS error (`crash-js`) | ✓ `error/js` | ✓ `error/js` | ✓ `error/js` | ✓ `error/js` |
+| Unhandled promise (`reject-js`) | ✓ `error/js_promise` | ✓ `error/js_promise` | ✓ `error/js_promise` | ✓ `error/js_promise` |
+| Native crash (`crash-native`) | ✓ `crash/jvm` | ✓ `crash/jvm` | ✓ `crash/signal` | ✓ `crash/signal` |
+| Freeze (`freeze`) | ✓ `anr/anr` (next launch) | ✓ `anr/anr` (next launch) | ✓ `hang/hang` (in place) | ✓ `hang/hang` (in place) |
+| JS error after an OTA update | ✓ carries the release id | n/a (Expo apps don't use our engine) | ✓ carries the release id | n/a |
+| Start-up, median `cpuMs` (≤ 5) | ✓ 1.81 (13 launches) | ✓ 3.87 (10 cold starts) | ✓ 0.20 (10 cold starts) | ✓ 0.34 (10 cold starts) |
+
+Every case passes on all four. No case stored a duplicate (the native copy of a JS fatal is dropped). Reports carry `updateId:
+embedded` until an OTA update runs; the bare React Native run then carries the release id.
+
+The Android bare React Native run used the first test freeze of 20 s; the other three ran with 45 s.
+
+The Android bare React Native start-up figure is the median over all the run's launches (the first
+version of the script). Later runs take 10 plain cold starts at the end instead: the Expo run's
+launches during the crash cases read up to 47 ms, while quiet cold starts of the same build read
+1.7–4 ms. The emulator's guest counts time the host spends elsewhere as the thread's CPU time.
+
+## What the device runs found (fixed, with tests)
+
+| Found | Fix |
+|---|---|
+| React Native autolinking guessed the Android package class from the namespace; the release build failed | `react-native.config.js` names `dev.ota.observability.reactnative.ObservabilityPackage` |
+| One fatal JS error was stored twice: as `error/js` and as React Native's native copy (`JavascriptException` on Android, `RCTFatalException` on iOS) | the native copy is dropped: Android within 10 s of a captured JS fatal; iOS when the KSCrash report carries `otaJsFatal` |
+| Start-up took 29–1501 ms on the main thread (Android) | before the first screen only the crash handler is installed; the rest starts when the main thread is first idle (iOS: on the background queue at once). JS builds the reporter on demand |
+| An ANR reported on the next launch had no update id: the launch record was written before the OTA engine named the launch | the record (and on iOS the KSCrash identity) is refreshed every 2 s for the first minute; the next launch falls back to the engine's file when it still names the dead process |
+| Importing the package in Node (Expo Router evaluates route files there) threw: no `TurboModuleRegistry` | the native module lookup is guarded; off-device everything is a no-op |
+| The Expo plugin passed only the ingest key to the manifest and Info.plist steps; app id, server and test-hook flag were dropped, so an Expo app recorded nothing | the plugin passes every option; a test runs the real plugin entry |
+| iOS: a native crash a few seconds after launch had no update id. KSCrash writes the identity saved before the crash, and it was refreshed by a 2 s timer on the queue that also does the first (network) send | the identity is saved right after the launch record, then checked every 0.25 s for 10 s on a queue of its own |
+| iOS: about 5 ms on the main thread per launch (reading the config, first use of the Swift code) | the main thread only sets two hooks; everything else, the config included, runs on the background queue (0.2 ms) |
+
+The test script also needed fixes on this emulator, none in the SDK:
+- **Waiting for JavaScript:** the Expo app starts its JavaScript 8–90 s after launch, so the script
+  waits for React Native's start line before acting on the app.
+- **The ANR dialog:**
+  - a stale screen dump made it tap a dialog that wasn't there yet;
+  - a 20 s test freeze sometimes ended before Android had shown and handled the "not responding"
+    dialog (the test freeze is now 45 s).
+- **Plain HTTP:** the Expo test build allows it after prebuild, for the local `http://localhost:4000`.
+- **Builds:** they run with the emulator off (see Set-up).
+
+## Start-up cost
+
+`OTA_OBS_START` logs `mainMs` (wall-clock on the main thread) and `cpuMs` (the main thread's own CPU
+time). The gate is the median `cpuMs` over the run's launches, ≤ 5 ms. On the emulator, wall-clock time
+also holds waits on the system during process start: before the change, the main thread spent about
+6 ms of real work plus about 40 ms waiting on `system_server` (reading the config, starting a thread).
+
+## Delivery
+
+An event can reach the server twice: the app sends it and dies before deleting it from its queue, and
+the next launch sends it again. The `events` table is a `ReplacingMergeTree` keyed by event id and the
+API reads it with `FINAL`, so each event counts once.

@@ -26,6 +26,7 @@ export interface EventView {
   message: string;
   exceptionType: string;
   exceptionValue: string;
+  mechanism: string;
 }
 
 export interface EventPage {

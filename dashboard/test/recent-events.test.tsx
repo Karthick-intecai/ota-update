@@ -18,6 +18,7 @@ const event = (over: Record<string, unknown> = {}) => ({
   message: '',
   exceptionType: 'TypeError',
   exceptionValue: 'undefined is not a function',
+  mechanism: 'js',
   ...over,
 });
 

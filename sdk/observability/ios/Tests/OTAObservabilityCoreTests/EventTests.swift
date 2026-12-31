@@ -72,4 +72,27 @@ final class EventTests: XCTestCase {
         XCTAssertNil(e.identity.updateId)
         XCTAssertEqual(e.identity.identitySource, "unknown")
     }
+
+    /// React Native's native copy of a fatal JS error the JS handler already reported.
+    private func rctFatal(jsFatal: Bool) -> [String: Any] {
+        var r = Vectors.json("kscrash-report.json")
+        var crash = r["crash"] as! [String: Any]
+        crash["error"] = ["type": "nsexception", "reason": "TypeError: x",
+                          "nsexception": ["name": "RCTFatalException: Unhandled JS Exception: TypeError: x"]]
+        r["crash"] = crash
+        var user = r["user"] as? [String: Any] ?? [:]
+        if jsFatal { user["otaJsFatal"] = "1" }
+        r["user"] = user
+        return r
+    }
+
+    func testRCTFatalCopyOfAReportedJsFatalIsDropped() {
+        XCTAssertNil(KSCrashConverter.convert(rctFatal(jsFatal: true), fallback: identity("ios", "7", nil, "unknown")))
+    }
+
+    func testRCTFatalWithoutAReportedJsFatalIsKept() throws {
+        let e = try XCTUnwrap(KSCrashConverter.convert(rctFatal(jsFatal: false), fallback: identity("ios", "7", nil, "unknown")))
+        XCTAssertEqual(e.exception?.mechanism, "nsexception")
+    }
 }
+

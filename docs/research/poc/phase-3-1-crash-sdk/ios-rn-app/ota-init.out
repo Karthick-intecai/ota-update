@@ -1,0 +1,12 @@
+<meta-data android:name="dev.ota.serverUrl" android:value="http://localhost:4000" />
+<meta-data android:name="dev.ota.appId" android:value="app_6zhmk2k2yhltcvlm3okdmq56zx" />
+<meta-data android:name="dev.ota.channel" android:value="production" />
+<meta-data android:name="dev.ota.runtimeVersion" android:value="1.0.0" />
+<meta-data android:name="dev.ota.publicKey" android:value="orH59GLxKp10zGpKoPlMb2qvl7hGxQUU4IndufEDOTs=" />
+<meta-data android:name="dev.ota.ingestKey" android:value="oik_MAOIEfBiN1uh2S5prrpAQTCuqlzoCgg7" />
+<key>OTAServerURL</key><string>http://localhost:4000</string>
+<key>OTAAppId</key><string>app_6zhmk2k2yhltcvlm3okdmq56zx</string>
+<key>OTAChannel</key><string>production</string>
+<key>OTARuntimeVersion</key><string>1.0.0</string>
+<key>OTAPublicKey</key><string>orH59GLxKp10zGpKoPlMb2qvl7hGxQUU4IndufEDOTs=</string>
+<key>OTAIngestKey</key><string>oik_MAOIEfBiN1uh2S5prrpAQTCuqlzoCgg7</string>

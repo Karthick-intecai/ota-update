@@ -49,6 +49,26 @@ final class CoreTests: XCTestCase {
 
     func identity() -> Identity { Identity(obsDir: dir.appendingPathComponent("obs"), engineDir: dir.appendingPathComponent("ota"), base: base) }
 
+    /// The engine writes its launch file after crash reporting started.
+    func testLaunchRecordIsRefreshedWhenTheEngineWritesLater() throws {
+        let id = identity()
+        _ = id.startLaunch(pid: 7)
+        XCTAssertFalse(id.refresh(pid: 7))
+        try engineFile(pid: 7, update: "rel-1")
+        XCTAssertTrue(id.refresh(pid: 7))
+        XCTAssertEqual(identity().forPid(7).updateId, "rel-1")
+        XCTAssertEqual(identity().forPid(7).identitySource, "native")
+        XCTAssertFalse(id.refresh(pid: 7))
+    }
+
+    func testForPidFallsBackToTheEngineFileOfThatPid() throws {
+        _ = identity().startLaunch(pid: 7)
+        try engineFile(pid: 7, update: "rel-1")
+        XCTAssertEqual(identity().forPid(7).updateId, "rel-1")
+        try engineFile(pid: 8, update: "rel-2")
+        XCTAssertNil(identity().forPid(7).updateId)
+    }
+
     func testIdentitySelection() throws {
         try engineFile(pid: 100, update: "rel-1")
         let id = identity()

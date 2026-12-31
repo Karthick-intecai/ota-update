@@ -113,10 +113,31 @@ class Identity(
         return Breadcrumb(Time.iso(now()), "ota", "launched ${current.updateId ?: "embedded"} (was ${was ?: "embedded"})")
     }
 
-    /** The identity recorded by process [pid] (an earlier launch), or `unknown`. */
+    /**
+     * Rewrites [pid]'s launch record once the engine's launch file names it (the engine writes it
+     * after crash reporting started). True when the record changed.
+     */
+    @Synchronized
+    fun refresh(pid: Int): Boolean {
+        val recorded = runCatching { JSONObject(File(launches, "$pid.json").readText()) }.getOrNull()
+        if (recorded?.optString("identitySource") == "native") return false
+        val current = resolve(pid)
+        if (current.identitySource != "native") return false
+        writeRecord(pid, current)
+        return true
+    }
+
+    /**
+     * The identity recorded by process [pid] (an earlier launch). A record from before the engine
+     * named the launch falls back to the engine's file when that still names [pid]; else `unknown`.
+     */
     @Synchronized
     fun forPid(pid: Int): EventIdentity {
-        val o = runCatching { JSONObject(File(launches, "$pid.json").readText()) }.getOrNull() ?: return make(null, null, null, "unknown")
+        val o = runCatching { JSONObject(File(launches, "$pid.json").readText()) }.getOrNull()
+        if (o == null || o.optString("identitySource") !in setOf("native", "js")) {
+            engine()?.takeIf { it.pid == pid }?.let { return make(it.updateId, it.runtimeVersion, it.channel, "native") }
+        }
+        if (o == null) return make(null, null, null, "unknown")
 
         fun opt(k: String) = if (o.isNull(k)) null else o.optString(k).takeIf { it.isNotEmpty() }
         return make(opt("updateId"), opt("runtimeVersion"), opt("channel"), o.optString("identitySource", "unknown"))

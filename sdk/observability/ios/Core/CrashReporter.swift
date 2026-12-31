@@ -16,15 +16,23 @@ public enum CrashReporter {
     private static var started = false
     private static var timers: [DispatchSourceTimer] = []
 
-    /// Does nothing (and sends nothing) without OTAIngestKey. Never traps.
-    public static func start(bundle: Bundle = .main) {
-        let t0 = DispatchTime.now().uptimeNanoseconds
-        defer {
-            let ms = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e6
-            NSLog("OTA_OBS_START mainMs=%.2f", ms)
-        }
-        guard !started, let config = ObsConfig.fromInfoPlist(bundle) else { return }
-        started = true
+    private struct Parts {
+        let core: ObsCore
+        let identity: Identity
+        let sessions: Sessions
+        let pid: Int32
+    }
+
+    private static let buildLock = NSLock()
+    private static var parts: Parts?
+
+    /// Builds the reporter and installs KSCrash, once: on the background queue, or first by
+    /// JavaScript through `Obs.ensureCore`.
+    /// nil without OTAIngestKey (nothing is recorded or sent then).
+    private static func build(_ bundle: Bundle) -> Parts? {
+        buildLock.lock(); defer { buildLock.unlock() }
+        if let p = parts { return p }
+        guard let config = ObsConfig.fromInfoPlist(bundle) else { return nil }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let obsDir = support.appendingPathComponent("ota-observability")
         let base = StaticIdentity(appId: config.appId, platform: "ios",
@@ -44,6 +52,34 @@ public enum CrashReporter {
         ks.installPath = obsDir.appendingPathComponent("kscrash").path
         ks.monitors = [.machException, .signal, .nsException, .cppException, .system, .applicationState, .userInfo]
         do { try KSCrash.shared.install(with: ks) } catch { NSLog("OTA crash reporting did not start: %@", "\(error)") }
+        updateUserInfo(identity.resolve(pid: pid))
+        let p = Parts(core: core, identity: identity, sessions: sessions, pid: pid)
+        parts = p
+        return p
+    }
+
+    /// Does nothing (and sends nothing) without OTAIngestKey. Never traps. On the calling (main)
+    /// thread it only sets two hooks; reading the config, building the reporter, installing KSCrash
+    /// and the rest run on one background queue right away (spec goal: under 5 ms before the first
+    /// screen).
+    public static func start(bundle: Bundle = .main) {
+        let t0 = DispatchTime.now().uptimeNanoseconds
+        let c0 = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        defer {
+            // mainMs: wall-clock time on the main thread; cpuMs: the main thread's own CPU time.
+            let ms = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e6
+            let cpu = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - c0) / 1e6
+            NSLog("OTA_OBS_START mainMs=%.2f cpuMs=%.2f", ms, cpu)
+        }
+        guard !started else { return }
+        started = true
+        Obs.ensureCore = { _ = build(bundle) }
+        Obs.onJSFatal = { if build(bundle) != nil { markJSFatal() } }
+        queue.async { if let p = build(bundle) { startOnQueue(p) } }
+    }
+
+    private static func startOnQueue(_ p: Parts) {
+        let core = p.core, identity = p.identity, sessions = p.sessions, pid = p.pid
 
         #if canImport(UIKit)
         let nc = NotificationCenter.default
@@ -59,18 +95,36 @@ public enum CrashReporter {
             queue.async { sessions.onBackground(); core.sender.flush() }
             queue.asyncAfter(deadline: .now() + 31) { sessions.checkEnd() }
         }
+        // The app may have become active before these observers existed.
+        DispatchQueue.main.async {
+            if !active, UIApplication.shared.applicationState == .active {
+                active = true
+                queue.async { sessions.onActive() }
+            }
+        }
         let foreground: () -> Bool = { active }
         #else
         let foreground: () -> Bool = { true }
         #endif
 
-        queue.async {
-            if let b = identity.startLaunch(pid: pid) { core.breadcrumbs.add(b) }
-            updateUserInfo(identity.resolve(pid: pid))
-            sessions.recoverPrevious(crashed: (KSCrash.shared.reportStore?.reportCount ?? 0) > 0)
-            sendPendingReports(fallback: identity.forPid(-1))
-            core.sender.flush()
+        if let b = identity.startLaunch(pid: pid) { core.breadcrumbs.add(b) }
+        // The launch record names this launch's update (from the OTA engine): save it for KSCrash.
+        updateUserInfo(identity.resolve(pid: pid))
+        // The OTA engine names this launch's update a moment after start; KSCrash writes the identity
+        // saved before the crash, so pick it up quickly: every 0.25 s for 10 s, then every 2 s up to a
+        // minute. On its own queue, so sending (network) never delays it.
+        var ticks = 0
+        var refresher: DispatchSourceTimer?
+        refresher = repeating(every: 0.25, on: identityQueue) {
+            ticks += 1
+            if identity.refresh(pid: pid) { updateUserInfo(identity.resolve(pid: pid)); refresher?.cancel() }
+            else if ticks == 40 { refresher?.schedule(deadline: .now() + 2, repeating: 2) }
+            else if ticks >= 65 { refresher?.cancel() }
         }
+        timers.append(refresher!)
+        sessions.recoverPrevious(crashed: (KSCrash.shared.reportStore?.reportCount ?? 0) > 0)
+        sendPendingReports(fallback: identity.forPid(-1))
+        core.sender.flush()
         timers.append(repeating(every: 30) { core.sender.flush() })
         let watchdog = HangWatchdog(post: { DispatchQueue.main.async(execute: $0) }, now: { Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000) },
                                     foreground: foreground) {
@@ -79,6 +133,11 @@ public enum CrashReporter {
                               breadcrumbs: core.breadcrumbs.snapshot(), device: core.device))
         }
         timers.append(repeating(every: 0.5) { watchdog.check() })
+    }
+
+    /// Marks this process's next crash report as following a reported JS fatal.
+    static func markJSFatal() {
+        KSCrash.shared.setUserInfo("1", forKey: "otaJsFatal")
     }
 
     /// Keeps the identity in KSCrash user info, so a crash report carries it.
@@ -99,8 +158,10 @@ public enum CrashReporter {
         }
     }
 
-    private static func repeating(every seconds: Double, _ work: @escaping () -> Void) -> DispatchSourceTimer {
-        let t = DispatchSource.makeTimerSource(queue: queue)
+    private static let identityQueue = DispatchQueue(label: "dev.ota.observability.identity")
+
+    private static func repeating(every seconds: Double, on q: DispatchQueue = queue, _ work: @escaping () -> Void) -> DispatchSourceTimer {
+        let t = DispatchSource.makeTimerSource(queue: q)
         t.schedule(deadline: .now() + seconds, repeating: seconds)
         t.setEventHandler(handler: work)
         t.resume()

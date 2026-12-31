@@ -2,7 +2,8 @@ import Foundation
 
 /// Turns a KSCrash report (its JSON dictionary) into our `crash` event: mechanism from the error
 /// type, threads with raw addresses (crashed thread first), images with UUID and load address, and
-/// the identity the crashed process stored in KSCrash user info (`otaIdentity`).
+/// the identity the crashed process stored in KSCrash user info (`otaIdentity`). Returns nil for a
+/// report that isn't ours to send (React Native's copy of a JS fatal already reported, `otaJsFatal`).
 public enum KSCrashConverter {
     static func hex(_ n: Any?) -> String? {
         guard let v = (n as? NSNumber)?.uint64Value else { return nil }
@@ -29,6 +30,13 @@ public enum KSCrashConverter {
         let executable = system["CFBundleExecutable"] as? String
 
         let kind = error["type"] as? String ?? "signal"
+        let user = report["user"] as? [String: Any] ?? [:]
+        // React Native's native copy (RCTFatalException) of a fatal JS error the JS handler already
+        // reported in this process (it set otaJsFatal): a duplicate.
+        if kind == "nsexception", user["otaJsFatal"] != nil,
+           ((error["nsexception"] as? [String: Any])?["name"] as? String)?.hasPrefix("RCTFatalException") == true {
+            return nil
+        }
         let signal = error["signal"] as? [String: Any]
         let mach = error["mach"] as? [String: Any]
         let addr = "0x" + String((error["address"] as? NSNumber)?.uint64Value ?? 0, radix: 16)
@@ -70,7 +78,7 @@ public enum KSCrashConverter {
         }
 
         var identity = fallback
-        if let raw = (report["user"] as? [String: Any])?["otaIdentity"] as? String,
+        if let raw = user["otaIdentity"] as? String,
            let stored = try? JSONDecoder().decode(EventIdentity.self, from: Data(raw.utf8)) { identity = stored }
 
         let device = DeviceInfo(model: system["machine"] as? String ?? "", osVersion: system["system_version"] as? String ?? "",

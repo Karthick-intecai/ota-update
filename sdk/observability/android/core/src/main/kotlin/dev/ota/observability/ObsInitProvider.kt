@@ -1,6 +1,7 @@
 package dev.ota.observability
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
 import android.content.ContentProvider
 import android.content.ContentValues
@@ -19,7 +20,9 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Starts crash reporting when the app process starts, before `Application.onCreate`. On the main
@@ -29,9 +32,14 @@ import java.util.concurrent.TimeUnit
 class ObsInitProvider : ContentProvider() {
     override fun onCreate(): Boolean {
         val t0 = SystemClock.elapsedRealtimeNanos()
+        val c0 = Debug.threadCpuTimeNanos()
         val context = context?.applicationContext ?: return true
         runCatching { start(context) }.onFailure { Log.e(TAG, "crash reporting did not start", it) }
-        Log.i(TAG, "OTA_OBS_START mainMs=${"%.2f".format((SystemClock.elapsedRealtimeNanos() - t0) / 1e6)}")
+        val wall = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6
+        val cpu = (Debug.threadCpuTimeNanos() - c0) / 1e6
+        // mainMs: wall-clock time on the main thread; cpuMs: the main thread's own CPU time (without
+        // the waits on the system that process start brings).
+        Log.i(TAG, "OTA_OBS_START mainMs=${"%.2f".format(wall)} cpuMs=${"%.2f".format(cpu)}")
         return true
     }
 
@@ -41,10 +49,20 @@ class ObsInitProvider : ContentProvider() {
         @Volatile var executor: ScheduledExecutorService? = null
             private set
 
-        /** Builds the reporter and starts capture. Does nothing (and sends nothing) without an ingest key. */
-        fun start(context: Context) {
-            if (Obs.core != null) return
-            val config = ObsConfig.fromManifest(context) ?: return
+        /** The reporter's parts, built once: on the background thread, or by a crash that comes first. */
+        private class Parts(
+            val core: ObsCore,
+            val identity: Identity,
+            val sessions: Sessions,
+            val device: DeviceInfo,
+            val obsDir: File,
+            val pid: Int,
+        )
+
+        private fun build(
+            context: Context,
+            config: ObsConfig,
+        ): Parts {
             val obsDir = File(context.filesDir, "ota-observability")
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             val build =
@@ -74,40 +92,94 @@ class ObsInitProvider : ContentProvider() {
                 }
             val core = ObsCore(config, queue, Breadcrumbs(), identity, Sender(config, queue), device, sessions)
             Obs.install(core)
+            return Parts(core, identity, sessions, device, obsDir, pid)
+        }
+
+        /** True once [start] ran in this process. */
+        @Volatile private var started = false
+
+        /**
+         * Starts capture. Before the app's first screen it only installs the crash handler; the rest
+         * (reading the config, building the reporter, the background thread, the activity callbacks,
+         * earlier exits, sending) waits until the main thread is first idle (5 s at the latest). A crash
+         * before then builds the reporter in the handler; JavaScript builds it through [Obs.ensureCore].
+         * Without an ingest key nothing is recorded or sent.
+         */
+        fun start(context: Context) {
+            if (started || Obs.core != null) return
+            started = true
+            val config = lazy(LazyThreadSafetyMode.SYNCHRONIZED) { ObsConfig.fromManifest(context) }
+            val parts = lazy(LazyThreadSafetyMode.SYNCHRONIZED) { config.value?.let { build(context, it) } }
+            Obs.ensureCore = { parts.value }
 
             CrashHandler.install { thread, error ->
+                // React Native's native copy of a fatal JS error that the JS handler already reported.
+                if (Obs.isJsFatalDuplicate(error)) return@install
+                val p = parts.value ?: return@install
                 val event =
                     CrashHandler.crashEvent(
                         thread,
                         error,
                         runCatching { Thread.getAllStackTraces() }.getOrDefault(emptyMap()),
-                        identity.resolve(pid),
+                        p.identity.resolve(p.pid),
                         System.currentTimeMillis(),
-                        core.breadcrumbs.snapshot(),
-                        device,
+                        p.core.breadcrumbs.snapshot(),
+                        p.device,
                     )
                 Obs.capture(event)
-                sessions.crashed()
+                p.sessions.crashed()
             }
 
+            val main = Handler(Looper.getMainLooper())
+            val once = AtomicBoolean(false)
+            val rest =
+                Runnable {
+                    if (!once.compareAndSet(false, true)) return@Runnable
+                    runCatching { if (config.value != null) afterFirstScreen(context, parts, main) }
+                        .onFailure { Log.e(TAG, "crash reporting did not start", it) }
+                }
+            Looper.myQueue().addIdleHandler {
+                rest.run()
+                false
+            }
+            main.postDelayed(rest, 5_000)
+        }
+
+        private fun foreground(context: Context): Boolean =
+            runCatching {
+                val info = ActivityManager.RunningAppProcessInfo()
+                ActivityManager.getMyMemoryState(info)
+                info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+            }.getOrDefault(false)
+
+        /** On the main thread, once idle after the first screen. */
+        private fun afterFirstScreen(
+            context: Context,
+            parts: Lazy<Parts?>,
+            main: Handler,
+        ) {
             val bg = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "ota-observability").apply { isDaemon = true } }
             executor = bg
-            val main = Handler(Looper.getMainLooper())
             var resumed = 0
             (context as? Application)?.registerActivityLifecycleCallbacks(
                 object : Application.ActivityLifecycleCallbacks {
                     override fun onActivityResumed(a: Activity) {
                         resumed++
                         Obs.breadcrumb(Breadcrumb(Time.iso(System.currentTimeMillis()), "app", "foreground"))
-                        bg.execute { sessions.onResumed() }
+                        bg.execute { parts.value?.sessions?.onResumed() }
                     }
 
                     override fun onActivityPaused(a: Activity) {
                         resumed = maxOf(0, resumed - 1)
                         Obs.breadcrumb(Breadcrumb(Time.iso(System.currentTimeMillis()), "app", "background"))
-                        bg.execute { sessions.onPaused() }
-                        bg.schedule({ sessions.checkEnd() }, 31, TimeUnit.SECONDS)
-                        bg.execute { core.sender.flush() }
+                        bg.execute { parts.value?.sessions?.onPaused() }
+                        bg.schedule({ parts.value?.sessions?.checkEnd() }, 31, TimeUnit.SECONDS)
+                        bg.execute {
+                            parts.value
+                                ?.core
+                                ?.sender
+                                ?.flush()
+                        }
                     }
 
                     override fun onActivityCreated(
@@ -127,22 +199,45 @@ class ObsInitProvider : ContentProvider() {
                     override fun onActivityDestroyed(a: Activity) = Unit
                 },
             )
+            // The first activity usually resumed before these callbacks existed.
+            if (foreground(context)) {
+                resumed++
+                bg.execute { parts.value?.sessions?.onResumed() }
+            }
 
             bg.execute {
                 runCatching {
-                    identity.startLaunch(pid)?.let { core.breadcrumbs.add(it) }
-                    sessions.recoverPrevious()
+                    val p = parts.value ?: return@runCatching
+                    p.identity.startLaunch(p.pid)?.let { p.core.breadcrumbs.add(it) }
+                    p.sessions.recoverPrevious()
                     ExitInfoReader.sourceFor(context)?.let { source ->
-                        val seenFile = File(obsDir, "exit-seen")
+                        val seenFile = File(p.obsDir, "exit-seen")
                         val lastSeen = runCatching { seenFile.readText().trim().toLong() }.getOrNull()
-                        val (events, newest) = ExitInfoReader.read(source, lastSeen ?: 0L, identity, emptyList(), device)
+                        val (events, newest) = ExitInfoReader.read(source, lastSeen ?: 0L, p.identity, emptyList(), p.device)
                         // First launch with the SDK: exits from before it was added aren't ours to report.
                         if (lastSeen != null) events.forEach { Obs.capture(it) }
                         seenFile.writeText(newest.toString())
                     }
                 }.onFailure { Log.e(TAG, "reading earlier exits failed", it) }
             }
-            bg.scheduleWithFixedDelay({ runCatching { core.sender.flush() } }, 2, 30, TimeUnit.SECONDS)
+            bg.scheduleWithFixedDelay({
+                runCatching {
+                    parts.value
+                        ?.core
+                        ?.sender
+                        ?.flush()
+                }
+            }, 2, 30, TimeUnit.SECONDS)
+            // The OTA engine names this launch's update a few seconds in: refresh the launch record then
+            // (every 2 s for the first minute), so a freeze or a kill reported next launch carries it.
+            var refreshes = 0
+            var refresher: ScheduledFuture<*>? = null
+            refresher =
+                bg.scheduleWithFixedDelay({
+                    val p = parts.value
+                    val done = p != null && runCatching { p.identity.refresh(p.pid) }.getOrDefault(false)
+                    if (done || ++refreshes >= 30) refresher?.cancel(false)
+                }, 1, 2, TimeUnit.SECONDS)
 
             if (Build.VERSION.SDK_INT < 30) {
                 val watchdog =
@@ -152,6 +247,7 @@ class ObsInitProvider : ContentProvider() {
                         foreground = { resumed > 0 },
                         debugger = { Debug.isDebuggerConnected() },
                     ) {
+                        val p = parts.value ?: return@AnrWatchdog
                         val trace = Looper.getMainLooper().thread.stackTrace
                         Obs.capture(
                             Event(
@@ -159,11 +255,14 @@ class ObsInitProvider : ContentProvider() {
                                 type = "anr",
                                 timestamp = Time.iso(System.currentTimeMillis()),
                                 level = "error",
-                                identity = identity.resolve(pid),
+                                identity = p.identity.resolve(p.pid),
                                 exception = ExceptionInfo("ANR", "Main thread blocked for 5 s", "anr", handled = false),
                                 threads = listOf(ThreadInfo("1", "main", true, CrashHandler.frames(trace))),
-                                breadcrumbs = core.breadcrumbs.snapshot().takeIf { it.isNotEmpty() },
-                                device = device,
+                                breadcrumbs =
+                                    p.core.breadcrumbs
+                                        .snapshot()
+                                        .takeIf { it.isNotEmpty() },
+                                device = p.device,
                             ),
                         )
                     }

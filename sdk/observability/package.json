@@ -13,7 +13,8 @@
     "ios/Core",
     "ios/RN",
     "app.plugin.js",
-    "OtaObservability.podspec"
+    "OtaObservability.podspec",
+    "react-native.config.js"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

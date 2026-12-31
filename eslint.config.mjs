@@ -26,7 +26,7 @@ export default tseslint.config(
   },
   {
     // Expo loads config plugins with require(): CommonJS.
-    files: ['sdk/observability/app.plugin.js'],
+    files: ['sdk/observability/app.plugin.js', 'sdk/observability/react-native.config.js'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: { require: 'readonly', module: 'writable', process: 'readonly' },

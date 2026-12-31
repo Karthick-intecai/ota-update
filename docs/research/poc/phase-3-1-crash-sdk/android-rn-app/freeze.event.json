@@ -1,0 +1,1 @@
+{"eventId": "d83531bd-8e6c-46dc-ac65-cfc60de87962", "type": "anr", "level": "error", "timestamp": "2026-12-31T03:53:44.179Z", "platform": "android", "nativeVersion": "1.0", "nativeBuild": "1", "updateId": "embedded", "message": "", "exceptionType": "ANR", "exceptionValue": "user request after error", "mechanism": "anr"}

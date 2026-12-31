@@ -34,6 +34,8 @@ export interface EventView {
   message: string;
   exceptionType: string;
   exceptionValue: string;
+  /** How it was caught: jvm, ndk, anr, signal, mach, nsexception, cpp, js, js_promise, hang. */
+  mechanism: string;
 }
 
 /** An app's recent crash and error events, newest first (Phase 3.1 goal 13). Every role reads. */
@@ -76,6 +78,7 @@ export class EventsController {
         message: r.message,
         exceptionType: r.exceptionType,
         exceptionValue: r.exceptionValue,
+        mechanism: r.mechanism,
       })),
       nextBefore: rows.length > limit ? page[page.length - 1]!.timestamp : null,
     };

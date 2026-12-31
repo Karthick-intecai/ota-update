@@ -1,0 +1,1 @@
+{"eventId": "d79a4b02-bac6-40e2-ade3-5e22844caa9e", "type": "crash", "level": "fatal", "timestamp": "2026-12-31T07:41:52.795Z", "platform": "android", "nativeVersion": "1.0.0", "nativeBuild": "1", "updateId": "embedded", "message": "", "exceptionType": "java.lang.RuntimeException", "exceptionValue": "OTA crash test (native)", "mechanism": "jvm"}

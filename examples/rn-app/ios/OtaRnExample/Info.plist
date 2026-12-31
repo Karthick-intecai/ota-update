@@ -36,6 +36,10 @@
 	<string>$(OTA_RUNTIME_VERSION)</string>
 	<key>OTAPublicKey</key>
 	<string>$(OTA_PUBLIC_KEY)</string>
+	<key>OTAIngestKey</key>
+	<string>$(OTA_INGEST_KEY)</string>
+	<key>OTAObsTestHooks</key>
+	<string>$(OTA_OBS_TEST_HOOKS)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 	  <!-- POC 2 only: the local test server is plain HTTP on a LAN IP. Not for a shipped app. -->

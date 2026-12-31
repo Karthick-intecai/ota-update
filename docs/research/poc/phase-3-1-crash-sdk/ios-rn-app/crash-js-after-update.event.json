@@ -1,0 +1,1 @@
+{"eventId": "9adbbe22-b29c-440b-9a6e-7a87ed1cc5c5", "type": "error", "level": "fatal", "timestamp": "2026-12-31T09:07:10.000Z", "platform": "ios", "nativeVersion": "1.0", "nativeBuild": "1", "updateId": "2aaa482c-665d-44d4-92f3-20014ee4ab7b", "message": "", "exceptionType": "Error", "exceptionValue": "OTA crash test (JS)", "mechanism": "js"}

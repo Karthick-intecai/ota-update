@@ -1,0 +1,7 @@
+case,result,type,mechanism,nativeVersion,updateId,detail
+crash-js,PASS,error,js,1.0,embedded,ok
+reject-js,PASS,error,js_promise,1.0,embedded,ok
+crash-native,PASS,crash,signal,1.0,embedded,ok
+freeze,PASS,hang,hang,1.0,embedded,ok
+crash-js-after-update,PASS,error,js,1.0,2aaa482c-665d-44d4-92f3-20014ee4ab7b,ok
+startup,PASS,,,,,median cpuMs=0.2 (mainMs=0.21) over 10 launches

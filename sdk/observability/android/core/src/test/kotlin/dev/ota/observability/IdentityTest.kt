@@ -94,4 +94,28 @@ class IdentityTest {
         val b = identity().resolve(2).installId
         assertEquals(a, b)
     }
+
+    /** The engine writes its launch file after crash reporting started (it chooses the bundle later). */
+    @Test fun launchRecordIsRefreshedWhenTheEngineWritesLater() {
+        val id = identity()
+        id.startLaunch(7)
+        assertEquals(false, id.refresh(7))
+        engineFile(7, "rel-1")
+        assertEquals(true, id.refresh(7))
+        val later = identity().forPid(7)
+        assertEquals("rel-1", later.updateId)
+        assertEquals("native", later.identitySource)
+        assertEquals(false, id.refresh(7))
+    }
+
+    /** A process that died before its record was refreshed: the engine file still names it. */
+    @Test fun forPidFallsBackToTheEngineFileOfThatPid() {
+        identity().startLaunch(7)
+        engineFile(7, "rel-1")
+        val dead = identity().forPid(7)
+        assertEquals("rel-1", dead.updateId)
+        assertEquals("native", dead.identitySource)
+        engineFile(8, "rel-2")
+        assertNull(identity().forPid(7).updateId)
+    }
 }

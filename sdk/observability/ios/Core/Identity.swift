@@ -81,10 +81,31 @@ public final class Identity {
     }
 
     /// The identity process `pid` recorded (an earlier launch), or `unknown`.
+    private func record(_ pid: Int32) -> EventIdentity? {
+        guard let data = try? Data(contentsOf: launches.appendingPathComponent("\(pid).json")) else { return nil }
+        return try? JSONDecoder().decode(EventIdentity.self, from: data)
+    }
+
+    /// Rewrites `pid`'s launch record once the engine's launch file names it (the engine writes it
+    /// after crash reporting started). True when the record changed.
+    public func refresh(pid: Int32) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if record(pid)?.identitySource == "native" { return false }
+        let current = resolveLocked(pid)
+        guard current.identitySource == "native" else { return false }
+        writeRecord(pid, current)
+        return true
+    }
+
+    /// The identity recorded by process `pid` (an earlier launch). A record from before the engine
+    /// named the launch falls back to the engine's file when that still names `pid`; else `unknown`.
     public func forPid(_ pid: Int32) -> EventIdentity {
         lock.lock(); defer { lock.unlock() }
-        guard let data = try? Data(contentsOf: launches.appendingPathComponent("\(pid).json")),
-              let r = try? JSONDecoder().decode(EventIdentity.self, from: data) else { return make(nil, nil, nil, "unknown") }
+        let r = record(pid)
+        if r == nil || !["native", "js"].contains(r!.identitySource), let e = engine(), e.pid == pid {
+            return make(e.updateId, e.runtimeVersion, e.channel, "native")
+        }
+        guard let r else { return make(nil, nil, nil, "unknown") }
         return make(r.updateId, r.runtimeVersion, r.channel, r.identitySource)
     }
 
