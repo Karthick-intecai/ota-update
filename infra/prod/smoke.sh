@@ -2,7 +2,8 @@
 # Checks a running production stack from outside, through Caddy, by host name.
 # Usage: infra/prod/smoke.sh   (reads OTA_DOMAIN / OTA_HTTP_PORT from .env.prod)
 set -uo pipefail
-. "$(dirname "$0")/lib.sh"
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/lib.sh"
 D=${OTA_DOMAIN:-ota.localhost}; PORT=${OTA_HTTP_PORT:-8080}
 fail=0
 ok() { echo "✓ $1"; }
@@ -29,8 +30,9 @@ ingest() { # ingest <key> <envelope file> → HTTP status
     -H "x-ota-ingest-key: $1" -H 'content-type: application/json' --data-binary "@$2" "http://api.$D:$PORT/i/v1/envelope"
 }
 envelope=$(mktemp); trap 'rm -f "$envelope"' EXIT
-python3 - "$(dirname "$0")/../../sdk/test-vectors/observability/js-error.json" "$envelope" \
-  "${OTA_SMOKE_APP_ID:-app_smokesmokesmokesmokesmoke}" "${OTA_SMOKE_PLATFORM:-android}" <<'PY'
+# A missing or broken sample fails here, not as a confusing 400 below.
+python3 - "$HERE/../../sdk/test-vectors/observability/js-error.json" "$envelope" \
+  "${OTA_SMOKE_APP_ID:-app_smokesmokesmokesmokesmoke}" "${OTA_SMOKE_PLATFORM:-android}" <<'PY' || bad "crash test envelope not built"
 import datetime, json, sys, uuid
 src, out, app_id, platform = sys.argv[1:]
 env = json.load(open(src))
