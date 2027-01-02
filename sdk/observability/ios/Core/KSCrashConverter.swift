@@ -3,7 +3,8 @@ import Foundation
 /// Turns a KSCrash report (its JSON dictionary) into our `crash` event: mechanism from the error
 /// type, threads with raw addresses (crashed thread first), images with UUID and load address, and
 /// the identity the crashed process stored in KSCrash user info (`otaIdentity`). Returns nil for a
-/// report that isn't ours to send (React Native's copy of a JS fatal already reported, `otaJsFatal`).
+/// report that isn't ours to send (React Native's or expo-updates' copy of a JS fatal already reported,
+/// `otaJsFatal`).
 public enum KSCrashConverter {
     static func hex(_ n: Any?) -> String? {
         guard let v = (n as? NSNumber)?.uint64Value else { return nil }
@@ -24,6 +25,14 @@ public enum KSCrashConverter {
         return Time.iso(Time.nowMs())
     }
 
+    /// The crashing thread's symbol names.
+    private static func crashedStack(_ crash: [String: Any]) -> [String] {
+        let threads = crash["threads"] as? [[String: Any]] ?? []
+        guard let t = threads.first(where: { $0["crashed"] as? Bool ?? false }) else { return [] }
+        let contents = (t["backtrace"] as? [String: Any])?["contents"] as? [[String: Any]] ?? []
+        return contents.compactMap { $0["symbol_name"] as? String }
+    }
+
     public static func convert(_ report: [String: Any], fallback: EventIdentity) -> Event? {
         guard let crash = report["crash"] as? [String: Any], let error = crash["error"] as? [String: Any] else { return nil }
         let system = report["system"] as? [String: Any] ?? [:]
@@ -35,6 +44,11 @@ public enum KSCrashConverter {
         // reported in this process (it set otaJsFatal): a duplicate.
         if kind == "nsexception", user["otaJsFatal"] != nil,
            ((error["nsexception"] as? [String: Any])?["name"] as? String)?.hasPrefix("RCTFatalException") == true {
+            return nil
+        }
+        // expo-updates' native copy of the same JS fatal: in release builds it takes the error over and
+        // re-raises it from EXUpdates.ErrorRecovery.crash (KSCrash may see it as a Mach exception).
+        if user["otaJsFatal"] != nil, crashedStack(crash).contains(where: { $0.contains("EXUpdates") && $0.contains("ErrorRecovery") }) {
             return nil
         }
         let signal = error["signal"] as? [String: Any]

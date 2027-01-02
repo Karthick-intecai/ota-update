@@ -90,6 +90,35 @@ final class EventTests: XCTestCase {
         XCTAssertNil(KSCrashConverter.convert(rctFatal(jsFatal: true), fallback: identity("ios", "7", nil, "unknown")))
     }
 
+    /// expo-updates takes over a fatal JS error in release builds and re-raises it natively
+    /// (EXUpdates.ErrorRecovery.crash); KSCrash sees a Mach exception (seen live on iOS 26).
+    private func expoRecoveryCrash(jsFatal: Bool) -> [String: Any] {
+        var r = Vectors.json("kscrash-report.json")
+        var crash = r["crash"] as! [String: Any]
+        crash["error"] = ["type": "mach", "address": 0,
+                          "mach": ["exception_name": "EXC_BAD_ACCESS"], "signal": ["name": "SIGBUS"]]
+        let frames: [[String: Any]] = [
+            ["symbol_name": "objc_exception_throw", "object_name": "libobjc.A.dylib", "instruction_addr": 1],
+            ["symbol_name": "$s9EXUpdates13ErrorRecoveryC5crash33_EDF45DADDB2C0AC2B194FDFF38246182LLyyF",
+             "object_name": "otatestexpo", "instruction_addr": 2],
+        ]
+        crash["threads"] = [["index": 9, "crashed": true, "backtrace": ["contents": frames]]]
+        r["crash"] = crash
+        var user = r["user"] as? [String: Any] ?? [:]
+        if jsFatal { user["otaJsFatal"] = "1" }
+        r["user"] = user
+        return r
+    }
+
+    func testExpoUpdatesCopyOfAReportedJsFatalIsDropped() {
+        XCTAssertNil(KSCrashConverter.convert(expoRecoveryCrash(jsFatal: true), fallback: identity("ios", "7", nil, "unknown")))
+    }
+
+    func testExpoUpdatesCrashWithoutAReportedJsFatalIsKept() throws {
+        let e = try XCTUnwrap(KSCrashConverter.convert(expoRecoveryCrash(jsFatal: false), fallback: identity("ios", "7", nil, "unknown")))
+        XCTAssertEqual(e.exception?.mechanism, "mach")
+    }
+
     func testRCTFatalWithoutAReportedJsFatalIsKept() throws {
         let e = try XCTUnwrap(KSCrashConverter.convert(rctFatal(jsFatal: false), fallback: identity("ios", "7", nil, "unknown")))
         XCTAssertEqual(e.exception?.mechanism, "nsexception")
