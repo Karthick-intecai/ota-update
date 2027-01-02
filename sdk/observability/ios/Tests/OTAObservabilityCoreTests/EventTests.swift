@@ -114,6 +114,39 @@ final class EventTests: XCTestCase {
         XCTAssertNil(KSCrashConverter.convert(expoRecoveryCrash(jsFatal: true), fallback: identity("ios", "7", nil, "unknown")))
     }
 
+    /// React Native itself re-throws the fatal from a TurboModule call (seen live on iOS 26, bare
+    /// React Native 0.89): again a Mach exception while an Objective-C exception unwinds.
+    private func turboModuleRethrow(jsFatal: Bool) -> [String: Any] {
+        var r = expoRecoveryCrash(jsFatal: jsFatal)
+        var crash = r["crash"] as! [String: Any]
+        let frames: [[String: Any]] = [
+            ["symbol_name": "__cxa_rethrow", "object_name": "libc++abi.dylib", "instruction_addr": 1],
+            ["symbol_name": "objc_exception_rethrow", "object_name": "libobjc.A.dylib", "instruction_addr": 2],
+            ["symbol_name": "_ZN8facebook5react15ObjCTurboModule27performVoidMethodInvocationE", "object_name": "React", "instruction_addr": 3],
+        ]
+        crash["threads"] = [["index": 9, "crashed": true, "backtrace": ["contents": frames]]]
+        r["crash"] = crash
+        return r
+    }
+
+    func testReactNativeRethrowOfAReportedJsFatalIsDropped() {
+        XCTAssertNil(KSCrashConverter.convert(turboModuleRethrow(jsFatal: true), fallback: identity("ios", "7", nil, "unknown")))
+    }
+
+    func testReactNativeRethrowWithoutAReportedJsFatalIsKept() throws {
+        XCTAssertNotNil(KSCrashConverter.convert(turboModuleRethrow(jsFatal: false), fallback: identity("ios", "7", nil, "unknown")))
+    }
+
+    /// A native crash that isn't an Objective-C exception is real, even after a JS fatal.
+    func testOtherNativeCrashAfterAJsFatalIsKept() throws {
+        var r = turboModuleRethrow(jsFatal: true)
+        var crash = r["crash"] as! [String: Any]
+        crash["threads"] = [["index": 0, "crashed": true, "backtrace": ["contents": [
+            ["symbol_name": "memcpy", "object_name": "libsystem_platform.dylib", "instruction_addr": 1]]]]]
+        r["crash"] = crash
+        XCTAssertNotNil(KSCrashConverter.convert(r, fallback: identity("ios", "7", nil, "unknown")))
+    }
+
     func testExpoUpdatesCrashWithoutAReportedJsFatalIsKept() throws {
         let e = try XCTUnwrap(KSCrashConverter.convert(expoRecoveryCrash(jsFatal: false), fallback: identity("ios", "7", nil, "unknown")))
         XCTAssertEqual(e.exception?.mechanism, "mach")

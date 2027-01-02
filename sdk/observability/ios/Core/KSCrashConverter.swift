@@ -46,9 +46,11 @@ public enum KSCrashConverter {
            ((error["nsexception"] as? [String: Any])?["name"] as? String)?.hasPrefix("RCTFatalException") == true {
             return nil
         }
-        // expo-updates' native copy of the same JS fatal: in release builds it takes the error over and
-        // re-raises it from EXUpdates.ErrorRecovery.crash (KSCrash may see it as a Mach exception).
-        if user["otaJsFatal"] != nil, crashedStack(crash).contains(where: { $0.contains("EXUpdates") && $0.contains("ErrorRecovery") }) {
+        // Other native copies of the same JS fatal: React Native re-throws it from a TurboModule call, and
+        // expo-updates re-raises it from EXUpdates.ErrorRecovery.crash. KSCrash may record either as a Mach
+        // exception; both show an Objective-C exception being thrown on the crashing thread.
+        let objcThrow: Set<String> = ["objc_exception_throw", "objc_exception_rethrow"]
+        if user["otaJsFatal"] != nil, crashedStack(crash).contains(where: { objcThrow.contains($0) }) {
             return nil
         }
         let signal = error["signal"] as? [String: Any]
