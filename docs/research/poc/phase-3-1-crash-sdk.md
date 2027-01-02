@@ -127,3 +127,32 @@ against the VM after redeploying the branch. Sessions read straight from ClickHo
   thread, while Android was still preparing the app's code; later launches are back to ~2 ms.
 - The emulator's first boot had a crashing Android system process (no settings service, no DNS);
   a cold boot fixed it. Not related to the apps.
+
+### iOS live test (2027-01-02)
+
+**Expo (SDK 58, iOS 26 simulator, release build, reporting to the VM).** A simulator button can't be
+tapped from the command line, so the test app throws the same test error 3 s after a launch with
+`-otaCrashTest 1` (read through React Native's `Settings`, iOS only).
+
+| Step | Result |
+|---|---|
+| Open 45 s, switch to Settings 40 s, come back | session `ok`, 49 s |
+| Launch with the crash flag | session `crashed`; the JS report arrives (`platform: ios`, `mechanism: js`) |
+| Reopen | new `ok` session |
+| Crash package start-up | 0.88 ms main thread |
+
+- **Found and fixed: every Expo JS fatal was stored twice on iOS.** expo-updates takes a fatal JS error
+  over in release builds and re-raises it from `EXUpdates.ErrorRecovery.crash`. KSCrash recorded that
+  as a second, native crash (`EXC_BAD_ACCESS`, "SIGBUS at 0x0"). It is now dropped like React Native's
+  `RCTFatalException` when the JS handler already reported the error; after the fix, one report per crash.
+- The session opened right after a crash starts without an update id (the identity arrives from JS a
+  moment later). Minor; left for release health (Phase 3.4).
+
+**Bare React Native (0.89.1): not run.** This app uses React Native's new Swift Package Manager mode,
+and neither `@ota/react-native` nor `@ota/observability` can be linked there: each mixes Swift and
+Objective-C in one target, which SPM refuses. Switching the app to CocoaPods exposed a worse problem:
+the engine's pod depends on `OTASDK` by name and the npm package doesn't ship our copy, so CocoaPods
+installed an **unrelated public pod called `OTASDK`** (a BLE SDK from another GitHub account). No code
+from it ran (no install scripts; the install failed before anything was built) and it was deleted. The
+example apps never showed this because they add our `OTASDK` from a local path. Both problems come from
+how the Phase 2 engine is packaged and must be fixed before the SDKs are published.
