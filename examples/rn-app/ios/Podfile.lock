@@ -64,7 +64,6 @@ PODS:
     - Yoga
   - OtaReactNative (0.0.0):
     - hermes-engine
-    - OTASDK
     - RCTRequired
     - RCTTypeSafety
     - React-bridging
@@ -87,7 +86,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - OTASDK (0.0.0)
   - RCT-Folly (2024.11.18.00):
     - RCT-Folly/Default (= 2024.11.18.00)
     - ReactNativeDependencies
@@ -2156,7 +2154,6 @@ DEPENDENCIES:
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - "OtaObservability (from `../node_modules/@ota/observability`)"
   - "OtaReactNative (from `../node_modules/@ota/react-native`)"
-  - OTASDK (from `../../../sdk/ios`)
   - RCT-Folly (from `build/rndeps-facades/RCT-Folly`)
   - RCTDeprecation (from `build/rncore-facades/RCTDeprecation`)
   - RCTRequired (from `build/rncore-facades/RCTRequired`)
@@ -2263,8 +2260,6 @@ EXTERNAL SOURCES:
     :path: "../node_modules/@ota/observability"
   OtaReactNative:
     :path: "../node_modules/@ota/react-native"
-  OTASDK:
-    :path: "../../../sdk/ios"
   RCT-Folly:
     :path: build/rndeps-facades/RCT-Folly
   RCTDeprecation:
@@ -2436,8 +2431,7 @@ SPEC CHECKSUMS:
   hermes-engine: bd090efcd7c254d09b0ab6c74b409b0239277d4d
   KSCrash: 3d82c59c40186374d1ec646153af60c8628980ba
   OtaObservability: c0162881df2b12296a52ea73c6206adb4f246786
-  OtaReactNative: 163b93be398a640668c1408b245cea1ffd30b0d5
-  OTASDK: 20100cd07d3671489c719575e441335c2ff8853d
+  OtaReactNative: 038d4b28d5fc582b4c9e982e17cc6019811818ce
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
   RCTDeprecation: 962d9c091b971b897a2fce6952a0f2402ee2f7ec
   RCTRequired: b470ddbc0b75c79c51a66393569c09c67d43a1b9
@@ -2519,6 +2513,6 @@ SPEC CHECKSUMS:
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
-PODFILE CHECKSUM: c266b475b2eed17b79925246b674cfa3837d203b
+PODFILE CHECKSUM: 84b6203d2642a7043c43596db6da70a2cff875f5
 
 COCOAPODS: 1.16.2

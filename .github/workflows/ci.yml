@@ -68,6 +68,8 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - run: pnpm install --frozen-lockfile
+      - name: Copy the OTA engine into @ota/react-native
+        run: pnpm --filter @ota/react-native run vendor-engine
       - name: Android SDK tests + ktlint (OTA engine and crash core)
         working-directory: sdk/android
         run: ./gradlew test ktlintCheck
@@ -87,6 +89,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Copy the OTA engine into @ota/react-native
+        run: pnpm --filter @ota/react-native run vendor-engine
       - name: Swift SDK tests
         working-directory: sdk/ios
         run: swift test

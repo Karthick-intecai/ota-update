@@ -1,7 +1,7 @@
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
-import OTASDK
+import OtaReactNative
 import UIKit
 
 class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate {
