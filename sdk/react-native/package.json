@@ -14,7 +14,9 @@
     "android/build.gradle",
     "android/src",
     "android/engine",
-    "OtaReactNative.podspec"
+    "OtaReactNative.podspec",
+    "/Package.swift",
+    "/react-native-spm-prefix.h"
   ],
   "scripts": {
     "build": "node scripts/vendor-engine.mjs && tsc -p tsconfig.build.json",

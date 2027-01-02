@@ -4,8 +4,20 @@
 
 #if __has_include(<OtaReactNative/OtaReactNative-Swift.h>)
 #import <OtaReactNative/OtaReactNative-Swift.h>
-#else
+#elif __has_include("OtaReactNative-Swift.h")
 #import "OtaReactNative-Swift.h"
+#else
+// Swift Package Manager builds the Swift bridge as its own target (see Package.swift), whose generated
+// header isn't visible here. OtaBridge is exported to Objective-C under this fixed name, so declaring
+// its interface is enough; test/pack.test.ts keeps this list in step with OtaBridge.swift.
+@interface OtaBridge : NSObject
++ (void)markHealthy;
++ (BOOL)recordLaunchFailure;
++ (nullable NSString *)currentUpdateId;
++ (void)checkForUpdate:(void (^_Nonnull)(NSString *_Nonnull))completion;
++ (void)bundleStarted;
++ (void)log:(NSString *_Nonnull)message;
+@end
 #endif
 
 @interface OtaModule : NSObject <NativeOtaSpec>

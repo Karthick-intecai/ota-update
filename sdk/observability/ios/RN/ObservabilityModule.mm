@@ -4,8 +4,23 @@
 
 #if __has_include(<OtaObservability/OtaObservability-Swift.h>)
 #import <OtaObservability/OtaObservability-Swift.h>
-#else
+#elif __has_include("OtaObservability-Swift.h")
 #import "OtaObservability-Swift.h"
+#else
+// Swift Package Manager builds the Swift bridge as its own target (see Package.swift), whose generated
+// header isn't visible here. ObservabilityBridge is exported to Objective-C under this fixed name, so
+// declaring its interface is enough; test/pack.test.ts keeps this list in step with the Swift file.
+@interface ObservabilityBridge : NSObject
++ (void)start;
++ (void)captureEvent:(NSString *_Nonnull)json;
++ (void)setIdentity:(NSString *_Nonnull)json;
++ (void)addBreadcrumb:(NSString *_Nonnull)json;
++ (BOOL)writeFatalSync:(NSString *_Nonnull)json;
++ (nullable NSString *)testAction;
++ (void)crashForTest;
++ (void)freezeForTest:(double)ms;
++ (void)flush:(void (^_Nonnull)(void))completion;
+@end
 #endif
 
 @interface ObservabilityModule : NSObject <NativeObservabilitySpec>
