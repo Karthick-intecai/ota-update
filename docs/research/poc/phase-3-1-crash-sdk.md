@@ -148,11 +148,27 @@ tapped from the command line, so the test app throws the same test error 3 s aft
 - The session opened right after a crash starts without an update id (the identity arrives from JS a
   moment later). Minor; left for release health (Phase 3.4).
 
-**Bare React Native (0.89.1): not run.** This app uses React Native's new Swift Package Manager mode,
-and neither `@ota/react-native` nor `@ota/observability` can be linked there: each mixes Swift and
-Objective-C in one target, which SPM refuses. Switching the app to CocoaPods exposed a worse problem:
-the engine's pod depends on `OTASDK` by name and the npm package doesn't ship our copy, so CocoaPods
-installed an **unrelated public pod called `OTASDK`** (a BLE SDK from another GitHub account). No code
-from it ran (no install scripts; the install failed before anything was built) and it was deleted. The
-example apps never showed this because they add our `OTASDK` from a local path. Both problems come from
-how the Phase 2 engine is packaged and must be fixed before the SDKs are published.
+**Bare React Native (0.89.1, iOS 26 simulator, release build, reporting to the VM).**
+
+| Step | Result |
+|---|---|
+| Open 45 s, switch to Settings 40 s, come back | session `ok`, 49 s |
+| Launch with the crash flag | session `crashed`; the JS report arrives |
+| Reopen | new `ok` session |
+| Crash package start-up | 1.78 ms main thread |
+
+- **Found and fixed: every JS fatal was also stored as a native crash here too.** React Native re-throws the
+  error from `ObjCTurboModule`, a different route from expo-updates, so the first fix missed it. The filter
+  now drops any crash whose crashing thread throws an Objective-C exception after the JS handler reported a
+  fatal; this covers both routes. Other native crashes are kept (unit test). Re-tested live: one report.
+- Reports wait for the next launch; they reached the VM about 2 minutes after the crash.
+
+**How the bare React Native app was built, and the packaging problems found on the way.** This app was
+created in React Native's new Swift Package Manager mode, and neither `@ota/react-native` nor
+`@ota/observability` can be linked there: each mixes Swift and Objective-C in one target, which SPM refuses.
+Switching the app to CocoaPods exposed a worse problem: the engine's pod depends on `OTASDK` by name and the
+npm package doesn't ship our copy, so CocoaPods installed an **unrelated public pod called `OTASDK`** (a BLE
+SDK from another GitHub account). No code from it ran (no install scripts; the install failed before
+anything was built) and it was deleted. The test then used CocoaPods with `OTASDK` pointed at our copy in
+the repo, as the example apps do. Both problems come from how the Phase 2 engine is packaged and must be
+fixed before the SDKs are published.
