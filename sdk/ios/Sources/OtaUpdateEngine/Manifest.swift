@@ -34,7 +34,9 @@ public struct Manifest: Equatable {
     /// One part of a file path. React Native's iOS asset paths hold `@` (scoped npm packages and
     /// `@2x`/`@3x` images), spaces and `+`, so any character is allowed except what could leave the
     /// update's folder or confuse the file system: empty, `.` and `..` parts, backslashes and control
-    /// characters (the server's rule, plus control characters).
+    /// characters (the server's rule, plus control characters). Callers split paths on Unicode
+    /// scalars, not Characters: a "/" followed by a combining mark is one Character, so a Character
+    /// split would hide "../" inside one part.
     private static func isSafePathPart(_ s: String) -> Bool {
         !s.isEmpty && s != "." && s != ".."
             && !s.unicodeScalars.contains { $0 == "\\" || $0.value < 0x20 || $0.value == 0x7F }
@@ -52,7 +54,8 @@ public struct Manifest: Equatable {
         func file(_ any: Any?) throws -> ManifestFile {
             guard let f = any as? [String: Any] else { throw ParseError(reason: "bad file") }
             let path = try str(f, "path")
-            guard path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy({ isSafePathPart(String($0)) })
+            guard path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false)
+                .allSatisfy({ isSafePathPart(String(String.UnicodeScalarView($0))) })
             else { throw ParseError(reason: "unsafe path \(path)") }
             let sha = try str(f, "sha256").lowercased()
             guard sha.count == 64, sha.allSatisfy({ $0.isHexDigit }) else { throw ParseError(reason: "bad sha256") }
