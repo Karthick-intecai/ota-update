@@ -106,3 +106,24 @@ What the live test showed:
   stored as fatal.
 - The Cloudflare tunnel dropped all four connections once for a few seconds (`no recent network
   activity`) and reconnected by itself; phones retry, so nothing was lost.
+
+### Re-test after the review fixes (2027-01-02)
+
+Same two apps and emulator, rebuilt with the fixed package (installed from a fresh `npm pack`),
+against the VM after redeploying the branch. Sessions read straight from ClickHouse:
+
+| App | Open 45 s, background 40 s | Crash (JS fatal) | Reopen after the crash |
+|---|---|---|---|
+| Bare React Native (update `33dc141e`) | `ok`, 44 s | `crashed`, report stored with the update id | new `ok` session |
+| Expo (embedded bundle) | `ok`, 29 s | `crashed`, report stored | new `ok` session |
+
+- Before the fix, every launch produced a 0-length `abnormal` session and no crash ever showed as
+  `crashed`. Now `abnormal` appears only where it should: a session left open by a process that was
+  killed without a crash report (an old pre-fix session, and one `am force-stop` in this run).
+- The Expo app launched its new embedded bundle, not the older OTA update it had: expo-updates
+  prefers an embedded bundle newer than the stored update, as expected after a new store build.
+- Crash package start-up on normal cold starts: 2.2–2.4 ms (Expo), 1.8–2.4 ms (bare React Native),
+  one 7.4 ms run while the Mac was loaded. The first launch after installing took 254 ms of main
+  thread, while Android was still preparing the app's code; later launches are back to ~2 ms.
+- The emulator's first boot had a crashing Android system process (no settings service, no DNS);
+  a cold boot fixed it. Not related to the apps.
