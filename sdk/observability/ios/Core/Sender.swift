@@ -30,24 +30,40 @@ public final class URLSessionIngestHTTP: IngestHTTP {
     }
 }
 
-/// Sends queued reports as gzip envelopes of up to 100: 200 removes, 400/413 drops, 401 stops for
-/// this launch, 429/503 waits Retry-After, other failures back off from 30 s doubling to 1 h.
+/// Sends queued reports as gzip envelopes of up to 100 reports and about 900 KB: 200 removes, 413
+/// halves the next batch (one report alone that is too large is dropped), 400 drops the batch (a
+/// malformed envelope; the server drops a bad report on its own), 401 stops for this launch, 429/503 waits Retry-After, other failures back off from 30 s doubling to 1 h.
 public final class Sender {
     private let config: ObsConfig, queue: DiskQueue, http: IngestHTTP, now: () -> Int64
     public private(set) var stopped = false
     public private(set) var nextAttemptAt: Int64 = 0
     private var backoffMs: Int64 = 0
+    private var maxBatch = 100
+    /// Raw JSON per envelope; gzip keeps it well under the server's 1 MB as sent.
+    static let maxBatchChars = 900_000
     private let lock = NSLock()
 
     public init(config: ObsConfig, queue: DiskQueue, http: IngestHTTP = URLSessionIngestHTTP(), now: @escaping () -> Int64 = Time.nowMs) {
         self.config = config; self.queue = queue; self.http = http; self.now = now
     }
 
+    /// The oldest reports that fit in one envelope (always at least one).
+    private func byBytes(_ entries: [DiskQueue.Entry]) -> [DiskQueue.Entry] {
+        var total = 0
+        var out: [DiskQueue.Entry] = []
+        for e in entries {
+            total += e.json.utf8.count
+            if total > Sender.maxBatchChars && !out.isEmpty { break }
+            out.append(e)
+        }
+        return out
+    }
+
     @discardableResult
     public func flush() -> Bool {
         lock.lock(); defer { lock.unlock() }
         if stopped || now() < nextAttemptAt { return false }
-        let batch = queue.batch(max: 100)
+        let batch = byBytes(queue.batch(max: maxBatch))
         if batch.isEmpty { return false }
         let events = batch.compactMap { (try? JSONSerialization.jsonObject(with: Data($0.json.utf8))) }
         let envelope: [String: Any] = ["sdk": ["name": "ota-observability", "version": "0.0.0"], "sentAt": Time.iso(now()), "events": events]
@@ -61,8 +77,9 @@ public final class Sender {
             backOff(); return false
         }
         switch res.code {
-        case 200..<300: queue.remove(batch); backoffMs = 0; return true
-        case 400, 413: queue.remove(batch)
+        case 200..<300: queue.remove(batch); backoffMs = 0; maxBatch = min(100, maxBatch * 2); return true
+        case 413: if batch.count > 1 { maxBatch = batch.count / 2 } else { queue.remove(batch) }
+        case 400: queue.remove(batch)
         case 401: stopped = true
         case 429, 503: nextAttemptAt = now() + (Int64(res.headers["retry-after"]?.trimmingCharacters(in: .whitespaces) ?? "") ?? 60) * 1000
         default: backOff()

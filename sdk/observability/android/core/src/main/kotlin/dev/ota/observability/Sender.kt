@@ -51,8 +51,9 @@ class UrlConnectionIngestHttp : IngestHttp {
 }
 
 /**
- * Sends queued reports as gzip envelopes of up to 100. 200 removes them; 400/413 drops them (they
- * would never be accepted); 401 stops sending until the next launch (a wrong or regenerated key);
+ * Sends queued reports as gzip envelopes of up to 100 reports and about 900 KB. 200 removes them;
+ * 413 halves the next batch (one report alone that is too large is dropped); 400 drops the batch
+ * (the envelope itself is malformed: the server drops a bad report on its own, not the batch); 401 stops sending until the next launch (a wrong or regenerated key);
  * 429/503 waits `Retry-After`; other failures back off from 30 s, doubling to 1 h.
  */
 class Sender(
@@ -69,12 +70,22 @@ class Sender(
         private set
 
     private var backoffMs = 0L
+    private var maxBatch = 100
+
+    /** The oldest reports that fit in one envelope (always at least one). */
+    private fun byBytes(entries: List<DiskQueue.Entry>): List<DiskQueue.Entry> {
+        var total = 0
+        return entries.takeWhile { e ->
+            total += e.json.length
+            total <= MAX_BATCH_CHARS || e === entries.first()
+        }
+    }
 
     /** Sends one batch if allowed now. Never throws. Returns true when a batch was accepted. */
     @Synchronized
     fun flush(): Boolean {
         if (stopped || now() < nextAttemptAt) return false
-        val batch = queue.batch(100)
+        val batch = byBytes(queue.batch(maxBatch))
         if (batch.isEmpty()) return false
         val events = JSONArray()
         batch.forEach { e -> runCatching { events.put(JSONObject(e.json)) } }
@@ -103,9 +114,11 @@ class Sender(
             in 200..299 -> {
                 queue.remove(batch)
                 backoffMs = 0
+                maxBatch = minOf(100, maxBatch * 2)
                 return true
             }
-            400, 413 -> queue.remove(batch)
+            413 -> if (batch.size > 1) maxBatch = batch.size / 2 else queue.remove(batch)
+            400 -> queue.remove(batch)
             401 -> stopped = true
             429, 503 -> nextAttemptAt = now() + (res.headers["retry-after"]?.trim()?.toLongOrNull() ?: 60L) * 1000
             else -> backOff()
@@ -118,3 +131,6 @@ class Sender(
         nextAttemptAt = now() + backoffMs
     }
 }
+
+/** Raw JSON per envelope; gzip keeps it well under the server's 1 MB as sent. */
+private const val MAX_BATCH_CHARS = 900_000

@@ -57,12 +57,18 @@ export class IngestController {
         throw unauthorized();
       }
     }
-    limit(this.limiters.ingestPerInstall, `${app.appId}\n${events[0]!.identity.installId}`, reply);
+    if (events.length === 0) return { accepted: 0, dropped: parsed.invalid };
+    // Every install id counts: a random id first can't hide the real ones behind it.
+    for (const installId of new Set(events.map((e) => e.identity.installId))) {
+      limit(this.limiters.ingestPerInstall, `${app.appId}\n${installId}`, reply);
+    }
 
     const receivedAt = new Date().toISOString();
+    const fixTime = timeCorrector(parsed.envelope.sentAt, receivedAt);
+    let bytes = 0;
     const eventRows: EventRow[] = [];
     const sessionRows: SessionRow[] = [];
-    let dropped = 0;
+    let dropped = parsed.invalid;
     for (const raw of events) {
       const e = scrubEvent(raw);
       const payload = JSON.stringify(e);
@@ -70,17 +76,18 @@ export class IngestController {
         dropped++;
         continue;
       }
+      bytes += Buffer.byteLength(payload);
       const identity = toIdentity(app, e, receivedAt);
       if (e.type === 'session') {
         const s = e.session!;
-        sessionRows.push({ ...identity, ...s });
+        sessionRows.push({ ...identity, ...s, startedAt: fixTime(s.startedAt) });
       } else {
         eventRows.push({
           ...identity,
           eventId: e.eventId,
           type: e.type,
           level: e.level,
-          timestamp: e.timestamp,
+          timestamp: fixTime(e.timestamp),
           exceptionType: e.exception?.type ?? '',
           exceptionValue: e.exception?.value ?? '',
           mechanism: e.exception?.mechanism ?? '',
@@ -89,6 +96,11 @@ export class IngestController {
           payload,
         });
       }
+    }
+    const budget = this.limiters.ingestBytesPerApp.take(app.appId, bytes);
+    if (!budget.ok) {
+      void reply.header('retry-after', String(budget.retryAfterSec));
+      throw new ApiError('rate_limited', 429, 'Daily crash data limit reached. Try again later.');
     }
     try {
       await this.events.insertEvents(eventRows);
@@ -99,6 +111,30 @@ export class IngestController {
     }
     return { accepted: eventRows.length + sessionRows.length, dropped };
   }
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+/** How far back a phone's own time is believed: its queue keeps reports for 72 h. */
+const OLDEST_MS = 30 * DAY_MS;
+/** How far ahead of the server a phone's time may be. */
+const NEWEST_MS = 10 * 60 * 1000;
+
+/**
+ * A phone's clock can be years off (a reset clock before network time). Inside a sane window
+ * its time is kept exactly, so a retried envelope stores the same value and collapses. Outside,
+ * the time is moved by the gap between the envelope's `sentAt` and the receive time, rounded to
+ * the minute so retries still agree. If even that is out of the window, the receive time is used.
+ */
+export function timeCorrector(sentAt: string, receivedAt: string): (ts: string) => string {
+  const received = Date.parse(receivedAt);
+  const sane = (ms: number) => ms >= received - OLDEST_MS && ms <= received + NEWEST_MS;
+  const skew = Math.round((received - Date.parse(sentAt)) / 60_000) * 60_000;
+  return (ts) => {
+    const ms = Date.parse(ts);
+    if (sane(ms)) return ts;
+    const moved = ms + skew;
+    return new Date(sane(moved) ? moved : received).toISOString();
+  };
 }
 
 function toIdentity(

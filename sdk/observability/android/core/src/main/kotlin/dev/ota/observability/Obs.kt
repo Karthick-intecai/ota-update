@@ -43,7 +43,7 @@ object Obs {
     fun capture(event: Event): Boolean =
         runCatching {
             val c = core ?: return false
-            c.queue.add(Scrubber.scrub(event.toJson()).toString())
+            c.queue.add(Limits.fit(Scrubber.scrub(event.toJson())).toString())
             true
         }.getOrDefault(false)
 
@@ -91,7 +91,7 @@ object Obs {
             event.put("identity", c.identity.resolve(pid()).toJson())
             c.device?.let { event.put("device", JSONObject().put("model", it.model).put("osVersion", it.osVersion).put("arch", it.arch)) }
             event.put("breadcrumbs", JSONArray(c.breadcrumbs.snapshot().map { it.toJson() }))
-            c.queue.add(Scrubber.scrub(event).toString())
+            c.queue.add(Limits.fit(Scrubber.scrub(event)).toString())
             if (fatal) c.sessions?.crashed() else c.sessions?.errored()
             true
         }.getOrDefault(false)

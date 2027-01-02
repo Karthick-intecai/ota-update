@@ -110,22 +110,41 @@ export const eventSchema = z
 
 export type Event = z.infer<typeof eventSchema>;
 
-export const envelopeSchema = z.object({
+/** The wrapper; each event is checked on its own, so one bad event can't fail the rest. */
+const wrapperSchema = z.object({
   sdk: z.object({ name: str(100), version: str(64) }),
   sentAt: iso,
-  events: z.array(eventSchema).min(1).max(100),
+  events: z.array(z.unknown()).min(1).max(100),
 });
 
-export type Envelope = z.infer<typeof envelopeSchema>;
+export interface Envelope {
+  sdk: { name: string; version: string };
+  sentAt: string;
+  events: Event[];
+}
 
+/**
+ * A bad wrapper fails the whole envelope. An event that breaks a limit is left out and
+ * counted in `invalid`, and the valid events are kept: phones delete a batch the server
+ * refuses, so refusing all of it for one bad event would lose good crash reports.
+ */
 export function parseEnvelope(
   json: unknown,
-): { ok: true; envelope: Envelope } | { ok: false; error: string } {
-  const r = envelopeSchema.safeParse(json);
-  if (r.success) return { ok: true, envelope: r.data };
-  const issue = r.error.issues[0];
-  return {
-    ok: false,
-    error: `${issue?.path.join('.') || 'envelope'}: ${issue?.message ?? 'invalid'}`,
-  };
+): { ok: true; envelope: Envelope; invalid: number } | { ok: false; error: string } {
+  const r = wrapperSchema.safeParse(json);
+  if (!r.success) {
+    const issue = r.error.issues[0];
+    return {
+      ok: false,
+      error: `${issue?.path.join('.') || 'envelope'}: ${issue?.message ?? 'invalid'}`,
+    };
+  }
+  const events: Event[] = [];
+  let invalid = 0;
+  for (const raw of r.data.events) {
+    const e = eventSchema.safeParse(raw);
+    if (e.success) events.push(e.data);
+    else invalid++;
+  }
+  return { ok: true, envelope: { sdk: r.data.sdk, sentAt: r.data.sentAt, events }, invalid };
 }

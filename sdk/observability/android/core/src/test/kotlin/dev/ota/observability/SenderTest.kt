@@ -79,6 +79,39 @@ class SenderTest {
         assertEquals(0, q.batch().size)
     }
 
+    // Review finding 1: a batch too big for the server is split, never deleted.
+    @Test fun tooLargeHalvesTheBatchAndKeepsIt() {
+        val clock = FakeClock()
+        val q = DiskQueue(tmp.root, now = clock)
+        repeat(8) { q.add("{\"eventId\":\"e$it\"}") }
+        var calls = 0
+        val http = FakeHttp { if (calls++ == 0) IngestHttp.Response(413, emptyMap()) else IngestHttp.Response(200, emptyMap()) }
+        val s = Sender(config, q, http, clock)
+        s.flush()
+        assertEquals(8, q.batch().size)
+        s.flush()
+        assertEquals(4, http.bodies[1].getJSONArray("events").length())
+        assertEquals(4, q.batch().size)
+    }
+
+    @Test fun aSingleReportTooLargeIsDropped() {
+        val (s, q, _) = setup { IngestHttp.Response(413, emptyMap()) }
+        s.flush()
+        assertEquals(0, q.batch().size)
+    }
+
+    @Test fun batchesAreCutByBytes() {
+        val clock = FakeClock()
+        val q = DiskQueue(tmp.root, now = clock)
+        val big = "x".repeat(600_000)
+        repeat(5) { q.add("{\"eventId\":\"e$it\",\"message\":\"$big\"}") }
+        val http = FakeHttp { IngestHttp.Response(200, emptyMap()) }
+        val s = Sender(config, q, http, clock)
+        s.flush()
+        assertTrue(http.bodies[0].getJSONArray("events").length() in 1..3)
+        assertTrue(q.batch().size >= 2)
+    }
+
     @Test fun networkErrorBacksOffAndDoubles() {
         val (s, _, _) = setup { throw IOException("offline") }
         s.flush()

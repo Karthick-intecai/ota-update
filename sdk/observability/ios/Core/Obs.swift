@@ -32,7 +32,7 @@ public enum Obs {
     /// Scrubs and stores `event` synchronously. Never throws.
     @discardableResult
     public static func capture(_ event: Event) -> Bool {
-        guard let c = core, let data = try? JSONSerialization.data(withJSONObject: Scrubber.scrub(event.toJSON())),
+        guard let c = core, let data = try? JSONSerialization.data(withJSONObject: Limits.fit(Scrubber.scrub(event.toJSON()))),
               let json = String(data: data, encoding: .utf8) else { return false }
         c.queue.add(json)
         return true
@@ -64,7 +64,7 @@ public enum Obs {
         event["identity"] = c.identity.resolve(pid: ProcessInfo.processInfo.processIdentifier).toJSON()
         if let d = c.device { event["device"] = ["model": d.model, "osVersion": d.osVersion, "arch": d.arch] }
         event["breadcrumbs"] = c.breadcrumbs.snapshot().map { $0.toJSON() }
-        guard let data = try? JSONSerialization.data(withJSONObject: Scrubber.scrub(event)),
+        guard let data = try? JSONSerialization.data(withJSONObject: Limits.fit(Scrubber.scrub(event))),
               let out = String(data: data, encoding: .utf8) else { return false }
         c.queue.add(out)
         if fatal { c.sessions?.crashed() } else { c.sessions?.errored() }

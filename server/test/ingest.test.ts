@@ -139,6 +139,12 @@ describe('POST /i/v1/envelope', () => {
     expect(performance.now() - t0).toBeLessThan(1000);
   });
 
+  test('an event that breaks a limit is dropped, the rest stored', async () => {
+    const res = await postJson([ev(), ev('js-error.json', { message: 'x'.repeat(10_001) }), ev()]);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ accepted: 2, dropped: 1 });
+  });
+
   test('an event over 256 KB is dropped, the rest stored', async () => {
     const res = await postJson([ev(), ev('js-error.json', { message: 'x'.repeat(9000) }), ev()]);
     expect((await res.json()) as object).toEqual({ accepted: 3, dropped: 0 });

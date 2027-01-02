@@ -11,7 +11,21 @@ const envelopes = readdirSync(DIR).filter(
   (f) => f.endsWith('.json') && !f.startsWith('scrub-') && f !== 'kscrash-report.json',
 );
 
+// One bad event is dropped on its own; it never fails the envelope (and the good events with it).
+const dropsOnlyEvent = (env: unknown) => {
+  const r = parseEnvelope(env);
+  return r.ok && r.envelope.events.length === 0 && r.invalid === 1;
+};
+
 describe('parseEnvelope', () => {
+  test('a bad event among good ones is dropped and the good ones kept', () => {
+    const good = (load('js-error.json') as { events: { eventId: string }[] }).events[0]!;
+    const bad = { ...good, exception: { type: 'Error', value: 'v'.repeat(5001) } };
+    const r = parseEnvelope({ ...(load('js-error.json') as object), events: [good, bad, good] });
+    expect(r).toMatchObject({ ok: true, invalid: 1 });
+    expect(r.ok && r.envelope.events.length).toBe(2);
+  });
+
   test.each(envelopes)('%s parses', (name) => {
     const r = parseEnvelope(load(name));
     expect(r).toMatchObject({ ok: true });
@@ -27,30 +41,30 @@ describe('parseEnvelope', () => {
     expect(parseEnvelope({ ...(load('js-error.json') as object), events: [] }).ok).toBe(false);
   });
 
-  test('an unknown event type fails', () => {
+  test('an unknown event type is dropped', () => {
     const env = load('js-error.json') as { events: { type: string }[] };
     env.events[0]!.type = 'telemetry';
-    expect(parseEnvelope(env).ok).toBe(false);
+    expect(dropsOnlyEvent(env)).toBe(true);
   });
 
-  test('a bad platform or identity source fails', () => {
+  test('a bad platform or identity source is dropped', () => {
     const env = load('js-error.json') as {
       events: { identity: { platform: string; identitySource: string } }[];
     };
     env.events[0]!.identity.platform = 'web';
-    expect(parseEnvelope(env).ok).toBe(false);
+    expect(dropsOnlyEvent(env)).toBe(true);
   });
 
-  test('more than 100 breadcrumbs fail', () => {
+  test('more than 100 breadcrumbs is dropped', () => {
     const env = load('js-error.json') as { events: { breadcrumbs: unknown[] }[] };
     env.events[0]!.breadcrumbs = Array(101).fill(env.events[0]!.breadcrumbs[0]);
-    expect(parseEnvelope(env).ok).toBe(false);
+    expect(dropsOnlyEvent(env)).toBe(true);
   });
 
-  test('a session event without session data fails', () => {
+  test('a session event without session data is dropped', () => {
     const env = load('session.json') as { events: { session?: unknown }[] };
     delete env.events[0]!.session;
-    expect(parseEnvelope(env).ok).toBe(false);
+    expect(dropsOnlyEvent(env)).toBe(true);
   });
 });
 
