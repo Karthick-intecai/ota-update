@@ -104,6 +104,8 @@ android {
             otaChannel: project.findProperty("otaChannel") ?: "production",
             otaRuntimeVersion: project.findProperty("otaRuntimeVersion") ?: "1.0.0",
             otaPublicKey: project.findProperty("otaPublicKey") ?: "8M4Nt8su1R9uXfFAkaB4/pHyNfG7O1w8jygsvxc1IuM=",
+            otaIngestKey: project.findProperty("otaIngestKey") ?: "",
+            otaObsTestHooks: project.findProperty("otaObsTestHooks") ?: "false",
         ]
     }
     signingConfigs {

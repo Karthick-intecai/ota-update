@@ -2,7 +2,8 @@
 # Checks a running production stack from outside, through Caddy, by host name.
 # Usage: infra/prod/smoke.sh   (reads OTA_DOMAIN / OTA_HTTP_PORT from .env.prod)
 set -uo pipefail
-. "$(dirname "$0")/lib.sh"
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/lib.sh"
 D=${OTA_DOMAIN:-ota.localhost}; PORT=${OTA_HTTP_PORT:-8080}
 fail=0
 ok() { echo "✓ $1"; }
@@ -21,6 +22,32 @@ check() { # check <via> <label>
 }
 check local_get "local:"
 [ "${OTA_PUBLIC_SCHEME:-http}" != https ] || check public_get "public:"
+# Crash events (Phase 3.1): the ingest route answers through Caddy and refuses an unknown key. With
+# OTA_SMOKE_INGEST_KEY and OTA_SMOKE_APP_ID (an app's public ingest key and app id, from its app page;
+# OTA_SMOKE_PLATFORM defaults to android) one test event is also sent and must be accepted.
+ingest() { # ingest <key> <envelope file> → HTTP status
+  curl --connect-to "api.$D:$PORT:127.0.0.1:$PORT" -sS -o /dev/null -w '%{http_code}' --max-time 10 \
+    -H "x-ota-ingest-key: $1" -H 'content-type: application/json' --data-binary "@$2" "http://api.$D:$PORT/i/v1/envelope"
+}
+envelope=$(mktemp); trap 'rm -f "$envelope"' EXIT
+# A missing or broken sample fails here, not as a confusing 400 below.
+python3 - "$HERE/../../sdk/test-vectors/observability/js-error.json" "$envelope" \
+  "${OTA_SMOKE_APP_ID:-app_smokesmokesmokesmokesmoke}" "${OTA_SMOKE_PLATFORM:-android}" <<'PY' || bad "crash test envelope not built"
+import datetime, json, sys, uuid
+src, out, app_id, platform = sys.argv[1:]
+env = json.load(open(src))
+now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+env["sentAt"] = now
+env["events"] = env["events"][:1]
+e = env["events"][0]
+e.update(eventId=str(uuid.uuid4()), timestamp=now)
+e["identity"].update(appId=app_id, platform=platform)
+json.dump(env, open(out, "w"))
+PY
+code=$(ingest oik_smoke_unknown "$envelope"); [ "$code" = 401 ] && ok "crash ingest refuses an unknown key (401)" || bad "crash ingest, unknown key: $code"
+if [ -n "${OTA_SMOKE_INGEST_KEY:-}" ]; then
+  code=$(ingest "$OTA_SMOKE_INGEST_KEY" "$envelope"); [ "$code" = 200 ] && ok "crash ingest accepts a test event (200)" || bad "crash ingest, test event: $code"
+fi
 curl -fsS --max-time 10 "http://localhost:$PORT/health" | grep -q ota-server && ok "localhost → API (emulator route)" || bad "localhost → API"
 # Only Caddy (and Mailpit's UI, when it runs) may be published on the host.
 published=$(docker ps --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Ports}}' | tr ',' '\n' | grep -o '[0-9.]*:[0-9]*->' | sed 's/->//' | sort -u | tr '\n' ' ')

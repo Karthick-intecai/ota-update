@@ -16,7 +16,7 @@ import {
   releaseFiles,
   releases,
 } from '../src/db/schema';
-import { newPublicId } from '../src/ids';
+import { newIngestKey, newPublicId } from '../src/ids';
 import { appDb, closeDbs, ownerDb, resetDb } from './helpers/db';
 
 const orgA = randomUUID();
@@ -41,6 +41,7 @@ async function seed(orgId: string, slug: string) {
     await tx.insert(apps).values({
       id: app,
       publicId: newPublicId('app'),
+      ingestKey: newIngestKey(),
       orgId,
       projectId: p!.id,
       slug: 'a',

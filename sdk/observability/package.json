@@ -1,0 +1,50 @@
+{
+  "name": "@ota/observability",
+  "version": "0.0.0",
+  "description": "Crash and error reporting for React Native and Expo apps, tied to OTA updates",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "android/build.gradle",
+    "android/src",
+    "android/core/src/main",
+    "ios/Core",
+    "ios/RN",
+    "app.plugin.js",
+    "OtaObservability.podspec",
+    "react-native.config.js"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "lint": "eslint src test app.plugin.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "vitest": "^5.1.2",
+    "react-native": "0.89.1",
+    "react": "19.3.0",
+    "@types/react": "^19.2.0"
+  },
+  "react-native": "src/index.ts",
+  "source": "src/index.ts",
+  "codegenConfig": {
+    "name": "OtaObservabilitySpec",
+    "type": "modules",
+    "jsSrcsDir": "src",
+    "android": {
+      "javaPackageName": "dev.ota.observability.reactnative"
+    },
+    "ios": {
+      "modulesProvider": {
+        "OtaObservability": "ObservabilityModule"
+      }
+    }
+  },
+  "peerDependencies": {
+    "react-native": "*"
+  }
+}

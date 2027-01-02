@@ -1,0 +1,5 @@
+Wrote /Users/abcom/Developer/MobileProject/ota-update/examples/expo-app/ota.json for expo app "expo-app-ios" (ios).
+Signing: managed by OTA (key managed). No private key is stored on this machine.
+Then put this in the "expo" section of app.json (or app.config):
+Crash reporting: added @ota/observability (with the ingest key) to app.json plugins.
+After changing it, run `npx expo prebuild` and make a new build: the URL is baked into the native app.

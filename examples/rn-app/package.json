@@ -16,7 +16,8 @@
     "react": "19.3.0",
     "react-native": "0.89.1",
     "react-native-safe-area-context": "^5.5.2",
-    "@ota/react-native": "workspace:*"
+    "@ota/react-native": "workspace:*",
+    "@ota/observability": "workspace:*"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

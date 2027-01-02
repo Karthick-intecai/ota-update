@@ -1,0 +1,1 @@
+{"eventId": "bc577b1a-b457-4874-8d6c-adf4740a32e9", "type": "error", "level": "error", "timestamp": "2026-12-31T03:50:53.823Z", "platform": "android", "nativeVersion": "1.0", "nativeBuild": "1", "updateId": "embedded", "message": "", "exceptionType": "Error", "exceptionValue": "OTA crash test (promise)", "mechanism": "js_promise"}

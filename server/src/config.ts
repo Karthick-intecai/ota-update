@@ -50,6 +50,11 @@ export interface Config {
   keySafe: { url: string; token: string } | null;
   /** Run the patch worker in this process (`PATCH_WORKER`, `on` by default, `off` to skip). */
   patchWorker: boolean;
+  /**
+   * Crash and error event storage (Phase 3.1 §12): `CLICKHOUSE_URL`, `CLICKHOUSE_USER`,
+   * `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE`. Only `EventStore` talks to it.
+   */
+  clickhouse: { url: string; user: string; password: string; database: string };
 }
 
 const MIN_SECRET_KEY_BYTES = 32;
@@ -129,6 +134,16 @@ const schema = z.object({
   PATCH_WORKER: z.enum(['on', 'off'], { error: 'must be on or off' }).default('on'),
   OTA_KEY_SAFE_URL: url('http://127.0.0.1:8200'),
   OTA_KEY_SAFE_TOKEN: optional,
+  CLICKHOUSE_URL: url('http://127.0.0.1:8123'),
+  CLICKHOUSE_USER: z.preprocess(blankToUndefined, z.string().default('ota')),
+  CLICKHOUSE_PASSWORD: z.preprocess(blankToUndefined, z.string().default('')),
+  CLICKHOUSE_DATABASE: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .regex(/^[a-z_][a-z0-9_]*$/, { error: 'must be a plain name (a-z, 0-9, _)' })
+      .default('ota'),
+  ),
   S3_ENDPOINT: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' })),
   S3_PUBLIC_ENDPOINT: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).optional()),
   S3_BUCKET: required,
@@ -180,6 +195,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     deliveryUrl: e.OTA_DELIVERY_URL ?? e.OTA_PUBLIC_URL,
     patchWorker: e.PATCH_WORKER === 'on',
     keySafe: e.OTA_KEY_SAFE_TOKEN ? { url: e.OTA_KEY_SAFE_URL, token: e.OTA_KEY_SAFE_TOKEN } : null,
+    clickhouse: {
+      url: e.CLICKHOUSE_URL,
+      user: e.CLICKHOUSE_USER,
+      password: e.CLICKHOUSE_PASSWORD,
+      database: e.CLICKHOUSE_DATABASE,
+    },
   };
 }
 

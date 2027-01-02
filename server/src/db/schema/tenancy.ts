@@ -111,6 +111,8 @@ export const apps = pgTable(
     name: text('name').notNull(),
     framework: text('framework').notNull(),
     platforms: text('platforms').array().notNull(),
+    /** Public, write-only key crash and error reports authenticate with (Phase 3.1 §9). */
+    ingestKey: text('ingest_key').notNull().unique(),
     createdAt: createdAt(),
   },
   (t) => [

@@ -1,0 +1,5 @@
+Wrote /Users/abcom/Developer/MobileProject/ota-update/examples/rn-app/ota.json for react-native app "rn-app-ios" (ios).
+Signing: managed by OTA (key managed). No private key is stored on this machine.
+Then put these in android/app/src/main/AndroidManifest.xml, inside <application>:
+And these in ios/<your app>/Info.plist:
+Change the channel to "<environment>/<channel>" to follow another channel.

@@ -115,7 +115,10 @@ describe('ota keys list / rotate', () => {
   test('rotate --key-id k2 writes new files, registers k2, updates ota.json and warns about store builds', async () => {
     const p = await makeProject(server, 'expo');
     await ota(['keys', 'init'], { cwd: p.dir, env: p.env });
-    const r = await ota(['keys', 'rotate', '--key-id', 'k2', '--own-key'], { cwd: p.dir, env: p.env });
+    const r = await ota(['keys', 'rotate', '--key-id', 'k2', '--own-key'], {
+      cwd: p.dir,
+      env: p.env,
+    });
     expect(r.code).toBe(0);
     expect(existsSync(path.join(p.dir, 'keys/ota-k2-private.pem'))).toBe(true);
     expect(existsSync(path.join(p.dir, 'keys/ota-k2-certificate.pem'))).toBe(true);

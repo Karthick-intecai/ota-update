@@ -8,7 +8,7 @@ import { isUniqueViolation, type Db, type Tx } from '../db/client';
 import { appKeys, apps, channels, environments, projects } from '../db/schema';
 import { conflict, notFound } from '../http/api-error';
 import type { RequestContext } from '../http/request-context';
-import { newPublicId } from '../ids';
+import { newIngestKey, newPublicId } from '../ids';
 import type { Config } from '../config';
 import type { KeySafe } from '../keys/key-safe';
 import { DEFAULT_MANAGED_KEY_ID, prepareManagedKey } from '../keys/managed-key';
@@ -29,6 +29,8 @@ export interface AppView {
   name: string;
   framework: Framework;
   platforms: Platform[];
+  /** Public, write-only key for crash and error reports (Phase 3.1 §9). */
+  ingestKey: string;
 }
 
 export interface EnvironmentView {
@@ -46,6 +48,7 @@ const appColumns = {
   name: apps.name,
   framework: apps.framework,
   platforms: apps.platforms,
+  ingestKey: apps.ingestKey,
 };
 
 /**
@@ -164,6 +167,7 @@ export class CatalogService {
           .values({
             id: appId,
             publicId: newPublicId('app'),
+            ingestKey: newIngestKey(),
             orgId,
             projectId: project.id,
             ...input,
@@ -235,6 +239,21 @@ export class CatalogService {
         await audit(tx, ctx, 'app.renamed', appTarget(app), { name: { from: app.name, to: name } });
       }
       return { ...toAppView(app), name };
+    });
+  }
+
+  /** Replaces the app's ingest key; builds with the old key stop reporting (Phase 3.1 §9). */
+  regenerateIngestKey(
+    ctx: RequestContext,
+    projectSlug: string,
+    appSlug: string,
+  ): Promise<{ ingestKey: string }> {
+    return tenantTx(this.db, ctx, async (tx) => {
+      const app = await resolveApp(tx, ctx, projectSlug, appSlug, true);
+      const ingestKey = newIngestKey();
+      await tx.update(apps).set({ ingestKey }).where(eq(apps.id, app.internalId));
+      await audit(tx, ctx, 'app.ingest_key_regenerated', appTarget(app), {});
+      return { ingestKey };
     });
   }
 
@@ -421,12 +440,14 @@ const toAppView = (a: {
   name: string;
   framework: string;
   platforms: string[];
+  ingestKey: string;
 }): AppView => ({
   id: a.id,
   slug: a.slug,
   name: a.name,
   framework: a.framework as Framework,
   platforms: a.platforms as Platform[],
+  ingestKey: a.ingestKey,
 });
 
 const projectTarget = (p: ProjectView | ProjectRow) => ({

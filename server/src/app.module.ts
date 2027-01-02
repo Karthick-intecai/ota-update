@@ -43,6 +43,9 @@ import { DeviceLimiters, type DeviceLimits } from './delivery/rate-limit';
 import { FunnelRecorder } from './funnel/funnel-recorder.service';
 import { ExpoController } from './expo/expo.controller';
 import { NativeController } from './native/native.controller';
+import { EVENT_STORE, type EventStore } from './events/event-store';
+import { EventsController } from './events/events.controller';
+import { IngestController } from './ingest/ingest.controller';
 import { BlobStore } from './storage/blob-store';
 import { AUTH, CONFIG, DB, MAILER, KEY_SAFE } from './tokens';
 import { CiTokensController } from './tokens/ci-tokens.controller';
@@ -58,13 +61,15 @@ export interface AppDeps {
   /** Release-file storage. */
   store: BlobStore;
   /** Device-route rate limits (defaults: `DEFAULT_DEVICE_LIMITS`). */
-  deviceLimits?: DeviceLimits;
+  deviceLimits?: Partial<DeviceLimits>;
   /** Test-only routes registered next to the real ones (under the same guard and filter). */
   extraControllers?: Type[];
   /** The device routes' funnel recorder (tests swap in a failing one). */
   funnel?: FunnelRecorder;
   /** Defaults to OpenBao from `config.keySafe` (none configured: every call is unavailable). */
   keySafe?: KeySafe;
+  /** Crash and error event storage (ClickHouse; Phase 3.1 §12). */
+  events: EventStore;
 }
 
 @Module({})
@@ -99,6 +104,8 @@ export class AppModule {
         DeviceController,
         ExpoController,
         NativeController,
+        IngestController,
+        EventsController,
         AssetsController,
         AuditController,
         OpenApiController,
@@ -113,6 +120,7 @@ export class AppModule {
         { provide: AUTH, useValue: deps.auth },
         { provide: MAILER, useValue: deps.mailer },
         { provide: BlobStore, useValue: deps.store },
+        { provide: EVENT_STORE, useValue: deps.events },
         { provide: DeviceLimiters, useValue: new DeviceLimiters(deps.deviceLimits) },
         { provide: FunnelRecorder, useValue: deps.funnel ?? new FunnelRecorder() },
         {

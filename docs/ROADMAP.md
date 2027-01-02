@@ -137,6 +137,8 @@ Production code, written test-first. Built in this order, so something usable ex
 - **Read-only MCP server** plus a pause tool, and a local `ota mcp`.
 - Privacy basics: data scrubbing, consent, deletion, retention, Apple privacy manifest.
 
+**Phase 3.1 status (2026-12-31): crash SDK and ingest built, on branch `phase-3-1-crash-sdk`.** A new package, `@ota/observability`, for bare React Native and Expo catches JS errors and unhandled promises, Android crashes and ANRs, and iOS crashes (KSCrash) and hangs, with breadcrumbs, sessions and an offline queue. Every report carries the store build and the OTA update it ran. The server takes reports at `/i/v1/envelope` with a public ingest key per app, scrubs them (IP addresses are never stored) and keeps them in ClickHouse for 30 days; the app page lists recent events. Start-up cost under 5 ms on both platforms. Device proof and results: [`docs/research/poc/phase-3-1-crash-sdk.md`](research/poc/phase-3-1-crash-sdk.md). Next: readable stack traces (symbol uploads).
+
 ## Phase 4: V1, one item at a time (ordered by demand)
 
 Each item gets a short POC first, then its own design and plan.

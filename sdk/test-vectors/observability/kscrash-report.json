@@ -1,0 +1,23 @@
+{
+  "report": { "version": "3.3.0", "id": "9C1A2B3C-4D5E-4F60-8172-93A4B5C6D7E8", "process_name": "otaexample", "timestamp": "2026-12-30T10:01:00Z", "type": "standard" },
+  "binary_images": [
+    { "image_addr": 4339007488, "image_vmaddr": 4294967296, "image_size": 4194304, "name": "/private/var/containers/Bundle/Application/0000/otaexample.app/otaexample", "uuid": "3F2A1B0C-9D8E-4F7A-8B6C-5D4E3F2A1B0C", "cpu_type": 16777223, "cpu_subtype": 3 },
+    { "image_addr": 7012345856, "image_vmaddr": 0, "image_size": 31457280, "name": "/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore", "uuid": "11111111-2222-3333-4444-555555555555", "cpu_type": 16777223, "cpu_subtype": 3 }
+  ],
+  "process": {},
+  "system": { "CFBundleExecutable": "otaexample", "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "7", "machine": "iPhone17,3", "system_version": "26.4", "cpu_arch": "x86_64" },
+  "crash": {
+    "error": { "type": "signal", "signal": { "signal": 11, "name": "SIGSEGV", "code": 1, "code_name": "SEGV_MAPERR" }, "address": 0 },
+    "threads": [
+      { "index": 1, "crashed": false, "current_thread": false, "backtrace": { "contents": [ { "object_name": "libsystem_kernel.dylib", "object_addr": 7000000000, "instruction_addr": 7000001234 } ], "skipped": 0 } },
+      { "index": 0, "crashed": true, "current_thread": true, "name": "main", "dispatch_queue": "com.apple.main-thread",
+        "backtrace": { "contents": [
+          { "object_name": "otaexample", "object_addr": 4339007488, "symbol_name": "-[ObservabilityModule crashForTest]", "symbol_addr": 4339057600, "instruction_addr": 4339057648 },
+          { "object_name": "UIKitCore", "object_addr": 7012345856, "instruction_addr": 7012400000 }
+        ], "skipped": 0 } }
+    ]
+  },
+  "user": {
+    "otaIdentity": "{\"appId\":\"app_abcdefghijklmnopqrstuvwxyz\",\"platform\":\"ios\",\"nativeVersion\":\"1.0.0\",\"nativeBuild\":\"7\",\"runtimeVersion\":\"1.0.0\",\"updateId\":\"rel-42\",\"channel\":\"production\",\"installId\":\"c0ffee00-1111-4222-8333-444455556666\",\"identitySource\":\"native\"}"
+  }
+}

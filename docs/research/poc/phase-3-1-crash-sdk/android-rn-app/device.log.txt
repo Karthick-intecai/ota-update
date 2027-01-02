@@ -1,0 +1,29 @@
+--- crash-js
+12-31 09:20:44.148  5058  5058 I OTA     : OTA_OBS_START mainMs=1.81 cpuMs=1.41
+12-31 09:20:44.334  5058  5058 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-31 09:20:44.395  5058  5083 I OTA     : OTA_CHECK result=NoUpdate
+12-31 09:20:44.567  5058  5090 I ReactNativeJS: Running "OtaRnExample"
+12-31 09:20:44.695  5058  5091 I OTA     : OTA_RENDERED id=embedded
+--- reject-js
+12-31 09:21:21.187  5226  5226 I OTA     : OTA_OBS_START mainMs=1.08 cpuMs=0.99
+12-31 09:21:21.323  5226  5226 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-31 09:21:21.419  5226  5251 I OTA     : OTA_CHECK result=NoUpdate
+12-31 09:21:21.502  5226  5258 I ReactNativeJS: Running "OtaRnExample"
+12-31 09:21:21.617  5226  5259 I OTA     : OTA_RENDERED id=embedded
+--- crash-native
+12-31 09:23:01.617  5465  5465 I OTA     : OTA_OBS_START mainMs=13.49 cpuMs=9.74
+12-31 09:23:02.661  5465  5465 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-31 09:23:02.862  5465  5491 I OTA     : OTA_CHECK result=NoUpdate
+--- freeze
+12-31 09:24:32.839  5863  5863 I OTA     : OTA_OBS_START mainMs=3.28 cpuMs=2.44
+12-31 09:24:33.271  5863  5863 I OTA     : OTA_LAUNCH id=embedded pending=null
+12-31 09:24:33.372  5863  5888 I OTA     : OTA_CHECK result=NoUpdate
+12-31 09:24:33.723  5863  5895 I ReactNativeJS: Running "OtaRnExample"
+12-31 09:24:34.182  5863  5896 I OTA     : OTA_RENDERED id=embedded
+--- crash-js-after-update
+12-31 09:25:51.746  6177  6177 I OTA     : OTA_OBS_START mainMs=3.10 cpuMs=2.70
+12-31 09:25:52.127  6177  6177 I OTA     : OTA_LAUNCH id=57b152e8-448d-4ffd-9a60-ba278a6a42d9 pending=null
+12-31 09:25:52.214  6177  6202 I OTA     : OTA_CHECK result=NoUpdate
+12-31 09:25:52.536  6177  6209 I ReactNativeJS: Running "OtaRnExample"
+launch mainMs: 1.86 1.55 1.81 2.21 1.08 1.22 13.49 5.46 3.28 2.18 2.89 3.18 3.10 
+launch cpuMs: 1.57 1.27 1.41 1.66 0.99 1.04 9.74 5.03 2.44 1.81 2.09 2.63 2.70 

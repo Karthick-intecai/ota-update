@@ -1,0 +1,1 @@
+{"eventId": "04b55b0b-ca61-4fe2-94b6-9cb6689351b6", "type": "crash", "level": "fatal", "timestamp": "2026-12-31T09:37:22.395Z", "platform": "ios", "nativeVersion": "1.0.0", "nativeBuild": "1", "updateId": "embedded", "message": "", "exceptionType": "SIGSEGV", "exceptionValue": "SEGV_NOOP at 0x0", "mechanism": "signal"}

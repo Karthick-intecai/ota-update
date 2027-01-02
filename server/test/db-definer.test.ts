@@ -23,7 +23,7 @@ import {
   projects,
   user,
 } from '../src/db/schema';
-import { newPublicId } from '../src/ids';
+import { newIngestKey, newPublicId } from '../src/ids';
 import { appDb, closeDbs, ownerDb, resetDb } from './helpers/db';
 
 // Org A: u1 owner, u4 admin. Org B: u2 developer, u4 viewer. u3 belongs to no organization.
@@ -442,6 +442,7 @@ describe('envReleaseRule', () => {
         .insert(apps)
         .values({
           publicId: newPublicId('app'),
+          ingestKey: newIngestKey(),
           orgId: orgB,
           projectId: bProjectId,
           slug: 'web',

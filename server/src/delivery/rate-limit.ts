@@ -6,12 +6,24 @@ export interface DeviceLimits {
   manifestPerIp: number;
   /** Asset downloads per minute per client IP. */
   assetsPerIp: number;
+  /** Crash envelopes per minute per app (Phase 3.1 §10). */
+  ingestPerApp: number;
+  /** Crash envelopes per minute per (app, install id). */
+  ingestPerInstall: number;
+  /** Crash envelopes per minute per client IP. */
+  ingestPerIp: number;
+  /** Stored crash data per app per UTC day, in bytes: a leaked ingest key can't fill the disk. */
+  ingestBytesPerAppPerDay: number;
 }
 
 export const DEFAULT_DEVICE_LIMITS: DeviceLimits = {
   manifestPerDevice: 60,
   manifestPerIp: 600,
   assetsPerIp: 600,
+  ingestPerApp: 6000,
+  ingestPerInstall: 10,
+  ingestPerIp: 600,
+  ingestBytesPerAppPerDay: 200 * 1024 * 1024,
 };
 
 /**
@@ -56,15 +68,55 @@ export class RateLimiter {
   }
 }
 
+/** Bytes per key per UTC day, in memory; resets at midnight UTC. */
+export class DailyByteBudget {
+  private day = '';
+  private readonly used = new Map<string, number>();
+
+  constructor(
+    private readonly limit: number,
+    private readonly now: () => number = () => Date.now(),
+  ) {}
+
+  private roll(): void {
+    const today = new Date(this.now()).toISOString().slice(0, 10);
+    if (today !== this.day) {
+      this.day = today;
+      this.used.clear();
+    }
+  }
+
+  /** Refused once the key has used its budget; until then the bytes are counted. */
+  take(key: string, bytes: number): { ok: true } | { ok: false; retryAfterSec: number } {
+    this.roll();
+    const used = this.used.get(key) ?? 0;
+    if (used >= this.limit) {
+      const midnight = Date.parse(`${this.day}T00:00:00.000Z`) + 24 * 3600 * 1000;
+      return { ok: false, retryAfterSec: Math.max(1, Math.ceil((midnight - this.now()) / 1000)) };
+    }
+    this.used.set(key, used + bytes);
+    return { ok: true };
+  }
+}
+
 /** The device routes' limiters, one per bucket kind; one shared instance per app. */
 export class DeviceLimiters {
   readonly manifestPerDevice: RateLimiter;
   readonly manifestPerIp: RateLimiter;
   readonly assetsPerIp: RateLimiter;
+  readonly ingestPerApp: RateLimiter;
+  readonly ingestPerInstall: RateLimiter;
+  readonly ingestPerIp: RateLimiter;
+  readonly ingestBytesPerApp: DailyByteBudget;
 
-  constructor(limits: DeviceLimits = DEFAULT_DEVICE_LIMITS) {
+  constructor(overrides: Partial<DeviceLimits> = {}) {
+    const limits = { ...DEFAULT_DEVICE_LIMITS, ...overrides };
     this.manifestPerDevice = new RateLimiter(limits.manifestPerDevice);
     this.manifestPerIp = new RateLimiter(limits.manifestPerIp);
     this.assetsPerIp = new RateLimiter(limits.assetsPerIp);
+    this.ingestPerApp = new RateLimiter(limits.ingestPerApp);
+    this.ingestPerInstall = new RateLimiter(limits.ingestPerInstall);
+    this.ingestPerIp = new RateLimiter(limits.ingestPerIp);
+    this.ingestBytesPerApp = new DailyByteBudget(limits.ingestBytesPerAppPerDay);
   }
 }

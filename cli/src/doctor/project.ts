@@ -13,10 +13,12 @@ import type { Ctx } from '../core/context.js';
 import { adapterContext } from '../core/context.js';
 import {
   androidValues,
+  hasObservability,
   iosValues,
   isBuildTimeValue,
   NATIVE_KEYS,
   type NativeKey,
+  observabilityPluginProps,
   rawEd25519Base64,
 } from '../core/native-config.js';
 import type { CheckResult } from './checks.js';
@@ -104,7 +106,7 @@ export async function projectChecks(ctx: Ctx): Promise<CheckResult[]> {
     );
     return out;
   }
-  const app = (await res.json()) as { id: string };
+  const app = (await res.json()) as { id: string; ingestKey?: string };
   out.push(ok('app', `${config.org}/${config.project}/${config.app} (${app.id})`));
 
   // The signing key, and whether the server has it. `publicPem`: the key the app must trust.
@@ -149,10 +151,24 @@ export async function projectChecks(ctx: Ctx): Promise<CheckResult[]> {
     }
   }
 
+  // Crash reporting: only when the app has @ota/observability.
+  const ingestKey = (await hasObservability(dir)) ? (app.ingestKey ?? '') : undefined;
   if (config.framework === 'expo')
-    out.push(...(await expoChecks(ctx, config, dir, app.id, publicPem)));
-  else out.push(...(await reactNativeChecks(config, dir, app.id, publicPem)));
+    out.push(...(await expoChecks(ctx, config, dir, app.id, publicPem, ingestKey)));
+  else out.push(...(await reactNativeChecks(config, dir, app.id, publicPem, ingestKey)));
   return out;
+}
+
+function observabilityCheck(want: string, found: (string | undefined)[]): CheckResult {
+  return want &&
+    found.length > 0 &&
+    found.every((v) => v === want || (v !== undefined && isBuildTimeValue(v)))
+    ? ok('observability', 'ingest key matches')
+    : fail(
+        'observability',
+        'ingest key missing or different',
+        "Run `ota init --force` to write the app's ingest key, then make a new build.",
+      );
 }
 
 /** The engine's values in the main AndroidManifest.xml and the app Info.plist, against what they must be. */
@@ -161,6 +177,7 @@ async function reactNativeChecks(
   dir: string,
   appId: string,
   publicPem?: string,
+  ingestKey?: string,
 ): Promise<CheckResult[]> {
   const want: Partial<Record<NativeKey, string>> = {
     serverUrl: config.server.replace(/\/+$/, ''),
@@ -193,6 +210,10 @@ async function reactNativeChecks(
       else out.push(fail(name, `is ${value}`, `Set ${setting} to ${expected}`));
     }
   }
+  if (ingestKey !== undefined) {
+    const found = platforms.filter(([, have]) => have).map(([, have]) => have!.ingestKey);
+    out.push(observabilityCheck(ingestKey, found));
+  }
   return out;
 }
 
@@ -202,6 +223,7 @@ async function expoChecks(
   dir: string,
   appId: string,
   publicPem?: string,
+  ingestKey?: string,
 ): Promise<CheckResult[]> {
   const out: CheckResult[] = [];
   const certPath = config.signing.certificate;
@@ -234,6 +256,8 @@ async function expoChecks(
     out.push(fail('updates.url', (err as Error).message));
     return out;
   }
+  if (ingestKey !== undefined)
+    out.push(observabilityCheck(ingestKey, [observabilityPluginProps(cfg.plugins)?.ingestKey]));
   const updates = (cfg.updates ?? {}) as { url?: string; codeSigningMetadata?: { keyid?: string } };
   out.push(
     updates.url === want

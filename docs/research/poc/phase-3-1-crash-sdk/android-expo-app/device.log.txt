@@ -1,0 +1,60 @@
+--- crash-js
+--- reject-js
+12-31 11:49:13.939  4485  4485 I OTA     : OTA_OBS_START mainMs=49.59 cpuMs=47.30
+12-31 11:50:44.842  4485  4600 I ReactNativeJS: Running "main"
+--- crash-native
+12-31 11:51:55.242  5317  5317 I OTA     : OTA_OBS_START mainMs=42.21 cpuMs=42.08
+--- freeze
+12-31 11:53:49.399  6565  6565 I OTA     : OTA_OBS_START mainMs=3.70 cpuMs=3.47
+12-31 11:54:04.048  6565  6640 I ReactNativeJS: Running "main"
+launch mainMs: 4.28 2.61 53.89 47.73 49.59 5.70 42.21 3.76 3.70 
+launch cpuMs: 4.04 40.00 52.29 7.40 47.30 5.36 42.08 3.65 3.47 
+--- reject-js
+12-31 12:09:18.059  8563  8563 I OTA     : OTA_OBS_START mainMs=42.32 cpuMs=42.15
+12-31 12:09:43.018  8563  8623 I ReactNativeJS: Running "main"
+--- freeze
+12-31 12:13:47.221  9298  9298 I OTA     : OTA_OBS_START mainMs=50.60 cpuMs=49.93
+12-31 12:14:10.172  9298  9423 I ReactNativeJS: Running "main"
+launch lines during the cases: 41.15 48.51 42.15 3.04 49.93 
+launch mainMs: 1.80 952.56 3.07 4.74 2.80 4.68 2.04 1.80 2.37 
+launch cpuMs: 1.70 30.58 2.64 3.17 2.47 2.89 1.93 1.74 2.07 
+--- reject-js
+--- freeze
+12-31 12:29:10.336 11812 11812 I OTA     : OTA_OBS_START mainMs=1.75 cpuMs=1.64
+12-31 12:29:22.631 11812 11855 I ReactNativeJS: Running "main"
+launch lines during the cases: 3.93 2.18 7.03 54.84 1.64 
+launch mainMs: 2.27 2.31 2.35 2.49 2.07 1.92 2.82 2.64 39.53 2.33 
+launch cpuMs: 2.09 2.22 2.23 2.18 1.96 1.82 2.57 2.53 39.38 2.23 
+--- freeze
+12-31 12:42:15.145 13785 13785 I OTA     : OTA_OBS_START mainMs=42.34 cpuMs=42.18
+12-31 12:42:30.446 13785 13839 I ReactNativeJS: Running "main"
+launch lines during the cases: 42.28 46.36 42.18 
+launch mainMs: 4.17 2.29 1.84 4.52 1.91 3.74 4.66 7.87 
+launch cpuMs: 3.94 2.18 1.75 2.56 1.81 3.38 3.70 4.11 
+--- crash-js
+12-31 13:11:00.554  5456  5456 I OTA     : OTA_OBS_START mainMs=5.96 cpuMs=5.44
+--- reject-js
+12-31 13:11:44.611  5621  5621 I OTA     : OTA_OBS_START mainMs=7.75 cpuMs=6.43
+--- crash-native
+12-31 13:12:42.902  5897  5897 I OTA     : OTA_OBS_START mainMs=2.46 cpuMs=2.34
+12-31 13:12:45.109  5897  5937 I ReactNativeJS: Running "main"
+--- freeze
+12-31 13:14:28.084  6339  6339 I OTA     : OTA_OBS_START mainMs=3.17 cpuMs=2.80
+12-31 13:14:29.830  6339  6379 I ReactNativeJS: Running "main"
+launch lines during the cases: 3.38 3.70 4.11 5.44 6.62 6.43 3.23 2.34 5.91 2.80 
+--- start-up run
+launch mainMs: 4.28 2.61 53.89 47.73 49.59 5.70 42.21 3.76 3.70 
+launch cpuMs: 4.04 40.00 52.29 7.40 47.30 5.36 42.08 3.65 3.47 
+launch lines during the cases: 41.15 48.51 42.15 3.04 49.93 
+launch mainMs: 1.80 952.56 3.07 4.74 2.80 4.68 2.04 1.80 2.37 
+launch cpuMs: 1.70 30.58 2.64 3.17 2.47 2.89 1.93 1.74 2.07 
+launch lines during the cases: 3.93 2.18 7.03 54.84 1.64 
+launch mainMs: 2.27 2.31 2.35 2.49 2.07 1.92 2.82 2.64 39.53 2.33 
+launch cpuMs: 2.09 2.22 2.23 2.18 1.96 1.82 2.57 2.53 39.38 2.23 
+launch lines during the cases: 42.28 46.36 42.18 
+launch mainMs: 4.17 2.29 1.84 4.52 1.91 3.74 4.66 7.87 
+launch cpuMs: 3.94 2.18 1.75 2.56 1.81 3.38 3.70 4.11 
+launch lines during the cases: 3.38 3.70 4.11 5.44 6.62 6.43 3.23 2.34 5.91 2.80 
+launch lines during the cases: 2.25 
+launch mainMs: 42.45 5.88 49.15 3.65 2.35 55.21 2.27 3.58 43.25 39.74 
+launch cpuMs: 42.24 5.52 7.89 3.50 2.23 12.20 2.15 3.10 4.23 1.98 

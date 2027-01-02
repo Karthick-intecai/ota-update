@@ -6,6 +6,8 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { PatchWorker } from './patches/worker';
 import type { DeviceLimits } from './delivery/rate-limit';
+import { ClickHouseEventStore, type EventStore } from './events/event-store';
+import { installIngestBodyGuard } from './ingest/body-guard';
 import { BlobStore } from './storage/blob-store';
 import { AppModule } from './app.module';
 import { pendingSignInEmail } from './auth/account-security';
@@ -30,16 +32,20 @@ export async function createApp(
     pool?: PoolOptions;
     extraControllers?: Type[];
     patchWorker?: boolean;
-    deviceLimits?: DeviceLimits;
+    deviceLimits?: Partial<DeviceLimits>;
     funnel?: FunnelRecorder;
     /** Replaces the key safe from config (tests). */
     keySafe?: KeySafe;
+    /** Replaces the ClickHouse event store from config (tests). */
+    events?: EventStore;
   } = {},
 ): Promise<NestFastifyApplication> {
   const { db, pool } = createDb(config.databaseUrl, options.pool);
   const mailer = createMailer(config.smtpUrl, config.mailFrom);
   const auth = createAuth(config, db, mailer);
   const store = new BlobStore(config.s3);
+  const ownEvents = options.events ? undefined : new ClickHouseEventStore(config.clickhouse);
+  const events = options.events ?? ownEvents!;
 
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot({
@@ -52,6 +58,7 @@ export async function createApp(
       extraControllers: options.extraControllers,
       funnel: options.funnel,
       keySafe: options.keySafe,
+      events,
     }),
     // No trusted proxy: the socket address is the client, and X-Forwarded-For is ignored.
     // Request IDs are UUIDs, so audit rows can be matched to logs across restarts.
@@ -64,6 +71,7 @@ export async function createApp(
     { logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] },
   );
   const fastify = app.getHttpAdapter().getInstance();
+  installIngestBodyGuard(fastify);
   applySignInLimiter(fastify, new SignInLimiter(db), {
     pendingSignInEmail: async (request) =>
       pendingSignInEmail(await auth.$context, request.headers.cookie),
@@ -74,6 +82,7 @@ export async function createApp(
     await worker?.stop();
     mailer.close();
     await pool.end();
+    await ownEvents?.close();
   });
   await app.init();
   worker?.start();

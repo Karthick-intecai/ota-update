@@ -42,6 +42,8 @@ jobs:
         run: pnpm --filter @ota/server db:setup
       - name: Apply migrations to ota_server as ota_owner
         run: pnpm --filter @ota/server db:migrate
+      - name: Create the crash event tables in ClickHouse
+        run: pnpm --filter @ota/server ch:migrate
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -66,7 +68,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - run: pnpm install --frozen-lockfile
-      - name: Android SDK tests + ktlint
+      - name: Android SDK tests + ktlint (OTA engine and crash core)
         working-directory: sdk/android
         run: ./gradlew test ktlintCheck
       - name: Build bare RN demo app (debug APK)
@@ -87,6 +89,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Swift SDK tests
         working-directory: sdk/ios
+        run: swift test
+      - name: Crash SDK tests (iOS core, KSCrash)
+        working-directory: sdk/observability/ios
         run: swift test
       - name: Install pods
         working-directory: examples/rn-app/ios

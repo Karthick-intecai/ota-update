@@ -1,0 +1,8 @@
+react-native bundle --platform ios
+hermesc -emit-binary -O
+ios: 3 files (3 uploaded), release 4aab3324-5f68-4f6b-889f-d3a845dd8c70 (runtime 1.0.0)
+production/default ios 1.0.0: 4aab3324-5f68-4f6b-889f-d3a845dd8c70 at 100%
+react-native bundle --platform ios
+hermesc -emit-binary -O
+ios: 3 files (3 uploaded), release 2aaa482c-665d-44d4-92f3-20014ee4ab7b (runtime 1.0.0)
+production/default ios 1.0.0: 2aaa482c-665d-44d4-92f3-20014ee4ab7b at 100%

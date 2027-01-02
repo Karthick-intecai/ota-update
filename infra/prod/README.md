@@ -13,9 +13,10 @@ both can run at once.
 | `s3`                 | SeaweedFS (release files); presigned CLI uploads                    | `http://s3.ota.localhost:8080`       |
 | docs                 | VitePress site from the repo's guides, inside the Caddy image       | `http://docs.ota.localhost:8080`     |
 | `postgres`           | Postgres 17, database `ota_server`                                  | not published                        |
+| `clickhouse`         | ClickHouse 26.12, crash and error events (30 days), 2 GB memory cap | not published                        |
 | `mail`               | Mailpit, local only (profile `local-mail`, while `SMTP_URL` points at it) | UI/API `http://127.0.0.1:8026` |
 | `cloudflared`        | Cloudflare Tunnel, VM only (profile `tunnel`, when `TUNNEL_TOKEN` is set) | no ports (outbound only)       |
-| `db-init`, `s3-init` | One-shot: roles + migrations; bucket                                | —                                    |
+| `db-init`, `s3-init` | One-shot: roles + migrations, then ClickHouse tables; bucket        | —                                    |
 
 `app.` and `api.ota.localhost` are one site (`ota.localhost`), like `app.` and
 `api.thedev.dpdns.org` will be, so the sign-in cookie works. `*.localhost` resolves to the Mac in
@@ -79,6 +80,22 @@ every start**. No host port; only the API reaches it.
   own-key releases. `up.sh` prints the key safe state.
 - **Lose 2 of the 3 shares and every managed key is gone**: apps move to new keys with
   `ota recovery rotate` (recovery keys) or a store build.
+
+## Crash events (ClickHouse)
+
+Phones send crash and error reports to `api./i/v1/envelope` with the app's public ingest key; they
+are stored in ClickHouse for 30 days. `clickhouse/memory.xml` caps it at 2 GB and turns off its
+system log tables (they cost most of an idle server's CPU). `CLICKHOUSE_PASSWORD` comes from
+`setup.sh` like the other secrets; run `setup.sh` once after updating to add it.
+
+ClickHouse never takes OTA updates down. `db-init` tries to create the tables for about a minute
+and then lets the stack start anyway; the server's container health check accepts `events` failing
+(like a sealed key safe), and `/health/ready` reports it so the uptime check emails you. While it is
+down, phones keep their reports and send them later. Crash events are not in the backups.
+
+`smoke.sh` checks that the ingest route refuses an unknown key. To also send one test event, give it
+an app's ingest key and app id (from the app page): `OTA_SMOKE_INGEST_KEY=oik_… OTA_SMOKE_APP_ID=app_…
+infra/prod/smoke.sh` (`OTA_SMOKE_PLATFORM=ios` for an iOS-only app).
 
 ## Backups
 

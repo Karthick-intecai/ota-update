@@ -127,3 +127,13 @@ test('no key safe configured → not checked', async () => {
   );
   expect((await app.inject({ method: 'GET', url: '/health/ready' })).statusCode).toBe(200);
 });
+
+test('ClickHouse unreachable → 503 naming events only; liveness still 200', async () => {
+  app = await createApp(loadConfig({ ...testEnv(), CLICKHOUSE_URL: 'http://127.0.0.1:1' }), {
+    patchWorker: false,
+  });
+  const res = await app.inject({ method: 'GET', url: '/health/ready' });
+  expect(res.statusCode).toBe(503);
+  expect(res.json()).toEqual({ status: 'not_ready', failing: ['events'] });
+  expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
+});

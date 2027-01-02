@@ -19,10 +19,13 @@ import { resolveServer } from './login.js';
 import {
   ANDROID_MANIFEST,
   androidValues,
+  hasObservability,
   iosValues,
   isBuildTimeValue,
   nativeValues,
+  OBSERVABILITY_PLUGIN,
   rawEd25519Base64,
+  writeObservabilityPlugin,
 } from '../core/native-config.js';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -32,6 +35,8 @@ interface AppView {
   name: string;
   framework: Framework;
   platforms: Platform[];
+  /** Crash reporting key (Phase 3); absent on servers before it. */
+  ingestKey?: string;
 }
 
 interface InitOpts {
@@ -193,6 +198,21 @@ async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
     }
     ctx.io.err('Then put this in the "expo" section of app.json (or app.config):');
     ctx.io.out(expoBlock(server, app, keyId, recovery !== null));
+    if ((await hasObservability(dir)) && app.ingestKey) {
+      const props = {
+        ingestKey: app.ingestKey,
+        appId: app.id,
+        serverUrl: server.replace(/\/+$/, ''),
+      };
+      if (await writeObservabilityPlugin(dir, props)) {
+        ctx.io.err(
+          'Crash reporting: added @ota/observability (with the ingest key) to app.json plugins.',
+        );
+      } else {
+        ctx.io.err('Crash reporting: add this to "plugins" in your app config:');
+        ctx.io.out(JSON.stringify([OBSERVABILITY_PLUGIN, props]));
+      }
+    }
     ctx.io.err(
       'After changing it, run `npx expo prebuild` and make a new build: the URL is baked into the native app.',
     );
@@ -210,6 +230,7 @@ async function init(ctx: Ctx, opts: InitOpts): Promise<void> {
       channel: 'production',
       runtimeVersion,
       publicKey,
+      ingestKey: (await hasObservability(dir)) ? app.ingestKey : undefined,
     });
     const keysValue = recovery
       ? [...recovery.holders, ...(recovery.previousHolders ?? [])]

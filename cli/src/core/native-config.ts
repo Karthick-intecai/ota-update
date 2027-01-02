@@ -4,7 +4,7 @@
  */
 import { createPublicKey } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CliError } from './errors.js';
 
@@ -25,6 +25,8 @@ export interface NativeValueInput {
   channel: string;
   runtimeVersion: string;
   publicKey?: string;
+  /** Crash reporting (@ota/observability): only when the app has the package. */
+  ingestKey?: string;
 }
 
 const xml = (s: string) =>
@@ -37,6 +39,7 @@ export const NATIVE_KEYS = {
   channel: 'OTAChannel',
   runtimeVersion: 'OTARuntimeVersion',
   publicKey: 'OTAPublicKey',
+  ingestKey: 'OTAIngestKey',
 } as const;
 export type NativeKey = keyof typeof NATIVE_KEYS;
 
@@ -48,6 +51,7 @@ export function nativeValues(v: NativeValueInput): { android: string; ios: strin
     channel: v.channel,
     runtimeVersion: v.runtimeVersion,
     publicKey: v.publicKey,
+    ingestKey: v.ingestKey,
   };
   const entries = (Object.keys(NATIVE_KEYS) as NativeKey[])
     .map((k) => [k, values[k]] as const)
@@ -120,4 +124,59 @@ export async function iosValues(
     if (m) out[k] = unxml(m[1]!);
   }
   return out;
+}
+
+/** Whether the app depends on @ota/observability (crash reporting). */
+export async function hasObservability(dir: string): Promise<boolean> {
+  try {
+    const pkg = JSON.parse(await readFile(path.join(dir, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    return '@ota/observability' in { ...pkg.dependencies, ...pkg.devDependencies };
+  } catch {
+    return false;
+  }
+}
+
+export const OBSERVABILITY_PLUGIN = '@ota/observability';
+
+export interface ObservabilityPluginProps {
+  ingestKey: string;
+  appId: string;
+  serverUrl: string;
+}
+
+/** The plugin's options in an Expo config's plugins list, or undefined when it isn't there. */
+export function observabilityPluginProps(
+  plugins: unknown,
+): Partial<ObservabilityPluginProps> | undefined {
+  if (!Array.isArray(plugins)) return undefined;
+  for (const p of plugins) {
+    if (p === OBSERVABILITY_PLUGIN) return {};
+    if (Array.isArray(p) && p[0] === OBSERVABILITY_PLUGIN)
+      return (p[1] ?? {}) as Partial<ObservabilityPluginProps>;
+  }
+  return undefined;
+}
+
+/**
+ * Adds (or updates) `["@ota/observability", props]` in app.json's `expo.plugins`. Returns false
+ * when there is no app.json with an "expo" object (app.config.js: the caller prints the entry).
+ */
+export async function writeObservabilityPlugin(
+  dir: string,
+  props: ObservabilityPluginProps,
+): Promise<boolean> {
+  const file = path.join(dir, 'app.json');
+  if (!existsSync(file)) return false;
+  const json = JSON.parse(await readFile(file, 'utf8')) as { expo?: { plugins?: unknown[] } };
+  if (!json.expo || typeof json.expo !== 'object') return false;
+  const plugins = (json.expo.plugins ?? []).filter(
+    (p) => p !== OBSERVABILITY_PLUGIN && !(Array.isArray(p) && p[0] === OBSERVABILITY_PLUGIN),
+  );
+  plugins.push([OBSERVABILITY_PLUGIN, props]);
+  json.expo.plugins = plugins;
+  await writeFile(file, `${JSON.stringify(json, null, 2)}\n`);
+  return true;
 }

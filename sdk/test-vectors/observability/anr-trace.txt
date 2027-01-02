@@ -1,0 +1,25 @@
+----- pid 4242 at 2026-12-30 10:08:00.123456789+0000 -----
+Cmd line: com.example.otaexample
+Build fingerprint: 'google/sdk_gphone64_x86_64/emu64x:17/AE3A.240806.005/12228598:userdebug/dev-keys'
+ABI: 'x86_64'
+
+suspend all histogram:	Sum: 12us 99% C.I. 1us-6us Avg: 2.400us Max: 6us
+DALVIK THREADS (24):
+"main" prio=5 tid=1 Sleeping
+  | group="main" sCount=1 ucsCount=0 flags=1 obj=0x72a1f2c8 self=0x7b8f4c2e7c00
+  | sysTid=4242 nice=-10 cgrp=top-app sched=0/0 handle=0x7b90e2a0b4f8
+  | state=S schedstat=( 1234567890 98765432 1234 ) utm=110 stm=13 core=2 HZ=100
+  native: #00 pc 000000000005e2f6  /apex/com.android.runtime/lib64/bionic/libc.so (nanosleep+6)
+  at java.lang.Thread.sleep(Native method)
+  - sleeping on <0x0a1b2c3d> (a java.lang.Object)
+  at java.lang.Thread.sleep(Thread.java:450)
+  - locked <0x0a1b2c3d> (a java.lang.Object)
+  at dev.ota.observability.reactnative.ObservabilityModule.freezeForTest(ObservabilityModule.kt:88)
+  at com.facebook.react.bridge.JavaMethodWrapper.invoke(JavaMethodWrapper.java:372)
+  at android.os.Looper.loop(Looper.java:317)
+
+"Signal Catcher" daemon prio=10 tid=5 Runnable
+  | group="system" sCount=0 ucsCount=0 flags=0 obj=0x12c41c10 self=0x7b8f4c2f4800
+  at java.lang.Object.wait(Native method)
+
+----- end 4242 -----

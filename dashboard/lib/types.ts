@@ -8,6 +8,30 @@ export interface App {
   name: string;
   framework: Framework;
   platforms: Platform[];
+  /** Public key `@ota/observability` reports crashes with (Phase 3.1). */
+  ingestKey: string;
+}
+
+/** One crash or error report, as the events list returns it (no payload). */
+export interface EventView {
+  eventId: string;
+  type: 'crash' | 'error' | 'anr' | 'hang' | 'message';
+  level: string;
+  timestamp: string;
+  platform: string;
+  nativeVersion: string;
+  nativeBuild: string;
+  /** `embedded`: the store build's own bundle; else the release id. */
+  updateId: string;
+  message: string;
+  exceptionType: string;
+  exceptionValue: string;
+  mechanism: string;
+}
+
+export interface EventPage {
+  items: EventView[];
+  nextBefore: string | null;
 }
 
 export interface Funnel {

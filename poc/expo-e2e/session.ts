@@ -37,7 +37,7 @@ async function verificationLink(email: string): Promise<string> {
   throw new Error(`no verification email for ${email}`);
 }
 
-const [cmd, a, b, c] = process.argv.slice(2);
+const [cmd, a, b, c, d, e] = process.argv.slice(2);
 if (cmd === 'signup' && a) {
   const password = 'e2e-password-123';
   await call('POST', '/api/auth/sign-up/email', undefined, { email: a, password, name: 'E2E' });
@@ -49,7 +49,20 @@ if (cmd === 'signup' && a) {
 } else if (cmd === 'org' && a && b && c) {
   await call('POST', '/v1/orgs', a, { name: b, slug: b });
   await call('POST', `/v1/orgs/${b}/projects`, a, { name: c, slug: c });
+} else if (cmd === 'ingest-key' && a && b && c && d) {
+  // Phase 3.1: the app's crash-reporting key.
+  const app = (await (await call('GET', `/v1/orgs/${b}/projects/${c}/apps/${d}`, a)).json()) as { ingestKey: string };
+  console.log(app.ingestKey);
+} else if (cmd === 'events' && a && b && c && d) {
+  // Phase 3.1: the app's recent events as JSON lines (optional type filter).
+  const q = e ? `?type=${e}` : '';
+  const page = (await (await call('GET', `/v1/orgs/${b}/projects/${c}/apps/${d}/events${q}`, a)).json()) as {
+    items: unknown[];
+  };
+  for (const item of page.items) console.log(JSON.stringify(item));
 } else {
-  process.stderr.write('usage: session.ts signup <email> | approve <cookie> <code> | org <cookie> <org> <project>\n');
+  process.stderr.write(
+    'usage: session.ts signup <email> | approve <cookie> <code> | org <cookie> <org> <project> | ingest-key <cookie> <org> <project> <app> | events <cookie> <org> <project> <app> [type]\n',
+  );
   process.exit(2);
 }

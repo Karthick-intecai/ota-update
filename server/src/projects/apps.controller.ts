@@ -72,6 +72,17 @@ export class AppsController {
     return this.catalog.renameApp(ctx, project, app, body.name);
   }
 
+  /** A new ingest key; the old one stops working at once (Phase 3.1 §9). */
+  @Post(':app/ingest-key/regenerate')
+  @Requires('app.write')
+  regenerateIngestKey(
+    @Ctx() ctx: RequestContext,
+    @Param('project') project: string,
+    @Param('app') app: string,
+  ): Promise<{ ingestKey: string }> {
+    return this.catalog.regenerateIngestKey(ctx, project, app);
+  }
+
   /** Admin and owner only (Ruling R4). */
   @Delete(':app')
   @HttpCode(204)

@@ -13,6 +13,7 @@ for img in "$SERVER" "$DASH"; do
 done
 check "server has bsdiff" "docker run --rm --entrypoint sh '$SERVER' -c 'command -v bsdiff'"
 check "server has dist/db/init.js and drizzle/" "docker run --rm --entrypoint sh '$SERVER' -c 'test -f dist/db/init.js && test -f drizzle/meta/_journal.json'"
+check "server has the ClickHouse migrations" "docker run --rm --entrypoint sh '$SERVER' -c 'test -f clickhouse/0001_events.sql && test -f dist/events/migrate.js'"
 check "server loads its modules (no pruned package needed)" "docker run --rm --entrypoint node '$SERVER' -e \"require('./dist/main'); require('./dist/db/init')\""
 check "dashboard has server.js" "docker run --rm --entrypoint sh '$DASH' -c 'test -f dashboard/server.js'"
 for img in "$SERVER" "$DASH"; do

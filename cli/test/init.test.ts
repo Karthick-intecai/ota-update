@@ -227,3 +227,86 @@ describe('ota init', () => {
     expect(readConfig(p.dir).app).toBe(p.app);
   });
 });
+
+describe('ota init: crash reporting (@ota/observability)', () => {
+  const withObs = (dir: string) => {
+    const file = path.join(dir, 'package.json');
+    const pkg = JSON.parse(readFileSync(file, 'utf8'));
+    pkg.dependencies['@ota/observability'] = '0.0.0';
+    writeFileSync(file, JSON.stringify(pkg));
+  };
+  const appOf = (p: { org: string; project: string; app: string; token: string }) =>
+    server.call<{ id: string; ingestKey: string }>(
+      'GET',
+      `/v1/orgs/${p.org}/projects/${p.project}/apps/${p.app}`,
+      { token: p.token },
+    );
+  const initArgs = (p: { org: string; project: string; app: string }) => [
+    'init',
+    '--server',
+    server.url,
+    '--org',
+    p.org,
+    '--project',
+    p.project,
+    '--app',
+    p.app,
+  ];
+  const appJson = (dir: string, plugins: unknown[]) =>
+    writeFileSync(
+      path.join(dir, 'app.json'),
+      JSON.stringify({ expo: { name: 'Fixture', plugins } }, null, 2),
+    );
+  const pluginsOf = (dir: string) =>
+    JSON.parse(readFileSync(path.join(dir, 'app.json'), 'utf8')).expo.plugins as unknown[];
+
+  test('React Native with the package → the ingest key line with the other native values', async () => {
+    const p = await makeProject(server, 'react-native', { writeConfig: false });
+    withObs(p.dir);
+    const r = await ota(initArgs(p), { cwd: p.dir, env: p.env });
+    expect(r.code).toBe(0);
+    const { ingestKey } = await appOf(p);
+    expect(ingestKey).toMatch(/^oik_/);
+    expect(r.out).toContain(
+      `<meta-data android:name="dev.ota.ingestKey" android:value="${ingestKey}" />`,
+    );
+    expect(r.out).toContain(`<key>OTAIngestKey</key><string>${ingestKey}</string>`);
+  });
+
+  test('Expo with the package → app.json plugins gets @ota/observability with key, app id and server', async () => {
+    const p = await makeProject(server, 'expo', { writeConfig: false });
+    withObs(p.dir);
+    appJson(p.dir, ['expo-router']);
+    const r = await ota(initArgs(p), { cwd: p.dir, env: p.env });
+    expect(r.code).toBe(0);
+    const app = await appOf(p);
+    expect(pluginsOf(p.dir)).toEqual([
+      'expo-router',
+      ['@ota/observability', { ingestKey: app.ingestKey, appId: app.id, serverUrl: server.url }],
+    ]);
+    expect(r.err).toMatch(/app\.json/);
+  });
+
+  test('Expo plugin with an old key → updated, still one entry', async () => {
+    const p = await makeProject(server, 'expo', { writeConfig: false });
+    withObs(p.dir);
+    appJson(p.dir, [
+      ['@ota/observability', { ingestKey: 'oik_old', appId: 'app_old', serverUrl: 'http://old' }],
+    ]);
+    expect((await ota(initArgs(p), { cwd: p.dir, env: p.env })).code).toBe(0);
+    const app = await appOf(p);
+    expect(pluginsOf(p.dir)).toEqual([
+      ['@ota/observability', { ingestKey: app.ingestKey, appId: app.id, serverUrl: server.url }],
+    ]);
+  });
+
+  test('without the package → app.json untouched and no ingest key printed', async () => {
+    const p = await makeProject(server, 'expo', { writeConfig: false });
+    appJson(p.dir, ['expo-router']);
+    const before = readFileSync(path.join(p.dir, 'app.json'), 'utf8');
+    const r = await ota(initArgs(p), { cwd: p.dir, env: p.env });
+    expect(r.code).toBe(0);
+    expect(readFileSync(path.join(p.dir, 'app.json'), 'utf8')).toBe(before);
+    expect(r.out + r.err).not.toMatch(/oik_|ingestKey|observability/);
+  });
+});

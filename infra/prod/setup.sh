@@ -65,6 +65,7 @@ fill OTA_APP_PASSWORD "$(hex 24)"
 fill OTA_SECRET_KEY "$(hex 32)"
 fill S3_ACCESS_KEY_ID "ota$(hex 8)"
 fill S3_SECRET_ACCESS_KEY "$(hex 24)"
+fill CLICKHOUSE_PASSWORD "$(hex 24)"
 # Encrypts the off-site copies. Keep it offline with the rest of this file: without it they can't be read.
 fill OTA_BACKUP_PASSWORD "$(hex 32)"
 chmod 600 "$ENV"

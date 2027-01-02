@@ -1,0 +1,1 @@
+{"eventId": "03607a0f-3cc3-4393-b2bc-606d37cdf0a1", "type": "hang", "level": "error", "timestamp": "2026-12-31T09:05:46.109Z", "platform": "ios", "nativeVersion": "1.0", "nativeBuild": "1", "updateId": "embedded", "message": "", "exceptionType": "Hang", "exceptionValue": "Main thread blocked for 2 s", "mechanism": "hang"}

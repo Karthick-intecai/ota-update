@@ -1,0 +1,39 @@
+{
+  "sdk": { "name": "ota-observability", "version": "0.0.0" },
+  "sentAt": "2026-12-30T10:05:00.000Z",
+  "events": [
+    {
+      "eventId": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f70819203",
+      "type": "crash",
+      "timestamp": "2026-12-30T10:01:00.000Z",
+      "level": "fatal",
+      "identity": {
+        "appId": "app_abcdefghijklmnopqrstuvwxyz",
+        "platform": "ios",
+        "nativeVersion": "1.0.0",
+        "nativeBuild": "7",
+        "runtimeVersion": "1.0.0",
+        "updateId": "embedded",
+        "channel": "production",
+        "installId": "c0ffee00-1111-4222-8333-444455556666",
+        "identitySource": "native"
+      },
+      "exception": { "type": "EXC_BAD_ACCESS", "value": "SIGSEGV at 0x0", "mechanism": "signal", "handled": false },
+      "threads": [
+        {
+          "id": "0",
+          "name": "main",
+          "crashed": true,
+          "frames": [
+            { "function": "-[ObservabilityModule crashForTest]", "module": "otaexample", "address": "0x0000000102a4c3f0", "inApp": true },
+            { "module": "UIKitCore", "address": "0x00000001a1b2c3d4", "inApp": false }
+          ]
+        }
+      ],
+      "images": [
+        { "name": "otaexample", "uuid": "3F2A1B0C-9D8E-4F7A-8B6C-5D4E3F2A1B0C", "loadAddress": "0x0000000102a00000", "size": 4194304 }
+      ],
+      "device": { "model": "iPhone17,3", "osVersion": "26.4", "arch": "x86_64" }
+    }
+  ]
+}

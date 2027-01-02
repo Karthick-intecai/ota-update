@@ -5,6 +5,7 @@ export const APP = {
   name: 'Shop app',
   framework: 'react-native',
   platforms: ['android', 'ios'],
+  ingestKey: 'oik_0123456789abcdefghijklmnopqrstuv',
 };
 
 export const APP_URL = '/v1/orgs/acme/projects/shop/apps/rn-app';

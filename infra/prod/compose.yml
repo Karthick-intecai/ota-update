@@ -16,6 +16,7 @@ volumes:
   pg:
   s3:
   openbao:
+  clickhouse:
 
 services:
   caddy:
@@ -39,7 +40,7 @@ services:
   server:
     image: ota-server:${OTA_TAG:-prod}
     build: { context: ../.., dockerfile: server/Dockerfile }
-    environment:
+    environment: &server_env
       DATABASE_URL: postgres://ota_app:${OTA_APP_PASSWORD}@postgres:5432/ota_server
       DATABASE_OWNER_URL: postgres://ota_owner:${OTA_OWNER_PASSWORD}@postgres:5432/ota_server
       OTA_SECRET_KEY: ${OTA_SECRET_KEY}
@@ -58,15 +59,21 @@ services:
       # Managed signing. Empty token (before infra/prod/bao-init.sh): no managed keys, the old way.
       OTA_KEY_SAFE_URL: http://openbao:8200
       OTA_KEY_SAFE_TOKEN: ${OTA_KEY_SAFE_TOKEN:-}
+      # Crash and error events. Down: OTA updates, sign-in and releases still work (spec goal 14).
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: ota
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DATABASE: ota
     depends_on:
       db-init: { condition: service_completed_successfully }
       s3-init: { condition: service_completed_successfully }
       openbao: { condition: service_healthy }
     restart: unless-stopped
     healthcheck:
-      # Ready, or failing only because the key safe is sealed: the stack stays up (phones, sign-in,
-      # own-key releases work) and readiness tells the uptime check to alert until unseal.sh.
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(async r=>{const b=await r.json();process.exit(r.ok||(b.failing||[]).join()==='key_safe'?0:1)},()=>process.exit(1))"]
+      # Ready, or failing only because the key safe is sealed and/or crash events (ClickHouse) are
+      # down: the stack stays up (phones, sign-in, own-key releases work) and readiness tells the
+      # uptime check to alert. Tested by server/test/prod-healthcheck.test.ts.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(async r=>{const f=(await r.json()).failing||[];process.exit(r.ok||(f.length>0&&f.every(x=>x==='key_safe'||x==='events'))?0:1)},()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -86,10 +93,19 @@ services:
       timeout: 5s
       retries: 12
 
+  # Postgres roles and migrations, then the ClickHouse tables. ClickHouse is tried for about a
+  # minute and never blocks the start: while it is down only crash events are off.
   db-init:
     image: ota-server:${OTA_TAG:-prod}
-    command: ["node", "dist/db/init.js"]
+    command:
+      - sh
+      - -c
+      - >-
+        node dist/db/init.js &&
+        { for i in $$(seq 1 30); do node dist/events/migrate.js && exit 0; sleep 2; done;
+        echo 'ClickHouse migrations not applied: crash events are off until the next start'; }
     environment:
+      <<: *server_env
       POSTGRES_SUPERUSER_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
       OTA_OWNER_PASSWORD: ${OTA_OWNER_PASSWORD}
       OTA_APP_PASSWORD: ${OTA_APP_PASSWORD}
@@ -147,6 +163,27 @@ services:
       test: ["CMD-SHELL", "wget -qO- 'http://127.0.0.1:8200/v1/sys/health?sealedcode=200&uninitcode=200' >/dev/null"]
       interval: 5s
       timeout: 3s
+      retries: 30
+
+  # Crash and error events (Phase 3.1). No host port; 2 GB memory cap and no system log tables
+  # (clickhouse/memory.xml), so it stays small on the 8 GB VM. Not backed up: 30-day data.
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.12
+    environment:
+      CLICKHOUSE_USER: ota
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DB: ota
+    volumes:
+      - clickhouse:/var/lib/clickhouse
+      - ./clickhouse/memory.xml:/etc/clickhouse-server/config.d/memory.xml:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    restart: unless-stopped
+    healthcheck:
+      # distroless image: no shell, so call the client binary directly
+      test: ["CMD", "clickhouse-client", "--user", "ota", "--password", "${CLICKHOUSE_PASSWORD}", "-q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
       retries: 30
 
   # Local only (profile local-mail, enabled by up.sh while SMTP_URL points here): catches sign-up

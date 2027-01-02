@@ -104,6 +104,7 @@ describe('projects and apps', () => {
       name: 'Customer app',
       framework: 'expo',
       platforms: ['android', 'ios'],
+      ingestKey: expect.stringMatching(/^oik_[0-9A-Za-z]{32}$/),
     });
 
     const envs = await request(t, `${APP}/environments`, { cookie: viewer.cookie });
