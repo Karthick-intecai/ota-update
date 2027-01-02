@@ -76,10 +76,16 @@ if [ -d "$app/node_modules/@ota/react-native" ]; then
   fi
 fi
 
-# 6. Android release (R8 on), from the CocoaPods copy (the Android side is the same in both).
+# 6. Android release with R8, from the CocoaPods copy (the Android side is the same in both).
+# The template ships with minification off, so turn it on: a shrunk release is what customers ship.
 app=$WORK/app-pods
 if [ -d "$app/node_modules/@ota/react-native" ]; then
-  run "Android: assembleRelease" "$LOGS/android.log" bash -c "cd '$app/android' && ./gradlew assembleRelease"
+  gradle_file=$app/android/app/build.gradle
+  sed -i '' 's/enableProguardInReleaseBuilds = false/enableProguardInReleaseBuilds = true/' "$gradle_file"
+  run "Android: R8 turned on" "$LOGS/android-r8-flag.log" grep -q "enableProguardInReleaseBuilds = true" "$gradle_file"
+  run "Android: assembleRelease (R8)" "$LOGS/android.log" \
+    bash -c "cd '$app/android' && ./gradlew assembleRelease --console=plain"
+  run "Android: R8 step ran" "$LOGS/android-r8-ran.log" grep -q ":app:minifyReleaseWithR8" "$LOGS/android.log"
 fi
 
 if [ "$fails" -eq 0 ]; then echo "All packed-install checks passed."; else echo "$fails check(s) failed."; fi
