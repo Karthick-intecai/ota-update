@@ -21,4 +21,13 @@
     <backup_log remove="1"/>
     <s3queue_log remove="1"/>
     <crash_log remove="1"/>
+    <!-- Review finding 3: stop taking crash data while under 2 GB is free, so Postgres and the
+         OTA files on the same disk always have room (inserts then fail; the API answers 503). -->
+    <storage_configuration>
+        <disks>
+            <default>
+                <keep_free_space_bytes>2147483648</keep_free_space_bytes>
+            </default>
+        </disks>
+    </storage_configuration>
 </clickhouse>
