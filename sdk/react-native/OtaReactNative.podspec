@@ -13,7 +13,11 @@ Pod::Spec.new do |s|
   s.source       = { :git => "https://github.com/Karthick-intecai/ota-update.git" }
   s.source_files = "ios/**/*.{h,m,mm,swift}"
   s.swift_version = "5.9"
-  s.dependency "OTASDK"
+  # The OTA engine's sources are copied into ios/Engine (scripts/vendor-engine.mjs) and built into this pod.
+  # Test-build fault injection: pass OTA_FAULT_INJECTION=1 to `pod install` (see poc/rn-harness).
+  if ENV["OTA_FAULT_INJECTION"] == "1"
+    s.pod_target_xcconfig = { "SWIFT_ACTIVE_COMPILATION_CONDITIONS" => "$(inherited) OTA_FAULT_INJECTION" }
+  end
 
   install_modules_dependencies(s)
 end

@@ -1,6 +1,6 @@
 import CryptoKit
 import Foundation
-@testable import OTASDK
+@testable import OtaUpdateEngine
 
 /// A queue of canned responses served through URLProtocol (no network).
 final class StubProtocol: URLProtocol {

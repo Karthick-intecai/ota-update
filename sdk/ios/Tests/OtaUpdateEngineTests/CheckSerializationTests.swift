@@ -1,5 +1,5 @@
 import XCTest
-@testable import OTASDK
+@testable import OtaUpdateEngine
 
 final class CheckSerializationTests: XCTestCase {
     /// Answers "nothing new" slowly and records how many requests were in flight at once.

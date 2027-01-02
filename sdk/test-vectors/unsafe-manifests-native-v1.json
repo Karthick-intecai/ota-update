@@ -24,6 +24,54 @@
         ],
         "sequence": 5
       }
+    },
+    {
+      "name": "asset from a scoped npm package with a scale suffix (React Native iOS)",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "assets/node_modules/@react-native/new-app-screen/src/assets/react-dark@2x.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset name with a space and a plus",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "assets/src/img/my icon+1.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
     }
   ],
   "reject": [
@@ -355,6 +403,102 @@
         "assets": [
           {
             "path": "drawable-mdpi/logo.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path with a backslash",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "assets\\..\\x",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path with a control character",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "assets/a\u0001b.png",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path ../ hidden by a combining mark after the slash",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "../́x",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 5,
+            "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "sequence": 5
+      }
+    },
+    {
+      "name": "asset path .. hidden by a prepend mark before the slash",
+      "manifest": {
+        "id": "5e7142d9-8ce6-41e8-af91-6d9d86a46317",
+        "createdAt": "2026-12-24T00:00:00.000Z",
+        "runtimeVersion": "poc-2",
+        "platform": "android",
+        "launchAsset": {
+          "path": "index.android.bundle",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 10,
+          "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "assets": [
+          {
+            "path": "a؀/../x",
             "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "size": 5,
             "url": "https://ota.example.com/v1/assets/app_x/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

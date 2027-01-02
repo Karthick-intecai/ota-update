@@ -14,7 +14,9 @@
     "ios/RN",
     "app.plugin.js",
     "OtaObservability.podspec",
-    "react-native.config.js"
+    "react-native.config.js",
+    "/Package.swift",
+    "/react-native-spm-prefix.h"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

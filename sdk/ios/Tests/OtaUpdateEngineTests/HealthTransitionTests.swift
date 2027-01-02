@@ -1,5 +1,5 @@
 import XCTest
-@testable import OTASDK
+@testable import OtaUpdateEngine
 
 final class HealthTransitionTests: XCTestCase {
     private let pendingA = PendingLaunch(id: "A", startedUnhealthy: 1, handlerFailed: false)

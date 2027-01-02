@@ -33,8 +33,17 @@ data class Manifest(
     companion object {
         private val SAFE_SEGMENT = Regex("^[A-Za-z0-9._-]+$")
 
-        /** One path segment or an update id: non-empty, safe characters, never "." or "..". */
+        /** An update id: non-empty, safe characters, never "." or "..". */
         private fun isSafe(s: String): Boolean = s != "." && s != ".." && SAFE_SEGMENT.matches(s)
+
+        /**
+         * One part of a file path. React Native's iOS asset paths hold `@` (scoped npm packages and
+         * `@2x`/`@3x` images), spaces and `+`, so any character is allowed except what could leave the
+         * update's folder or confuse the file system: empty, `.` and `..` parts, backslashes and control
+         * characters (the server's rule, plus control characters).
+         */
+        private fun isSafePathPart(s: String): Boolean =
+            s.isNotEmpty() && s != "." && s != ".." && s.none { it == '\\' || it.code < 0x20 || it.code == 0x7F }
 
         /** Parses manifest JSON. Throws on any missing or malformed field. */
         fun parse(json: String): Manifest {
@@ -42,7 +51,7 @@ data class Manifest(
 
             fun file(f: JSONObject): ManifestFile {
                 val path = f.getString("path")
-                require(path.split('/').all(::isSafe)) { "unsafe path $path" }
+                require(path.split('/').all(::isSafePathPart)) { "unsafe path $path" }
                 val sha = f.getString("sha256").lowercase(Locale.US)
                 require(sha.length == 64 && sha.all { it in '0'..'9' || it in 'a'..'f' }) { "bad sha256" }
                 val size = f.getLong("size")

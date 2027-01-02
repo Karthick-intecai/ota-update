@@ -1,5 +1,4 @@
 import Foundation
-import OTASDK
 
 /// Objective-C-visible wrapper so the ObjC++ TurboModule can call the Swift engine.
 @objc(OtaBridge)

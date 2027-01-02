@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "OTASDK",
+    name: "OtaUpdateEngine",
     platforms: [.iOS(.v15), .macOS(.v12)],
     products: [
-        .library(name: "OTASDK", targets: ["OTASDK"]),
+        .library(name: "OtaUpdateEngine", targets: ["OtaUpdateEngine"]),
     ],
     targets: [
-        .target(name: "OTASDK"),
-        .testTarget(name: "OTASDKTests", dependencies: ["OTASDK"]),
+        .target(name: "OtaUpdateEngine"),
+        .testTarget(name: "OtaUpdateEngineTests", dependencies: ["OtaUpdateEngine"]),
     ]
 )

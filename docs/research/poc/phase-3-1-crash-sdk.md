@@ -172,3 +172,28 @@ SDK from another GitHub account). No code from it ran (no install scripts; the i
 anything was built) and it was deleted. The test then used CocoaPods with `OTASDK` pointed at our copy in
 the repo, as the example apps do. Both problems come from how the Phase 2 engine is packaged and must be
 fixed before the SDKs are published.
+
+### Engine packaging re-test (2027-01-02)
+
+After the engine packaging build, the bare React Native test app (`otatestrn`, React Native 0.89.1) was
+switched back to **Swift Package Manager mode with no workaround** (no Podfile line, no repo path) and
+installed `@ota/react-native` and `@ota/observability` from their packed tarballs. Its iOS launch code
+gained the README's two engine lines (`import OtaReactNative`, `OTAEngine.launchBundleURL()`). One OTA
+release per platform was published to production (`ota release --deploy production`).
+
+| | iOS (SPM, simulator) | Android (emulator) |
+|---|---|---|
+| Built-in bundle: session, crash, reopen | `ok` 52 s / `crashed` / `ok`; one report, `updateId: embedded` | (covered by the 3.1 tests) |
+| Engine downloads the update | `OTA_CHECK result=installed(a72ccba6…)` | `OTA_CHECK result=Installed(feb5bcd4…)` |
+| Next launch runs it | `OTA_LAUNCH id=a72ccba6…`, `OTA_HEALTHY` | `OTA_LAUNCH id=feb5bcd4…`, `OTA_HEALTHY` |
+| Crash after the update | "on iOS after an update", `updateId: a72ccba6…` | "after an update", `updateId: feb5bcd4…` |
+| Sessions after the update | `crashed` then `ok`, both tagged `a72ccba6…` | `crashed` then `ok`, both tagged `feb5bcd4…` |
+| Crash package start-up | 1.8–3.3 ms | — |
+
+- **Found and fixed: every bare React Native iOS update with a scoped-package or `@2x`/`@3x` image was
+  refused.** Both engines allowed only `A–Z a–z 0–9 . _ -` in asset path parts; React Native's iOS asset
+  paths hold `@` (`assets/node_modules/@react-native/...`). The first iOS try logged
+  `OTA_CHECK result=rejected("bad manifest: … unsafe path assets/node_modules/@react-native/…")`. Path
+  parts now follow the server's rule (no empty, `.` or `..` part, no backslash) plus no control
+  characters; update ids keep the strict rule. This dated from Phase 2; Android's flattened asset names
+  never hit it.

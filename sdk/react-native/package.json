@@ -8,15 +8,23 @@
   "files": [
     "dist",
     "src",
-    "android",
-    "ios",
-    "OtaReactNative.podspec"
+    "ios/*.swift",
+    "ios/*.mm",
+    "ios/Engine",
+    "android/build.gradle",
+    "android/src",
+    "android/engine",
+    "OtaReactNative.podspec",
+    "/Package.swift",
+    "/react-native-spm-prefix.h"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node scripts/vendor-engine.mjs && tsc -p tsconfig.build.json",
     "test": "vitest run",
     "lint": "eslint src test",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "vendor-engine": "node scripts/vendor-engine.mjs",
+    "prepack": "node scripts/vendor-engine.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -38,3 +38,7 @@ poc/rn-server/keys/private-key.pem
 # Docs site build output (built inside infra/prod/caddy/Dockerfile)
 docs-site/.vitepress/dist/
 docs-site/.vitepress/cache/
+
+# Engine sources copied into @ota/react-native at build/pack time (sdk/react-native/scripts/vendor-engine.mjs).
+sdk/react-native/ios/Engine/
+sdk/react-native/android/engine/

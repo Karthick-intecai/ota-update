@@ -4,6 +4,25 @@ Over-the-air updates for a bare React Native app. The native engine (Kotlin in `
 
 Expo apps don't use this package: they use the stock `expo-updates` client (see `cli/README.md`).
 
+## Installing
+
+```sh
+npm install @ota/react-native
+```
+
+The OTA engine's iOS and Android code ships inside this package, so there is nothing else to add:
+
+- **iOS, CocoaPods:** `cd ios && pod install`. No extra Podfile line.
+- **iOS, Swift Package Manager** (React Native 0.89's SPM mode): `npx react-native spm update`. The package
+  ships its own `Package.swift`. React Native installed from a URL ("remote" SPM mode) isn't supported yet.
+- **Android:** autolinked; nothing to add to Gradle.
+
+Native code that calls the engine (`OTAEngine`, below) uses `import OtaReactNative` in both iOS modes.
+
+To check a change to the packaging, `bash scripts/check-packed-install.sh` (repo root) packs this package
+and `@ota/observability`, installs them into a fresh React Native app and builds it with CocoaPods, with
+SPM and for Android. It runs locally only (30–60 minutes).
+
 ## Setup
 
 1. In the app folder, with the `ota` CLI:
