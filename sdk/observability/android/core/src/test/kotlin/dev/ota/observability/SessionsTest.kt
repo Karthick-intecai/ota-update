@@ -57,6 +57,23 @@ class SessionsTest {
         assertEquals(2, emitted.size)
     }
 
+    // ObsInitProvider queues onResumed() (app opened in the foreground) before recoverPrevious().
+    @Test fun resumeBeforeRecoveryKeepsBothSessions() {
+        sessions().onResumed()
+        val previous = emitted.single()
+        val next = sessions()
+        next.onResumed()
+        next.recoverPrevious()
+        assertEquals(listOf("ok" to 1, "abnormal" to 2, "ok" to 1), emitted.map { it.status to it.seq })
+        assertEquals(previous.sessionId, emitted[1].sessionId)
+        val current = emitted[2]
+        assertEquals(false, current.sessionId == previous.sessionId)
+        next.onPaused()
+        clock.now = 31_000
+        next.checkEnd()
+        assertEquals(current.sessionId to 2, emitted.last().sessionId to emitted.last().seq)
+    }
+
     @Test fun crashedSessionIsNotAbnormalNextLaunch() {
         val s = sessions()
         s.onResumed()

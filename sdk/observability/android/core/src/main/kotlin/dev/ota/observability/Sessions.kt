@@ -28,6 +28,7 @@ class Sessions(
     )
 
     private var open: Open? = null
+    private var recovered = false
 
     init {
         dir.mkdirs()
@@ -73,6 +74,8 @@ class Sessions(
 
     @Synchronized
     fun onResumed() {
+        // The previous process's session first: the app can resume before the launch work runs.
+        recoverPrevious()
         val s = open
         if (s == null) {
             val started = Open(UUID.randomUUID().toString(), 1, "ok", now(), 0, null)
@@ -114,9 +117,14 @@ class Sessions(
         save(null)
     }
 
-    /** At launch: a session left open by the previous process ends (`ok` if it was in the background, else `abnormal`). */
+    /**
+     * Once per process, before this process opens its own session: a session left open by the
+     * previous process ends (`ok` if it was in the background, else `abnormal`).
+     */
     @Synchronized
     fun recoverPrevious() {
+        if (recovered) return
+        recovered = true
         val s = read() ?: return
         if (s.pausedAt != null) {
             send(s.copy(seq = s.seq + 1), endAt = s.pausedAt)
