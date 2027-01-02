@@ -1,5 +1,5 @@
 import XCTest
-@testable import OTASDK
+@testable import OtaUpdateEngine
 
 final class OTASDKTests: XCTestCase {
     func testVersionIsZeroForPhase0() {

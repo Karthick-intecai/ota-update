@@ -1,6 +1,6 @@
 import CryptoKit
 import XCTest
-@testable import OTASDK
+@testable import OtaUpdateEngine
 
 /// An Ed25519 key pair for tests.
 struct TestKey {

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pkg = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const IOS_ENGINE_SOURCES = '../ios/Sources/OTASDK';
+export const IOS_ENGINE_SOURCES = '../ios/Sources/OtaUpdateEngine';
 const copies = [
   [IOS_ENGINE_SOURCES, 'ios/Engine'],
   ['../android/ota-sdk/src/main/kotlin', 'android/engine'],

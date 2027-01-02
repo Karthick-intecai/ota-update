@@ -1,5 +1,5 @@
 import XCTest
-@testable import OTASDK
+@testable import OtaUpdateEngine
 
 final class ManifestParseTests: XCTestCase {
     private func cases(_ key: String) throws -> [[String: Any]] {

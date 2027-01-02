@@ -27,6 +27,10 @@ describe('packed @ota/react-native', () => {
     expect(files.filter((f) => /(^|\/)(build|\.build|node_modules)\//.test(f))).toEqual([]);
   });
 
+  it('copies the engine from the OtaUpdateEngine package', () => {
+    expect(readFileSync(join(pkgDir, 'scripts/vendor-engine.mjs'), 'utf8')).toMatch(/'\.\.\/ios\/Sources\/OtaUpdateEngine'/);
+  });
+
   it('asks CocoaPods for no OTASDK pod', () => {
     expect(readFileSync(join(pkgDir, 'OtaReactNative.podspec'), 'utf8')).not.toMatch(/OTASDK/);
     expect(readFileSync(join(pkgDir, 'ios/OtaBridge.swift'), 'utf8')).not.toMatch(/import OTASDK/);
